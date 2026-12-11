@@ -139,10 +139,10 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 <h2 style="font-size:clamp(28px,3.6vw,40px)" id="inTitle"></h2>
 <p class="lead" id="inLead"></p>
 <div class="ins">
+<div class="panel"><h3>Openings that win here</h3><p class="sub">Your most-played openings on this map, best win rate first (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inOpen"></div></div>
+<div class="panel"><h3>Best civs on this map</h3><p class="sub">Your top 3 civs here by win rate (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inCivs"></div></div>
 <div class="panel"><h3>Benchmarks from your wins</h3><p class="sub">Your median in wins on this map, and how often you win when you hit it or miss it. "opp" is the opponents' median.</p><div class="cols" id="inBench"></div></div>
 <div class="panel"><h3>Hit the marks: win rate by how many you hit</h3><p class="sub">Each game scored against the four benchmarks above. A mark you never reached (no Castle Age) counts as missed.</p><div class="cols" id="inMarks"></div></div>
-<div class="panel"><h3>Openings that win here</h3><p class="sub">Your most-played openings on this map, best win rate first (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inOpen"></div></div>
-<div class="panel"><h3>Best civs on this map</h3><p class="sub">Your most-played civs here, best win rate first (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inCivs"></div></div>
 </div>
 </div>
 </section>
@@ -494,7 +494,7 @@ function insights(){
  $('inMarks').innerHTML=cols(d=>{const L={'0-1':'0–1 marks','2-3':'2–3 marks','4':'All 4 marks'};const g=l=>d.marks.find(x=>x[0]===l)||[l,0,0],hi=[g('2-3')[1]+g('4')[1],g('2-3')[2]+g('4')[2]],lo=g('0-1');
    return `${hi[0]>=5?`<p class="big2">${f1(pct(hi[1],hi[0]))}</p><p class="mute" style="margin:0 0 8px;font-size:14px">won when hitting 2 or more marks (${hi[0]} games)${lo[1]?`, vs ${f1(pct(lo[2],lo[1]))} with 0–1`:''}</p>`:'<p class="mute" style="font-size:14px">Fewer than 5 games with 2+ marks hit.</p>'}${d.marks.slice().reverse().map(([l,nn,ww])=>wrRow(L[l],ww,nn,l==='4'?'var(--ok)':l==='0-1'?'var(--bad)':'var(--mute)')).join('')}${srcNote(d.tsrc,d.nS)}`});
  $('inOpen').innerHTML=cols((d,p)=>{const o=d.open.slice(0,5).sort(bySample);return o.length?o.map(([k,nn,ww])=>wrRow(openLabel(k),ww,nn,COL[p])).join(''):'<p class="mute" style="font-size:14px">No build orders on this map yet.</p>'});
- $('inCivs').innerHTML=cols((d,p)=>{const c=d.civs.slice(0,5).sort(bySample);return c.map(([cv,nn,ww])=>wrRow(civ(cv),ww,nn,COL[p])).join('')});
+ $('inCivs').innerHTML=cols((d,p)=>{const c=d.civs.slice().sort(bySample).slice(0,3);return c.map(([cv,nn,ww])=>wrRow(civ(cv),ww,nn,COL[p])).join('')});
 }
 $('inForm').addEventListener('change',insights);$('inForm').addEventListener('submit',e=>e.preventDefault());
 
