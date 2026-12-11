@@ -1101,11 +1101,62 @@ for t in (10, 15):
                        "mmr": {"sd": round(float(sd[0]), 1), "or": round(float(np.exp(w[1])), 2),
                                "orLo": round(float(np.exp(np.percentile(boots[:, 1], 2.5))), 2), "orHi": round(float(np.exp(np.percentile(boots[:, 1], 97.5))), 2)},
                        "features": sorted(feats, key=lambda f: -f["imp"])}
-d10 = drivers.get("10", {}).get("features") or []
-top = [f["k"] for f in d10 if f["or"] > 1 and f["orLo"] > 1][:3]
-top += [f["k"] for f in d10 if f["k"] not in top and f["or"] > 1][:3 - len(top)]
+# Pick the three: forward selection on cross-validated log-loss (MMR gap always in). Stats are taken at
+# 10 minutes first, the window least affected by who is already winning, while each adds at least
+# MIN_GAIN; the remaining slots are filled the same way at 15 minutes, given what's already picked.
+MIN_GAIN = 0.005
+fs = {}
+for t in (10, 15):
+    rs = [r for r in feat_rows if r["t"] == t]
+    if len(rs) >= 60:
+        keys = [k for k, _, _ in DRIVERS]
+        raw = np.array([[r["mmr_gap"]] + [r[k] for k in keys] for r in rs], dtype=float)
+        sd = raw.std(0)
+        sd[sd == 0] = 1
+        fs[t] = (np.hstack([np.ones((len(rs), 1)), (raw - raw.mean(0)) / sd]), np.array([r["win"] for r in rs], dtype=float), keys)
+
+
+def sel_loss(t, sel):
+    X_, y_, keys = fs[t]
+    return cv_loss(X_[:, [0, 1] + [2 + keys.index(k) for k in sel]], y_, reps=10)
+
+
+top, steps = [], []
+for t in (10, 15):
+    if t not in fs:
+        continue
+    cur = sel_loss(t, top)
+    while len(top) < 3:
+        cand = sorted((sel_loss(t, top + [k]), k) for k, _, _ in DRIVERS if k not in top)
+        if not cand or (t == 10 and cur - cand[0][0] < MIN_GAIN):
+            break
+        steps.append([t, cand[0][1], round(cur - cand[0][0], 4)])
+        top.append(cand[0][1])
+        cur = cand[0][0]
 drivers["top"] = top
+drivers["steps"] = steps
 details["drivers"] = drivers
+
+# the three as team marks on each map: median in wins (map, or all maps when too few), and win rate by marks hit
+LAB3 = {k: lab for k, lab, _ in DRIVERS}
+for m, entry in maps_out.items():
+    sq_map = [x for x in squad_rows if x[0]["map"] == m]
+    t3 = {}
+    for t in WINDOWS:
+        get = {k: (lambda x, k=k, t=t: (game_feats(x, t) or {}).get(k)) for k in top}
+        ok = lambda x: (x[0]["dur"] or 0) >= t * 60
+        src = "map" if sum(1 for x in sq_map if x[0]["win"] and ok(x)) >= MIN_MAP_W else "all"
+        rs = [x for x in (sq_map if src == "map" else squad_rows) if ok(x)]
+        st_ = {k: mark_stats(get[k], 1, rs, rs) for k in top}
+        b = defaultdict(lambda: [0, 0])
+        for x in rs:
+            n = sum(hit_(get[k](x), st_[k]["v"], 1) for k in top)
+            lab = "3" if n == 3 else "2" if n == 2 else "0-1"
+            b[lab][0] += 1
+            b[lab][1] += x[0]["win"]
+        t3[str(t)] = {"src": src, "n": len(rs), "stats": st_, "marks": [[l, *b[l]] for l in ("0-1", "2", "3")]}
+    entry["three"] = t3
+details["threeLabels"] = {k: LAB3[k] for k in top}
 with open(os.path.join(ROOT, "data", "game_features.csv"), "w") as f_:
     cols = ["t", "id", "map", "win", "mmr_gap"] + [k for k, _, _ in DRIVERS]
     f_.write(",".join(cols) + "\n")

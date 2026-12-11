@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Squad Dashboard</title>
+<title>AoE Moneyball</title>
 <meta name="claude:search" content="A scouting web app for four Age of Empires IV players who queue ranked team games together. Pick a map and which of them are on the enemy team to get a matchup plan: their win rate there, the civs they will likely play, and which civs and maps beat them. Player pages, rating history and win-rate grids work like an esports stats site or scouting dossier.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -59,7 +59,7 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 </style>
 <header class="top">
 <div class="wrap">
-<h1>Squad Dashboard</h1>
+<h1>AoE Moneyball</h1>
 <div class="roster" id="roster"></div>
 <nav class="tabs" id="tabs" aria-label="Main">
 <a href="#before" data-g="before">Before Game</a>
@@ -143,17 +143,26 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 .tcards .tcard{margin:0}
 .tl{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));gap:6px;align-items:start;padding:7px 0;border-bottom:1px solid var(--line)}
 .tl:last-of-type{border-bottom:0}
-.tl>span:first-child{font-size:14px;font-weight:600}
-.tlh{padding-top:0}.tl.tlh>span{font-size:12px;color:var(--mute);text-align:right;font-weight:500}
-.tc{text-align:right;min-width:0}
+.tl>span:first-child{font-size:14px;font-weight:600;align-self:center}
+.tl{align-items:center}
+.tlh{padding-top:0}.tl.tlh>span{font-size:12px;color:var(--mute);text-align:center;font-weight:500}
+.tc{text-align:center;min-width:0}
 .tc b{display:block;font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tc small{display:block;font-size:11px;color:var(--mute);white-space:nowrap}
 .tc em{display:block;font-style:normal;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tc .tt2{display:block;font-size:12px;color:var(--mute)}
 .tcard2{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:8px;padding:12px 14px}
 .tcard2 p{margin:0 0 8px;font-size:14px}
-.trow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.trow .tc{text-align:left}.trow .tc b{font-size:26px}
+.trow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.trow .tc{text-align:center}.trow .tc b{font-size:26px}
 table.mk td,table.mk th{padding:6px 4px}
+.three{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+details.more>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary h3{font-size:20px;margin:0}details.more>summary h3::before{content:'▸ ';color:var(--mute)}
+details.more[open]>summary h3::before{content:'▾ '}details.more[open]>summary{margin-bottom:12px}
+details.more>summary span{font-size:14px}
+table.mk3{max-width:620px}table.mk3 th,table.mk3 td{text-align:center}table.mk3 th:first-child,table.mk3 td:first-child{text-align:left}
+.why{margin-top:10px;color:var(--ink)}.why summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}.why p{font-size:14px;color:var(--mute);max-width:80ch}.why table{max-width:760px;margin:8px 0}.why tr.pick td{font-weight:600}
 .big2{font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:36px;line-height:1;margin:0;font-variant-numeric:tabular-nums}
 </style>
 <section class="view wrap" id="v-insights" hidden>
@@ -167,9 +176,13 @@ table.mk td,table.mk th{padding:6px 4px}
 <div class="ins">
 <div class="panel"><h3>Best civs on this map</h3><div class="cols" id="inCivs"></div></div>
 <div class="panel"><h3>Openings that win here</h3><div class="cols" id="inOpen"></div></div>
-<div class="panel"><h3>Age-up targets</h3><div class="cols" id="inAge"></div></div>
-<div class="panel"><h3>Benchmarks from your wins</h3><div class="tcards" id="inTeam"></div><div class="cols" id="inBench"></div></div>
-<div class="panel"><h3>Hit the marks: win rate by how many you hit</h3><div class="cols" id="inMarks"></div></div>
+<div class="panel"><h3>The three that win games</h3><div class="tcards three" id="inThree"></div><p class="note" id="inThreeNote" style="margin:10px 0 0"></p></div>
+<div class="panel"><h3>Hit the marks</h3><div id="inMarks"></div></div>
+<details class="panel more"><summary><h3>More benchmarks</h3><span class="mute">Age-ups, villager trade and army lead totals, and each player's numbers</span></summary>
+<h4 class="h4">Age-up targets</h4><div class="cols" id="inAge"></div>
+<h4 class="h4" style="margin-top:20px">Team totals</h4><div class="tcards" id="inTeam"></div>
+<h4 class="h4" style="margin-top:20px">Each player</h4><div class="cols" id="inBench"></div>
+</details>
 </div>
 </div>
 </section>
@@ -512,7 +525,7 @@ function insights(){
  try{localStorage.setItem('sq-ins',JSON.stringify({map,who,civ:pc}))}catch(e){}
  const M_=DT.maps[map],ps=who.filter(p=>M_.players[p]);
  $('inTitle').textContent=map;
- if(!who.length){$('inTiles').innerHTML='<p class="mute">Pick at least one player.</p>';$('inTeam').innerHTML='';['inBench','inMarks','inAge','inOpen','inCivs'].forEach(i=>$(i).innerHTML='');return}
+ if(!who.length){$('inTiles').innerHTML='<p class="mute">Pick at least one player.</p>';$('inTeam').innerHTML='';['inBench','inMarks','inAge','inThree','inOpen','inCivs'].forEach(i=>$(i).innerHTML='');return}
  const missing=who.filter(p=>!M_.players[p]);
  $('inTiles').innerHTML=`<div class="wt"><b>${f1(pct(M_.w,M_.n))}</b><span>Squad · ${M_.n} games here</span></div>`+ps.map(p=>`<div class="wt" style="border-left-color:${COL[p]}"><b>${f1(pct(M_.players[p].w,M_.players[p].n))}</b><span>${esc(p)} · ${M_.players[p].n} games</span></div>`).join('')+missing.map(p=>`<div class="wt" style="border-left-color:${COL[p]}"><b>—</b><span>${esc(p)} · no games here</span></div>`).join('');
  const cols=(f)=>ps.length?ps.map(p=>col(p,f(M_.players[p],p))).join(''):'<p class="mute">No games here for the selected players.</p>';
@@ -529,8 +542,20 @@ function insights(){
  $('inAge').innerHTML=cols(d=>{const f=d.win['10'].bench.feudal,c=d.win['15'].bench.castle;
    const r=(lab,k,b)=>!b||b.v==null?`<dt>${lab}</dt><dd>—</dd>`:`<dt>${lab}</dt><dd title="${esc(tip(b,v=>fmtMet(k,v)))}">${esc(fmtMet(k,b.v))}</dd>`;
    return `<dl class="bm">${r('Feudal Age by','feudal',f)}${r('Castle Age by','castle',c)}</dl>${d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">From all maps: too few games here.</p>`}`});
- $('inMarks').innerHTML=cols(d=>`<table class="mk"><thead><tr><th></th><th class="n">3+ of 7 marks</th><th class="n">0–2 marks</th></tr></thead><tbody>${TW.map(t=>{const MK=d.win[t].marks,g=l=>MK.find(x=>x[0]===l)||[l,0,0],hi=[g('3-4')[1]+g('5-7')[1],g('3-4')[2]+g('5-7')[2]],lo=g('0-2');
-   return `<tr><td>${t} min</td><td class="n"><b class="up">${hi[0]?f1(pct(hi[1],hi[0])):'—'}</b> <small class="mute">${hi[0]}</small></td><td class="n"><b class="dn">${lo[1]?f1(pct(lo[2],lo[1])):'—'}</b> <small class="mute">${lo[1]}</small></td></tr>`}).join('')}</tbody></table>`);
+ const TH=M_.three||{},TK=Object.keys((DT.threeLabels)||{}),TL=DT.threeLabels||{};
+ const UNIT={gather:'/min per player',trade:'villagers per player',army:'military per player',vil:'villagers per player',feudal:'s faster'};
+ const sgn=(k,v)=>v==null?'—':(v>0?'+':v<0?'−':'')+(k==='trade'||k==='vil'?Math.abs(v).toFixed(1).replace(/\.0$/,''):Math.round(Math.abs(v)));
+ $('inThree').innerHTML=TK.map(k=>`<div class="tcard2"><p><b>${esc(TL[k])}</b> <span class="mute">${esc(UNIT[k]||'')}, your team vs theirs</span></p><div class="trow">${TW.map(t=>{const x=((TH[t]||{}).stats||{})[k];return `<div class="tc"${x&&x.v!=null?` title="${esc(`Median in wins; in losses ${sgn(k,x.loss)}. Hit it: won ${x.hit[1]} of ${x.hit[0]}${x.hit[0]?` (${Math.round(pct(x.hit[1],x.hit[0]))}%)`:''}. Missed: won ${x.miss[1]} of ${x.miss[0]}${x.miss[0]?` (${Math.round(pct(x.miss[1],x.miss[0]))}%)`:''}.`)}"`:''}><span class="tt2">${t} min</span><b>${x&&x.v!=null?esc(sgn(k,x.v)):'—'}</b></div>`}).join('')}</div></div>`).join('')||'<p class="mute">The three fill in after the next refresh.</p>';
+ const allSrc=TW.every(t=>(TH[t]||{}).src==='all');
+ const DR=DT.drivers||{},rowsA=t=>(DR[t]||{}).features||[],fmtOR=f=>`×${f.or.toFixed(2)} <small class="mute">(${f.orLo.toFixed(2)}–${f.orHi.toFixed(2)})</small>`;
+ const unitSd=f=>f.k==='feudal'?`${Math.round(f.sd)} s`:f.k==='gather'?`${Math.round(f.sd)}/min`:f.k==='army'?`${Math.round(f.sd)} military`:`${f.sd} villagers`;
+ $('inThreeNote').innerHTML=TK.length?`Targets are your team's median in wins${allSrc?' across all maps (too few games here)':' on this map'}, per player, against the enemy team. Hover a number for win rates.
+  <details class="why"><summary>How these three were picked</summary>
+  <p>Every squad game with a summary (${(DR['10']||{}).n||0} still going at 12 minutes), each stat measured as your team minus theirs, per player. A logistic model with all the stats together and the team MMR gap as a control, so a stat only counts for what it adds beyond being the stronger team. Stats are picked by how much they improve out-of-sample prediction: first at 10 minutes, the window least affected by who is already winning, then at 15.</p>
+  <table class="mk"><thead><tr><th>Stat</th><th>Typical lead</th><th>Odds of winning, 10 min</th><th>15 min</th></tr></thead><tbody>${rowsA('10').map(f=>{const g=rowsA('15').find(x=>x.k===f.k);return `<tr${TK.includes(f.k)?' class="pick"':''}><td>${esc(f.label)}${TK.includes(f.k)?' ✓':''}</td><td>${unitSd(f)}</td><td>${fmtOR(f)}</td><td>${g?fmtOR(g):'—'}</td></tr>`}).join('')}${DR['10']&&DR['10'].mmr?`<tr><td>MMR gap (control)</td><td>${Math.round(DR['10'].mmr.sd)} MMR</td><td>${fmtOR(DR['10'].mmr)}</td><td>${DR['15']&&DR['15'].mmr?fmtOR(DR['15'].mmr):'—'}</td></tr>`:''}</tbody></table>
+  <p>Odds multiply by this for one typical lead, with the others held equal; 95% range in brackets. A range that includes ×1.00 isn't clearly different from no effect. Rating gap alone predicts ${DR['10']?Math.round(DR['10'].aucMmr*100):'—'}% of game pairs correctly; with the stats at 10 minutes, ${DR['10']?Math.round(DR['10'].aucFull*100):'—'}%. Villager trade also feeds gather rate (raided villagers stop gathering), so part of its effect shows up under gather rate. This shows which stats go with winning once the rating gap is held equal; it can't fully prove they cause wins.</p></details>`:'';
+ $('inMarks').innerHTML=TK.length?`<table class="mk mk3"><thead><tr><th></th><th>All 3</th><th>2 of 3</th><th>0–1</th></tr></thead><tbody>${TW.map(t=>{const MK=(TH[t]||{}).marks||[],g=l=>MK.find(x=>x[0]===l)||[l,0,0],c=(l,cls)=>{const x=g(l);return `<td><b class="${cls}">${x[1]?Math.round(pct(x[2],x[1]))+'%':'—'}</b> <small class="mute">${x[1]} games</small></td>`};
+   return `<tr><td>${t} min</td>${c('3','up')}${c('2','')}${c('0-1','dn')}</tr>`}).join('')}</tbody></table>`:'';
  $('inOpen').innerHTML=cols((d,p)=>{const c=pc[p],here=(d.openCiv||{})[c]||[],nh=sum(here,r=>r[1]),all=((DT.openCivAll||{})[p]||{})[c]||[];
    const useAll=nh<5&&all.length,src=useAll?all:here,o=src.filter(r=>r[1]>=3).sort(bySample).slice(0,5);
    return `<p class="csub">As ${esc(civ(c))}: ${useAll?`only ${nh} game${nh===1?'':'s'} with a build order here, so these are from all maps`:`${nh} game${nh===1?'':'s'} with a build order here`}</p>`+(o.length?o.map(([k,nn,ww])=>wrRow(openLabel(k),ww,nn,COL[p])).join(''):'<p class="mute" style="font-size:14px">No opening played 3+ times with this civ yet.</p>')});
