@@ -135,21 +135,28 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 .tcard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:8px;padding:12px 14px;margin-bottom:14px}
 .tcard>div b{display:block;font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:36px;line-height:1;font-variant-numeric:tabular-nums}.tcard>div span{font-size:12px;color:var(--mute)}
 .tcard p{margin:0;font-size:14px;color:var(--mute)}.tcard p b{color:var(--ink)}
+.wtiles{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 20px}
+.wt{border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:8px;padding:8px 14px;min-width:9.5em;background:var(--bg)}
+.wt b{display:block;font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.wt span{font-size:13px;color:var(--mute)}
+.tcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px;margin-bottom:14px}
+.tcards .tcard{margin:0}
 .big2{font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:36px;line-height:1;margin:0;font-variant-numeric:tabular-nums}
 </style>
 <section class="view wrap" id="v-insights" hidden>
 <form class="panel filt" id="inForm">
 <div><label class="lab" for="inMap">Map you're about to play</label><select id="inMap"></select></div>
 <fieldset><legend>Show players and the civ each is playing</legend><div class="chips" id="inPlayers"></div></fieldset>
+<fieldset><legend>Benchmarks at</legend><div class="seg" id="inT"><button type="button" data-t="10" aria-pressed="true">10 min</button><button type="button" data-t="15" aria-pressed="false">15 min</button><button type="button" data-t="20" aria-pressed="false">20 min</button></div></fieldset>
 </form>
 <div id="inBody">
 <h2 style="font-size:clamp(28px,3.6vw,40px)" id="inTitle"></h2>
-<p class="lead" id="inLead"></p>
+<div class="wtiles" id="inTiles"></div>
 <div class="ins">
 <div class="panel"><h3>Best civs on this map</h3><p class="sub">Your top 3 civs here by win rate (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inCivs"></div></div>
 <div class="panel"><h3>Openings that win here</h3><p class="sub">Openings played 3+ times with the civ each player picked above, best win rate first. Greyed under 5 games.</p><div class="cols" id="inOpen"></div></div>
-<div class="panel"><h3>Benchmarks from your wins</h3><p class="sub">Your median in wins on this map, and how often you win when you hit it or miss it. "opp" is the opponents' median.</p><div id="inTeam"></div><div class="cols" id="inBench"></div></div>
-<div class="panel"><h3>Hit the marks: win rate by how many you hit</h3><p class="sub">Each game scored against the six benchmarks above, team villager trade included. A mark you never reached (no Castle Age) counts as missed.</p><div class="cols" id="inMarks"></div></div>
+<div class="panel"><h3>Benchmarks from your wins</h3><p class="sub">Your median in wins on this map at the time picked above, and how often you win when you hit it or miss it. "opp" is the opponents' median. Team tiles cover the whole team.</p><div class="tcards" id="inTeam"></div><div class="cols" id="inBench"></div></div>
+<div class="panel"><h3>Hit the marks: win rate by how many you hit</h3><p class="sub">Each game scored against the seven benchmarks above (five per player plus the two team tiles). A mark you never reached (no Castle Age) counts as missed.</p><div class="cols" id="inMarks"></div></div>
 </div>
 </div>
 </section>
@@ -476,13 +483,14 @@ const diffOf=(p,k)=>{const r=D.players[p].diff.find(x=>x[0]===k);return r||[k,0,
 
 // ---------- matchup insights: what good looks like on the map you're about to play
 const MAPS_=DT&&DT.maps?Object.keys(DT.maps).sort((a,b)=>DT.maps[b].n-DT.maps[a].n):[];
-const MARKS=(DT&&DT.marks)||['feudal','castle','v10','r10'];
-const MARKLAB={feudal:'Feudal Age by',castle:'Castle Age by',v10:'Villagers at 10 min',r10:'Gather rate at 10 min',vl15:'Villagers lost by 15 min (at most)',trade15:'Villager trade by 15 min'};
+let inT=10;
+const markLab=k=>k==='feudal'?'Feudal Age by':k==='castle'?'Castle Age by':MET[k]?MET[k][0]+(k.startsWith('vl')?' (at most)':''):k;
 $('inPlayers').innerHTML=P.map(p=>`<div class="pick"><label class="chip"><input type="checkbox" value="${p}" checked><span class="dot" style="background:${COL[p]}"></span>${esc(p)}</label><select id="ic-${p.toLowerCase()}" aria-label="${esc(p)}'s civ">${D.players[p].civ.map(([c,n])=>`<option value="${c}">${esc(civ(c))} (${n})</option>`).join('')}</select></div>`).join('');
 const inBoxes=[...document.querySelectorAll('#inPlayers input')];
 const civSel=p=>$('ic-'+p.toLowerCase());
 $('inMap').innerHTML=MAPS_.map(m=>`<option>${esc(m)}</option>`).join('');
-try{const s=JSON.parse(localStorage.getItem('sq-ins')||'{}');if(s.map&&MAPS_.includes(s.map))$('inMap').value=s.map;if(Array.isArray(s.who)&&s.who.length)inBoxes.forEach(b=>b.checked=s.who.includes(b.value));Object.entries(s.civ||{}).forEach(([p,c])=>{const e=P.includes(p)&&civSel(p);if(e&&[...e.options].some(o=>o.value===c))e.value=c})}catch(e){}
+document.querySelectorAll('#inT button').forEach(b=>b.addEventListener('click',()=>{inT=+b.dataset.t;document.querySelectorAll('#inT button').forEach(x=>x.setAttribute('aria-pressed',x===b));insights()}));
+try{const s=JSON.parse(localStorage.getItem('sq-ins')||'{}');if([10,15,20].includes(s.t)){inT=s.t;document.querySelectorAll('#inT button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.t===inT))}if(s.map&&MAPS_.includes(s.map))$('inMap').value=s.map;if(Array.isArray(s.who)&&s.who.length)inBoxes.forEach(b=>b.checked=s.who.includes(b.value));Object.entries(s.civ||{}).forEach(([p,c])=>{const e=P.includes(p)&&civSel(p);if(e&&[...e.options].some(o=>o.value===c))e.value=c})}catch(e){}
 const bySample=(a,b)=>((a[1]<3)-(b[1]<3))||pct(b[2],b[1])-pct(a[2],a[1]);   // 3+ games first, then best win rate
 const col=(p,body)=>`<div class="pcol" style="border-top-color:${COL[p]}"><h4>${esc(p)}</h4>${body}</div>`;
 const srcNote=(src,n)=>src==='map'?'':`<p class="note" style="margin:4px 0 0">Only ${n} game${n===1?'':'s'} with a summary here, so this uses all maps.</p>`;
@@ -490,20 +498,21 @@ function insights(){
  if(!MAPS_.length){$('inBody').innerHTML='<p class="empty">Matchup insights fill in after the nightly refresh.</p>';return}
  const map=$('inMap').value,who=inBoxes.filter(b=>b.checked).map(b=>b.value);
  const pc={};P.forEach(p=>{pc[p]=civSel(p).value;civSel(p).disabled=!who.includes(p)});
- try{localStorage.setItem('sq-ins',JSON.stringify({map,who,civ:pc}))}catch(e){}
+ try{localStorage.setItem('sq-ins',JSON.stringify({map,who,civ:pc,t:inT}))}catch(e){}
  const M_=DT.maps[map],ps=who.filter(p=>M_.players[p]);
  $('inTitle').textContent=map;
- if(!who.length){$('inLead').textContent='Pick at least one player.';['inBench','inMarks','inOpen','inCivs'].forEach(i=>$(i).innerHTML='');return}
- const n=sum(ps,p=>M_.players[p].n),w=sum(ps,p=>M_.players[p].w);
+ if(!who.length){$('inTiles').innerHTML='<p class="mute">Pick at least one player.</p>';$('inTeam').innerHTML='';['inBench','inMarks','inOpen','inCivs'].forEach(i=>$(i).innerHTML='');return}
  const missing=who.filter(p=>!M_.players[p]);
- $('inLead').innerHTML=`The squad has played <b>${M_.n}</b> games here and won <b>${f1(pct(M_.w,M_.n))}</b>.`+(ps.length?` On this map: ${ps.map(p=>`${esc(p)} ${f1(pct(M_.players[p].w,M_.players[p].n))} over ${M_.players[p].n}`).join(' · ')}.`:'')+(missing.length?` ${esc(missing.join(' and '))} ${missing.length>1?'have':'has'} no games here.`:'');
+ $('inTiles').innerHTML=`<div class="wt"><b>${f1(pct(M_.w,M_.n))}</b><span>Squad · ${M_.n} games here</span></div>`+ps.map(p=>`<div class="wt" style="border-left-color:${COL[p]}"><b>${f1(pct(M_.players[p].w,M_.players[p].n))}</b><span>${esc(p)} · ${M_.players[p].n} games</span></div>`).join('')+missing.map(p=>`<div class="wt" style="border-left-color:${COL[p]}"><b>—</b><span>${esc(p)} · no games here</span></div>`).join('');
  const cols=(f)=>ps.length?ps.map(p=>col(p,f(M_.players[p],p))).join(''):'<p class="mute">No games here for the selected players.</p>';
- const T=M_.team;
- $('inTeam').innerHTML=T&&T.v!=null?`<div class="tcard"><div><b>${esc(fmtMet('trade15',T.v))}</b><span>or better</span></div><p><b>Team villager trade by 15 min:</b> enemy villagers killed minus your villagers lost, whole team. That's your median in wins ${T.src==='map'?'on this map':'across all maps (too few wins with data here)'}; in losses it's ${esc(fmtMet('trade15',T.loss))}. Hit it: ${f1(pct(T.hit[1],T.hit[0]))} won (${T.hit[0]}) · missed: ${f1(pct(T.miss[1],T.miss[0]))} (${T.miss[0]}).</p></div>`:'';
- $('inBench').innerHTML=cols(d=>`<dl class="bm">${MARKS.filter(k=>k!=='trade15').map(k=>{const b=d.bench[k];if(!b||b.v==null)return `<dt>${esc(MARKLAB[k])}</dt><dd>—</dd>`;
-   const h=b.hit,m=b.miss;return `<dt>${esc(MARKLAB[k])}<small>${h[0]?`Hit it: ${f1(pct(h[1],h[0]))} won (${h[0]})`:'Never hit'} · ${m[0]?`missed: ${f1(pct(m[1],m[0]))} (${m[0]})`:'never missed'}</small></dt><dd>${esc(fmtMet(k,b.v))}<small>opp ${esc(fmtMet(k,b.opp))}</small></dd>`}).join('')}</dl>${d.bsrc==='map'?'':`<p class="note" style="margin:4px 0 0">Fewer than 8 wins with a summary here, so these are from your wins on all maps.</p>`}`);
- $('inMarks').innerHTML=cols(d=>{const L={'0-2':'0–2 marks','3-4':'3–4 marks','5-6':'5–6 marks'};const g=l=>d.marks.find(x=>x[0]===l)||[l,0,0],hi=[g('3-4')[1]+g('5-6')[1],g('3-4')[2]+g('5-6')[2]],lo=g('0-2');
-   return `${hi[0]>=5?`<p class="big2">${f1(pct(hi[1],hi[0]))}</p><p class="mute" style="margin:0 0 8px;font-size:14px">won when hitting 3 or more of 6 marks (${hi[0]} games)${lo[1]?`, vs ${f1(pct(lo[2],lo[1]))} with 0–2`:''}</p>`:'<p class="mute" style="font-size:14px">Fewer than 5 games with 3+ marks hit.</p>'}${d.marks.slice().reverse().map(([l,nn,ww])=>wrRow(L[l],ww,nn,l==='5-6'?'var(--ok)':l==='0-2'?'var(--bad)':'var(--mute)')).join('')}${srcNote(d.tsrc,d.nS)}`});
+ const T=(M_.team||{})[inT]||{};
+ const tdesc={trade:'enemy villagers killed minus your villagers lost',army:'your team\'s military score minus theirs'};
+ $('inTeam').innerHTML=['trade','army'].map(k=>{const x=T[k];if(!x||x.v==null)return '';const key=k+inT;
+  return `<div class="tcard"><div><b>${esc(fmtMet(key,x.v))}</b><span>or better</span></div><p><b>${esc(MET[key][0])}:</b> ${tdesc[k]}, whole team. Median in wins ${x.src==='map'?'on this map':'across all maps (too few wins with data here)'}; in losses ${esc(fmtMet(key,x.loss))}. Hit it: ${x.hit[0]?f1(pct(x.hit[1],x.hit[0])):'—'} won (${x.hit[0]}) · missed: ${x.miss[0]?f1(pct(x.miss[1],x.miss[0])):'—'} (${x.miss[0]}).</p></div>`}).join('');
+ $('inBench').innerHTML=cols(d=>{const W=d.win[inT];return `<dl class="bm">${Object.keys(W.bench).filter(k=>!/^(trade|army)/.test(k)).map(k=>{const b=W.bench[k];if(!b||b.v==null)return `<dt>${esc(markLab(k))}</dt><dd>—</dd>`;
+   const h=b.hit,m=b.miss;return `<dt>${esc(markLab(k))}<small>${h[0]?`Hit it: ${f1(pct(h[1],h[0]))} won (${h[0]})`:'Never hit'} · ${m[0]?`missed: ${f1(pct(m[1],m[0]))} (${m[0]})`:'never missed'}</small></dt><dd>${esc(fmtMet(k,b.v))}<small>opp ${esc(fmtMet(k,b.opp))}</small></dd>`}).join('')}</dl>${d.bsrc==='map'?'':`<p class="note" style="margin:4px 0 0">Too few games with a summary here (${d.nS}), so these are from all maps.</p>`}`});
+ $('inMarks').innerHTML=cols(d=>{const MK=d.win[inT].marks;const L={'0-2':'0–2 marks','3-4':'3–4 marks','5-7':'5–7 marks'};const g=l=>MK.find(x=>x[0]===l)||[l,0,0],hi=[g('3-4')[1]+g('5-7')[1],g('3-4')[2]+g('5-7')[2]],lo=g('0-2');
+   return `${hi[0]>=5?`<p class="big2">${f1(pct(hi[1],hi[0]))}</p><p class="mute" style="margin:0 0 8px;font-size:14px">won when hitting 3 or more of 7 marks (${hi[0]} games)${lo[1]?`, vs ${f1(pct(lo[2],lo[1]))} with 0–2`:''}</p>`:'<p class="mute" style="font-size:14px">Fewer than 5 games with 3+ marks hit.</p>'}${MK.slice().reverse().map(([l,nn,ww])=>wrRow(L[l],ww,nn,l==='5-7'?'var(--ok)':l==='0-2'?'var(--bad)':'var(--mute)')).join('')}`});
  $('inOpen').innerHTML=cols((d,p)=>{const c=pc[p],here=(d.openCiv||{})[c]||[],nh=sum(here,r=>r[1]),all=((DT.openCivAll||{})[p]||{})[c]||[];
    const useAll=nh<5&&all.length,src=useAll?all:here,o=src.filter(r=>r[1]>=3).sort(bySample).slice(0,5);
    return `<p class="csub">As ${esc(civ(c))}: ${useAll?`only ${nh} game${nh===1?'':'s'} with a build order here, so these are from all maps`:`${nh} game${nh===1?'':'s'} with a build order here`}</p>`+(o.length?o.map(([k,nn,ww])=>wrRow(openLabel(k),ww,nn,COL[p])).join(''):'<p class="mute" style="font-size:14px">No opening played 3+ times with this civ yet.</p>')});
@@ -660,7 +669,8 @@ function armies(){
 }
 
 // ---------- game detail
-const MET={feudal:['Feudal Age time','t',-1],castle:['Castle Age time','t',-1],imperial:['Imperial Age time','t',-1],v5:['Villagers at 5 min','n',1],v10:['Villagers at 10 min','n',1],v15:['Villagers at 15 min','n',1],v20:['Villagers at 20 min','n',1],r10:['Gather rate at 10 min','r',1],r15:['Gather rate at 15 min','r',1],g10:['Gathered by 10 min','k',1],g15:['Gathered by 15 min','k',1],m10:['Military score at 10 min','n',1],m15:['Military score at 15 min','n',1],apm:['Actions per minute','n',1],kd:['Unit kills per unit lost','d',1],vlost:['Villagers lost','n',-1],vl15:['Villagers lost by 15 min','n',-1],trade15:['Villager trade by 15 min','s',1]};
+const MET={feudal:['Feudal Age time','t',-1],castle:['Castle Age time','t',-1],imperial:['Imperial Age time','t',-1],v5:['Villagers at 5 min','n',1],v10:['Villagers at 10 min','n',1],v15:['Villagers at 15 min','n',1],v20:['Villagers at 20 min','n',1],r10:['Gather rate at 10 min','r',1],r15:['Gather rate at 15 min','r',1],g10:['Gathered by 10 min','k',1],g15:['Gathered by 15 min','k',1],m10:['Military score at 10 min','n',1],m15:['Military score at 15 min','n',1],apm:['Actions per minute','n',1],kd:['Unit kills per unit lost','d',1],vlost:['Villagers lost','n',-1],r20:['Gather rate at 20 min','r',1],m20:['Military score at 20 min','n',1]};
+[10,15,20].forEach(t=>{MET['vl'+t]=[`Villagers lost by ${t} min`,'n',-1];MET['trade'+t]=[`Villager trade by ${t} min`,'s',1];MET['army'+t]=[`Army lead at ${t} min`,'s',1];if(!MET['v'+t])MET['v'+t]=[`Villagers at ${t} min`,'n',1]});
 const SHOW=['feudal','castle','v10','v15','r10','r15','m15','apm','kd','vlost'];
 const mmss=s=>s==null?'—':Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 const fmtMet=(k,v)=>{if(v==null)return '—';const f=MET[k][1];return f==='t'?mmss(v):f==='r'?Math.round(v)+'/min':f==='k'?(v/1000).toFixed(1)+'k':f==='d'?(+v).toFixed(2):f==='s'?(v>0?'+':'')+Math.round(v):String(Math.round(v))};
