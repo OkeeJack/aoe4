@@ -855,7 +855,30 @@ details["enemyMix"] = {
 # ---------------------------------------------------------------- matchup insights: what good looks like on each map
 # For each map and player: benchmarks (median in wins on that map, or all maps when there are too few),
 # win rate when each mark is hit or missed, win rate by number of marks hit, civs and openings on the map.
-MARKS = [("feudal", -1), ("castle", -1), ("v10", 1), ("r10", 1)]
+def vl15(me):
+    """Villagers this player lost in the first 15 minutes."""
+    h = me.get("vd")
+    return sum(h[:15]) if h else None
+
+
+def trade15(x):
+    """Enemy villagers killed minus our villagers lost, whole team, first 15 minutes."""
+    c = cache.get(str(x[0]["id"])) or {}
+    team = x[1].get("team")
+    ours = [v for v in (c.get("p") or {}).values() if v.get("team") == team]
+    theirs = [v for v in (c.get("p") or {}).values() if v.get("team") is not None and v.get("team") != team]
+    a, b = [vl15(v) for v in theirs], [vl15(v) for v in ours]
+    return None if not a or not b or None in a or None in b else sum(a) - sum(b)
+
+
+MARKS = [("feudal", -1, lambda x: mval(x, "feudal"), lambda o: o["m"][IDX["feudal"]]),
+         ("castle", -1, lambda x: mval(x, "castle"), lambda o: o["m"][IDX["castle"]]),
+         ("v10", 1, lambda x: mval(x, "v10"), lambda o: o["m"][IDX["v10"]]),
+         ("r10", 1, lambda x: mval(x, "r10"), lambda o: o["m"][IDX["r10"]]),
+         ("vl15", -1, lambda x: vl15(x[1]), vl15),
+         ("trade15", 1, trade15, None)]
+NM = len(MARKS)
+BUCKETS = [("0-2", 0, 2), ("3-4", 3, 4), ("5-6", 5, 6)]
 MIN_MAP_W = 8        # wins with a summary on the map needed to set a map-specific benchmark
 MIN_MAP_N = 15       # games with a summary on the map needed for the hit/miss and marks-hit tables
 hit_ = lambda v, b, d: v is not None and b is not None and (v - b) * d >= 0
@@ -864,19 +887,19 @@ hit_ = lambda v, b, d: v is not None and b is not None and (v - b) * d >= 0
 def bench_for(rows, ref_rows):
     """rows: games scored against the marks; ref_rows: games the benchmark comes from."""
     out, buckets = {}, defaultdict(lambda: [0, 0])
-    for k, d in MARKS:
-        b = med([mval(x, k) for x in ref_rows if x[0]["win"]])
-        h = [x for x in rows if mval(x, k) is not None and hit_(mval(x, k), b, d)]
-        m = [x for x in rows if mval(x, k) is not None and not hit_(mval(x, k), b, d)]
+    for k, d, get, oget in MARKS:
+        b = med([get(x) for x in ref_rows if x[0]["win"]])
+        h = [x for x in rows if get(x) is not None and hit_(get(x), b, d)]
+        m = [x for x in rows if get(x) is not None and not hit_(get(x), b, d)]
         out[k] = {"v": b, "hit": [len(h), sum(x[0]["win"] for x in h)], "miss": [len(m), sum(x[0]["win"] for x in m)],
-                  "opp": med([med([o["m"][IDX[k]] for o in x[2]]) for x in ref_rows])}
+                  "opp": med([med([oget(o) for o in x[2]]) for x in ref_rows]) if oget else None}
     for x in rows:
-        # a mark that wasn't reached (no Castle in the game) counts as missed
-        n = sum(hit_(mval(x, k), out[k]["v"], d) for k, d in MARKS)
-        lab = "4" if n == 4 else "2-3" if n >= 2 else "0-1"
+        # a mark that wasn't reached (no Castle in the game) or has no data counts as missed
+        n = sum(hit_(get(x), out[k]["v"], d) for k, d, get, _ in MARKS)
+        lab = next(l for l, lo, hi in BUCKETS if lo <= n <= hi)
         buckets[lab][0] += 1
         buckets[lab][1] += x[0]["win"]
-    return out, [[lab, *buckets[lab]] for lab in ("0-1", "2-3", "4")]
+    return out, [[lab, *buckets[lab]] for lab, _, _ in BUCKETS]
 
 
 maps_out = {}
@@ -885,6 +908,22 @@ for m in sorted({r["map"] for r in games if r["map"]}):
     if len(mg) < 5:
         continue
     entry = {"n": len(mg), "w": sum(r["win"] for r in mg), "players": {}}
+    # team villager trade, one row per squad game (from whichever squad player has the summary)
+    seen, tr_all, tr_map = set(), [], []
+    for name in NAMES:
+        for x in summ[name]:
+            if x[0]["id"] not in seen:
+                seen.add(x[0]["id"])
+                tr_all.append(x)
+    tr_map = [x for x in tr_all if x[0]["map"] == m]
+    src = "map" if sum(1 for x in tr_map if x[0]["win"] and trade15(x) is not None) >= MIN_MAP_W else "all"
+    ref = tr_map if src == "map" else tr_all
+    tv = med([trade15(x) for x in ref if x[0]["win"]])
+    sc = tr_map if src == "map" else tr_all
+    th = [x for x in sc if trade15(x) is not None and trade15(x) >= tv] if tv is not None else []
+    tm = [x for x in sc if trade15(x) is not None and tv is not None and trade15(x) < tv]
+    entry["team"] = {"v": tv, "src": src, "loss": med([trade15(x) for x in ref if not x[0]["win"]]),
+                     "hit": [len(th), sum(x[0]["win"] for x in th)], "miss": [len(tm), sum(x[0]["win"] for x in tm)]}
     for name in NAMES:
         pg = [r for r in per_player[name] if r["map"] == m]
         if not pg:
@@ -925,7 +964,7 @@ for name in NAMES:
             o[1] += x[0]["win"]
     oca[name] = {c: sorted([[k, n, w] for k, (n, w) in v.items()], key=lambda r: -r[1]) for c, v in m_.items()}
 details["openCivAll"] = oca
-details["marks"] = [k for k, _ in MARKS]
+details["marks"] = [k for k, *_ in MARKS]
 
 # ---------------------------------------------------------------- since your last session
 last = list(by_sess.values())[-1] if by_sess else []
