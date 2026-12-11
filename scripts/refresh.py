@@ -411,9 +411,15 @@ def reduce_player(p, dur):
 
 fetched = 0
 MAX_FETCH = int(os.environ.get("MAX_SUMMARY_FETCH", "900"))
+BUDGET = float(os.environ.get("SUMMARY_BUDGET_SEC", "1500"))   # stop fetching after ~25 min; the next run continues
+t_start = time.time()
+os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
 for r in reversed(games):          # newest first, so recent games are always covered
     if str(r["id"]) in cache or fetched >= MAX_FETCH:
         continue
+    if time.time() - t_start > BUDGET:
+        print("summary time budget reached; continuing next run")
+        break
     try:
         s = get(f"/players/{r['pid']}/games/{r['id']}/summary?camelize=true", base="https://aoe4world.com")
     except Exception as e:
@@ -422,6 +428,9 @@ for r in reversed(games):          # newest first, so recent games are always co
     fetched += 1
     dur = s.get("duration") or r["dur"]
     cache[str(r["id"])] = {"wr": s.get("winReason"), "p": {str(p["profileId"]): reduce_player(p, dur) for p in s.get("players", [])}}
+    if fetched % 50 == 0:
+        with open(cache_fn, "w") as f:
+            json.dump(cache, f, separators=(",", ":"))
     if not FIXTURE:
         time.sleep(0.5)
 print(f"summaries: fetched {fetched} new, {len(cache)} cached")
