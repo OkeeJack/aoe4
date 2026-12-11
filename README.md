@@ -8,7 +8,7 @@ Scouting and coaching app for our Age of Empires IV ranked team squad: chew, Ros
 
 Four tabs, by when you use them:
 
-- **Before the game:** the matchup planner (map and lineup win rates, likely civs and openings, counter-civs, maps to veto) and the win predictor (a logistic model of win chance from the MMR gap, map, civs and enemy civs).
+- **Before Game:** Matchup Insights. Pick the map you're about to play and which players to show; for each player you get benchmarks from your wins on that map (Feudal and Castle times, villagers and gather rate at 10 min) with win rates when you hit or miss them, a "hit the marks" view (win rate by how many of the four you hit), and the openings and civs that win there. Maps with too few games fall back to all maps and say so.
 - **Review:** a *Since your last session* card (record, rating and form changes, the stats that moved, and the one thing to fix), then game detail (age-ups, villagers, gather rate, fights in wins vs losses vs opponents, plus each player's tracked targets), leaks and the tilt check.
 - **Squad:** the deep dive (team economy, head to head over time, enemy-civ matchups), openings and armies (openings, landmark picks and unit mix from each game's build order, and what enemy armies look like when you lose) and the overview.
 - **Players:** a page per player, including what they're working on.

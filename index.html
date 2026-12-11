@@ -62,7 +62,7 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 <h1>Squad Dashboard</h1>
 <div class="roster" id="roster"></div>
 <nav class="tabs" id="tabs" aria-label="Main">
-<a href="#before" data-g="before">Before the game</a>
+<a href="#before" data-g="before">Before Game</a>
 <a href="#review" data-g="review">Review</a>
 <a href="#squad" data-g="squad">Squad</a>
 <a href="#players" data-g="players">Players</a>
@@ -106,40 +106,43 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 </style>
 <main>
-<section class="view wrap" id="v-planner" hidden>
-<div class="plan">
-<form class="ctl panel" id="planForm">
-<fieldset>
-<label for="mapSel">Map</label>
-<select id="mapSel"></select>
-</fieldset>
-<fieldset>
-<legend>Who is on the enemy team</legend>
-<label class="chk"><input type="checkbox" id="p-chew" value="chew" checked><span class="dot" style="background:var(--c0)"></span><span>chew</span></label>
-<label class="chk"><input type="checkbox" id="p-rosemite" value="Rosemite" checked><span class="dot" style="background:var(--c1)"></span><span>Rosemite</span></label>
-<label class="chk"><input type="checkbox" id="p-jmulla" value="jMulla" checked><span class="dot" style="background:var(--c2)"></span><span>jMulla</span></label>
-</fieldset>
-<fieldset>
-<legend>Quick lineups</legend>
-<div class="presets">
-<button type="button" data-set="chew,Rosemite,jMulla">The trio</button>
-<button type="button" data-set="chew,jMulla">chew + jMulla</button>
-</div>
-</fieldset>
-<p class="note" id="planNote"></p>
+<style>
+.filt{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;padding:16px 18px;margin-bottom:22px}
+.filt label.lab,.filt legend{display:block;font-weight:600;font-size:14px;margin:0 0 6px;padding:0}
+.filt fieldset{border:0;margin:0;padding:0}
+.filt select{font:inherit;font-size:17px;min-height:46px;min-width:min(100%,260px);padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:99px;background:var(--bg);cursor:pointer;font-weight:500}
+.chip:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.chip input{width:18px;height:18px;accent-color:var(--ink);margin:0}
+.filt select:focus-visible,.chip:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.ins{display:grid;gap:16px}
+.ins>.panel>h3{font-size:20px;margin-bottom:2px}
+.ins>.panel>p.sub{margin:0 0 12px;font-size:14px;color:var(--mute)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.pcol{border-top:4px solid;background:var(--bg);border-radius:0 0 8px 8px;padding:10px 12px 12px;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pcol h4{margin:0 0 8px;font-size:16px}
+.pcol .row{grid-template-columns:minmax(0,8em) minmax(0,1fr) auto}
+.pcol .v{min-width:0}
+.bm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;margin:0}
+.bm dt{font-size:14px;font-weight:600}.bm dt small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.bm dd{margin:0;text-align:right;font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.1}
+.bm dd small{display:block;font:400 12px Inter,sans-serif;color:var(--mute)}
+.big2{font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:36px;line-height:1;margin:0;font-variant-numeric:tabular-nums}
+</style>
+<section class="view wrap" id="v-insights" hidden>
+<form class="panel filt" id="inForm">
+<div><label class="lab" for="inMap">Map you're about to play</label><select id="inMap"></select></div>
+<fieldset><legend>Show players</legend><div class="chips" id="inPlayers"></div></fieldset>
 </form>
-
-<div class="board">
-<h2 id="planTitle"></h2>
-<div class="verdict"><span class="big" id="planWr"></span><span class="mute" id="planSub"></span></div>
-<div class="banners" id="planBanners"></div>
-<div class="grid2">
-<div class="panel"><h3 class="h3">Civs to pick against them</h3><div id="planPick"></div><p class="note">Their combined win rate against each civ; 30+ meetings. Lower is better for you.</p></div>
-<div class="panel"><h3 class="h3">Civs to avoid</h3><div id="planAvoid"></div><p class="note">Civs they beat most often.</p></div>
-<div class="panel"><h3 class="h3">Maps to send them to</h3><div id="planMapsLo"></div></div>
-<div class="panel"><h3 class="h3">Maps to keep them off</h3><div id="planMapsHi"></div><p class="note">Maps with 15+ games across the selected players.</p></div>
-</div>
-<div class="panel" style="margin-top:16px"><h3 class="h3">Game plan</h3><ul class="tips" id="planTips"></ul></div>
+<div id="inBody">
+<h2 style="font-size:clamp(28px,3.6vw,40px)" id="inTitle"></h2>
+<p class="lead" id="inLead"></p>
+<div class="ins">
+<div class="panel"><h3>Benchmarks from your wins</h3><p class="sub">Your median in wins on this map, and how often you win when you hit it or miss it. "opp" is the opponents' median.</p><div class="cols" id="inBench"></div></div>
+<div class="panel"><h3>Hit the marks: win rate by how many you hit</h3><p class="sub">Each game scored against the four benchmarks above. A mark you never reached (no Castle Age) counts as missed.</p><div class="cols" id="inMarks"></div></div>
+<div class="panel"><h3>Openings that win here</h3><p class="sub">Your most-played openings on this map, best win rate first (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inOpen"></div></div>
+<div class="panel"><h3>Best civs on this map</h3><p class="sub">Your most-played civs here, best win rate first (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inCivs"></div></div>
 </div>
 </div>
 </section>
@@ -251,28 +254,6 @@ td.lo{color:var(--mute)}
 .kpi span{font-size:14px;color:var(--mute)}
 </style>
 
-<section class="view wrap" id="v-predictor" hidden>
-<div class="pred">
-<form class="ctl panel" id="predForm">
-<fieldset><legend>Team size</legend><div class="seg" id="pSize"><button type="button" data-v="2" aria-pressed="false">2v2</button><button type="button" data-v="3" aria-pressed="true">3v3</button><button type="button" data-v="4" aria-pressed="false">4v4</button></div></fieldset>
-<fieldset><label for="pMap">Map</label><select id="pMap"></select></fieldset>
-<fieldset><legend>Your players and civs</legend><div id="pPlayers"></div></fieldset>
-<fieldset><legend>Enemy civs</legend><div class="en" id="pEnemy"></div></fieldset>
-<fieldset><label for="pGap">Your team's MMR minus theirs: <span class="rv" id="pGapV"></span></label><input class="range" type="range" id="pGap" min="-150" max="150" step="10" value="0"></fieldset>
-<p class="note">The lobby shows team ratings; enter the gap between your average and theirs.</p>
-</form>
-<div class="board">
-<h2 id="pTitle">Chance to win</h2>
-<div class="verdict"><span class="big" id="pProb"></span><span class="mute" id="pSub"></span></div>
-<div class="gauge"><i id="pBar"></i><u></u></div>
-<div class="grid2">
-<div class="panel"><h3 class="h3">What's moving it</h3><dl class="drv" id="pDrivers"></dl><p class="note">Change in win chance from each factor, against an average game of yours.</p></div>
-<div class="panel"><h3 class="h3">Best swap available</h3><div id="pSwap"></div></div>
-</div>
-<div class="panel" style="margin-top:16px"><h3 class="h3">How much to trust this</h3><p style="margin:0 0 6px" id="trust1"></p><p class="note" id="trust2"></p></div>
-</div>
-</div>
-</section>
 
 <style>
 .ls{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:22px;align-items:start}
@@ -479,50 +460,43 @@ const fmtD=s=>{const [y,m,d]=s.split('-').map(Number);return MON[m-1]+' '+d+(y!=
 const fmtDY=s=>{const [y,m,d]=s.split('-').map(Number);return MON[m-1]+' '+d+', '+y};
 const TIP={feudal:'Drill the opening build order and age up on time.',castle:'Plan the Castle age-up: bank the resources and start it on time.',v10:'Keep the town center producing villagers nonstop.',v15:'Keep the town center producing villagers nonstop.',r10:'More villagers on resources and fewer idle ones; get the gather upgrades early.',r15:'More villagers on resources and fewer idle ones; get the gather upgrades early.',m15:'Get the first army out sooner and keep production buildings busy.',vlost:'Wall or tower key resources and garrison sooner when raided.',kd:'Fight under towers and with upgrades, not into them.'};
 
-// ---------- planner
+// ---------- shared map helpers (overview and player pages)
 const allMaps=[...new Set(P.flatMap(p=>D.players[p].map.map(m=>m[0])))];
 const mapTot=m=>sum(P,p=>{const r=D.players[p].map.find(x=>x[0]===m);return r?r[1]:0});
 allMaps.sort((a,b)=>mapTot(b)-mapTot(a));
-$('mapSel').innerHTML=allMaps.map(m=>`<option>${esc(m)}</option>`).join('');
-let saved={};try{saved=JSON.parse(localStorage.getItem('sq-plan')||'{}')}catch(e){}
-if(saved.map&&allMaps.includes(saved.map))$('mapSel').value=saved.map;else $('mapSel').value='Dry Arabia';
-const boxes=[...document.querySelectorAll('#planForm input[type=checkbox]')];
-if(Array.isArray(saved.who))boxes.forEach(b=>b.checked=saved.who.includes(b.value));
 const lenOf=(p,k)=>{const r=D.players[p].dur.find(x=>x[0]===k);return r||[k,0,0]};
 const diffOf=(p,k)=>{const r=D.players[p].diff.find(x=>x[0]===k);return r||[k,0,0]};
 
-function plan(){
- const map=$('mapSel').value;const who=boxes.filter(b=>b.checked).map(b=>b.value);
- try{localStorage.setItem('sq-plan',JSON.stringify({map,who}))}catch(e){}
- if(!who.length){$('planTitle').textContent='Pick at least one player';$('planWr').textContent='';$('planSub').textContent='';['planBanners','planPick','planAvoid','planMapsLo','planMapsHi','planTips'].forEach(i=>$(i).innerHTML='');return;}
- const rows=who.map(p=>{const r=D.players[p].map.find(x=>x[0]===map);return{p,n:r?r[1]:0,w:r?r[2]:0}});
- const n=sum(rows,r=>r.n),w=sum(rows,r=>r.w);
- $('planTitle').textContent=`${who.join(' + ')} on ${map}`;
- $('planWr').textContent=n?f1(pct(w,n)):'No games';
- $('planWr').style.color=!n?'var(--mute)':pct(w,n)>=52?'var(--bad)':pct(w,n)<48?'var(--ok)':'var(--ink)';
- $('planSub').textContent=n?`their combined win rate here, ${n} player-games. ${pct(w,n)>=55?'A strong map for them: veto it if you can.':pct(w,n)<45?'A weak map for them: good for you.':'Close to even.'}`:'They have no recorded games on this map.';
- $('planBanners').innerHTML=rows.map(r=>{const d=D.players[r.p];const main=d.civ[0];const tot=d.total[0];return `<div class="ban" style="border-top-color:${COL[r.p]}"><h3>${esc(r.p)}</h3><div class="wr" style="${r.n<5?'color:var(--mute)':''}">${r.n?f1(pct(r.w,r.n)):'—'}</div><p class="mute">${r.n} games on this map</p><p>Likely civ: <b>${esc(civ(main[0]))}</b> <span class="mute">(${Math.round(100*main[1]/tot)}% of games)</span></p>${(o=>o?`<p>Opens: <b>${esc(openLabel(o[0]))}</b> <span class="mute">(${o[1]}%)</span></p>`:'')(usualOpening(r.p))}</div>`}).join('');
- const oc={};who.forEach(p=>D.players[p].oppCiv.forEach(([c,g,ww])=>{oc[c]=oc[c]||[0,0];oc[c][0]+=g;oc[c][1]+=ww}));
- const ocs=Object.entries(oc).filter(([c,v])=>v[0]>=30).map(([c,v])=>({c,n:v[0],w:v[1],r:pct(v[1],v[0])})).sort((a,b)=>a.r-b.r);
- $('planPick').innerHTML=ocs.slice(0,5).map(o=>wrRow(civ(o.c),o.w,o.n,'var(--ok)')).join('')||'<p class="mute">Not enough games.</p>';
- $('planAvoid').innerHTML=ocs.slice(-4).reverse().map(o=>wrRow(civ(o.c),o.w,o.n,'var(--bad)')).join('')||'<p class="mute">Not enough games.</p>';
- const mt=allMaps.map(m=>{let nn=0,ww=0;who.forEach(p=>{const r=D.players[p].map.find(x=>x[0]===m);if(r){nn+=r[1];ww+=r[2]}});return{m,n:nn,w:ww,r:pct(ww,nn)}}).filter(x=>x.n>=15).sort((a,b)=>a.r-b.r);
- $('planMapsLo').innerHTML=mt.slice(0,5).map(x=>wrRow(x.m,x.w,x.n,'var(--ok)')).join('');
- $('planMapsHi').innerHTML=mt.slice(-5).reverse().map(x=>wrRow(x.m,x.w,x.n,'var(--bad)')).join('');
- const agg=(f,k)=>{const a=who.map(p=>f(p,k));return pct(sum(a,x=>x[2]),sum(a,x=>x[1]))};
- const sh=agg(lenOf,'<15'),lg=agg(lenOf,'>30'),st=agg(diffOf,'opp +50+'),wk=agg(diffOf,'opp -50+');
- const tips=[];
- tips.push(sh>lg+5?`Survive the opening: they win ${f1(sh)} of games under 15 minutes and ${f1(lg)} of games over 30. Wall, scout for early knights, and take the game long.`:`Game length matters less for this lineup (${f1(sh)} short, ${f1(lg)} long); play your own timing.`);
- tips.push(`Rating gap is the biggest lever: ${f1(st)} against teams 50+ MMR above them, ${f1(wk)} against teams 50+ below.`);
- who.forEach(p=>{const d=D.players[p],c=d.civ.slice(0,2),sh=x=>Math.round(100*x[1]/d.total[0]);const o=usualOpening(p);
-  tips.push(`${p} plays ${civ(c[0][0])} in ${sh(c[0])}% of games${c[1]?`, ${civ(c[1][0])} in ${sh(c[1])}%`:''}.${o?` Usual opening: ${openLabel(o[0]).toLowerCase()} (${o[1]}% of ${o[2]} games with a build order).`:''}`)});
-
- $('planTips').innerHTML=tips.map(t=>`<li>${esc(t)}</li>`).join('');
+// ---------- matchup insights: what good looks like on the map you're about to play
+const MAPS_=DT&&DT.maps?Object.keys(DT.maps).sort((a,b)=>DT.maps[b].n-DT.maps[a].n):[];
+const MARKS=(DT&&DT.marks)||['feudal','castle','v10','r10'];
+const MARKLAB={feudal:'Feudal Age by',castle:'Castle Age by',v10:'Villagers at 10 min',r10:'Gather rate at 10 min'};
+$('inPlayers').innerHTML=P.map(p=>`<label class="chip"><input type="checkbox" value="${p}" checked><span class="dot" style="background:${COL[p]}"></span>${esc(p)}</label>`).join('');
+const inBoxes=[...document.querySelectorAll('#inPlayers input')];
+$('inMap').innerHTML=MAPS_.map(m=>`<option>${esc(m)}</option>`).join('');
+try{const s=JSON.parse(localStorage.getItem('sq-ins')||'{}');if(s.map&&MAPS_.includes(s.map))$('inMap').value=s.map;if(Array.isArray(s.who)&&s.who.length)inBoxes.forEach(b=>b.checked=s.who.includes(b.value))}catch(e){}
+const bySample=(a,b)=>((a[1]<3)-(b[1]<3))||pct(b[2],b[1])-pct(a[2],a[1]);   // 3+ games first, then best win rate
+const col=(p,body)=>`<div class="pcol" style="border-top-color:${COL[p]}"><h4>${esc(p)}</h4>${body}</div>`;
+const srcNote=(src,n)=>src==='map'?'':`<p class="note" style="margin:4px 0 0">Only ${n} game${n===1?'':'s'} with a summary here, so this uses all maps.</p>`;
+function insights(){
+ if(!MAPS_.length){$('inBody').innerHTML='<p class="empty">Matchup insights fill in after the nightly refresh.</p>';return}
+ const map=$('inMap').value,who=inBoxes.filter(b=>b.checked).map(b=>b.value);
+ try{localStorage.setItem('sq-ins',JSON.stringify({map,who}))}catch(e){}
+ const M_=DT.maps[map],ps=who.filter(p=>M_.players[p]);
+ $('inTitle').textContent=map;
+ if(!who.length){$('inLead').textContent='Pick at least one player.';['inBench','inMarks','inOpen','inCivs'].forEach(i=>$(i).innerHTML='');return}
+ const n=sum(ps,p=>M_.players[p].n),w=sum(ps,p=>M_.players[p].w);
+ const missing=who.filter(p=>!M_.players[p]);
+ $('inLead').innerHTML=`The squad has played <b>${M_.n}</b> games here and won <b>${f1(pct(M_.w,M_.n))}</b>.`+(ps.length?` On this map: ${ps.map(p=>`${esc(p)} ${f1(pct(M_.players[p].w,M_.players[p].n))} over ${M_.players[p].n}`).join(' · ')}.`:'')+(missing.length?` ${esc(missing.join(' and '))} ${missing.length>1?'have':'has'} no games here.`:'');
+ const cols=(f)=>ps.length?ps.map(p=>col(p,f(M_.players[p],p))).join(''):'<p class="mute">No games here for the selected players.</p>';
+ $('inBench').innerHTML=cols(d=>`<dl class="bm">${MARKS.map(k=>{const b=d.bench[k];if(!b||b.v==null)return `<dt>${esc(MARKLAB[k])}</dt><dd>—</dd>`;
+   const h=b.hit,m=b.miss;return `<dt>${esc(MARKLAB[k])}<small>${h[0]?`Hit it: ${f1(pct(h[1],h[0]))} won (${h[0]})`:'Never hit'} · ${m[0]?`missed: ${f1(pct(m[1],m[0]))} (${m[0]})`:'never missed'}</small></dt><dd>${esc(fmtMet(k,b.v))}<small>opp ${esc(fmtMet(k,b.opp))}</small></dd>`}).join('')}</dl>${d.bsrc==='map'?'':`<p class="note" style="margin:4px 0 0">Fewer than 8 wins with a summary here, so these are from your wins on all maps.</p>`}`);
+ $('inMarks').innerHTML=cols(d=>{const L={'0-1':'0–1 marks','2-3':'2–3 marks','4':'All 4 marks'};const all=d.marks.find(x=>x[0]==='4');
+   return `${all&&all[1]?`<p class="big2">${f1(pct(all[2],all[1]))}</p><p class="mute" style="margin:0 0 8px;font-size:14px">won when hitting all 4 (${all[1]} games)</p>`:'<p class="mute" style="font-size:14px">No game yet with all 4 marks hit.</p>'}${d.marks.slice().reverse().map(([l,nn,ww])=>wrRow(L[l],ww,nn,l==='4'?'var(--ok)':l==='0-1'?'var(--bad)':'var(--mute)')).join('')}${srcNote(d.tsrc,d.nS)}`});
+ $('inOpen').innerHTML=cols((d,p)=>{const o=d.open.slice(0,5).sort(bySample);return o.length?o.map(([k,nn,ww])=>wrRow(openLabel(k),ww,nn,COL[p])).join(''):'<p class="mute" style="font-size:14px">No build orders on this map yet.</p>'});
+ $('inCivs').innerHTML=cols((d,p)=>{const c=d.civs.slice(0,5).sort(bySample);return c.map(([cv,nn,ww])=>wrRow(civ(cv),ww,nn,COL[p])).join('')});
 }
-{const fs=P.map(p=>D.players[p].first).sort(),ls=P.map(p=>D.players[p].last).sort();$('planNote').textContent=`Win rates are all ranked team games, ${fmtDY(fs[0])} to ${fmtDY(ls[ls.length-1])}. Figures under 5 games are shown greyed.`;}
-$('planForm').addEventListener('change',plan);
-$('planForm').addEventListener('submit',e=>e.preventDefault());
-document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{const s=b.dataset.set.split(',');boxes.forEach(x=>x.checked=s.includes(x.value));plan()}));
+$('inForm').addEventListener('change',insights);$('inForm').addEventListener('submit',e=>e.preventDefault());
 
 // ---------- overview
 const luLabel=k=>{const m=k.split('+');if(m.length===P.length)return 'All three';if(m.length===1)return m[0]+' without the squad';return P.filter(p=>m.includes(p)).join(' + ')};
@@ -581,54 +555,6 @@ function player(p){
  $('pvOppLo').innerHTML=oc.slice(0,5).map(x=>wrRow(civ(x.cv),x.w,x.n,'var(--bad)')).join('')||'<p class="mute">Too few games.</p>';
  $('pvOppHi').innerHTML=oc.length>5?oc.slice(-5).reverse().map(x=>wrRow(civ(x.cv),x.w,x.n,'var(--ok)')).join(''):'<p class="mute">Too few games.</p>';
 }
-
-// ---------- analysis data
-const M=A.model,C=M.coef;
-
-// ---------- win predictor
-const PCIV={};Object.keys(C).filter(k=>k.startsWith('civ:')).forEach(k=>{const[,p,c]=k.split(':');(PCIV[p]=PCIV[p]||[]).push(c)});
-const DEF={chew:'french',Rosemite:'zhu_xis_legacy',jMulla:'english',Mophat21:'english'};
-const ENC=Object.keys(C).filter(k=>k.startsWith('en:')).map(k=>k.slice(3)).sort((a,b)=>civ(a).localeCompare(civ(b)));
-const MAPS=Object.keys(C).filter(k=>k.startsWith('map:')).map(k=>k.slice(4)).sort();
-$('pMap').innerHTML=MAPS.map(m=>`<option>${esc(m)}</option>`).join('')+'<option value="">Another map</option>';$('pMap').value='Dry Arabia';
-$('pPlayers').innerHTML=P.map(p=>`<div class="pl"><label class="chk" style="min-height:40px"><input type="checkbox" id="pp-${p.toLowerCase()}" value="${p}"checked><span class="dot" style="background:${COL[p]}"></span><span>${esc(p)}</span></label><select id="pc-${p.toLowerCase()}" aria-label="${esc(p)} civ">${(PCIV[p]||[]).map(c=>`<option value="${c}"${c===DEF[p]?' selected':''}>${esc(civ(c))}</option>`).join('')}<option value="">Other civ</option></select></div>`).join('');
-let pSize=3;
-function enemySlots(){const cur=[...document.querySelectorAll('#pEnemy select')].map(s=>s.value);const dflt=['english','french','mongols','holy_roman_empire'];
- $('pEnemy').innerHTML=Array.from({length:pSize},(_,i)=>`<select id="pe-${i}" aria-label="Enemy civ ${i+1}"><option value="">Other civ</option>${ENC.map(c=>`<option value="${c}">${esc(civ(c))}</option>`).join('')}</select>`).join('');
- document.querySelectorAll('#pEnemy select').forEach((s,i)=>s.value=cur[i]!==undefined?cur[i]:dflt[i])}
-document.querySelectorAll('#pSize button').forEach(b=>b.addEventListener('click',()=>{pSize=+b.dataset.v;document.querySelectorAll('#pSize button').forEach(x=>x.setAttribute('aria-pressed',x===b));enemySlots();predict()}));
-const sig=z=>1/(1+Math.exp(-z));
-function terms(st){const t=[];
- t.push(['MMR gap ('+(st.gap>0?'+':'')+st.gap+')',C.mmr*st.gap/50]);
- if(st.size===3)t.push(['3v3',C.s3]);if(st.size===4)t.push(['4v4',C.s4]);
- if(st.map&&C['map:'+st.map]!==undefined)t.push([st.map,C['map:'+st.map]]);
- st.who.forEach(p=>{const k='civ:'+p+':'+st.civ[p];if(C[k]!==undefined)t.push([p+' on '+civ(st.civ[p]),C[k]])});
- const cnt={};st.en.filter(Boolean).forEach(c=>cnt[c]=(cnt[c]||0)+1);
- Object.entries(cnt).forEach(([c,n])=>{if(C['en:'+c]!==undefined)t.push(['Enemy '+civ(c)+(n>1?' ×'+n:''),C['en:'+c]*n/st.size])});
- return t}
-const probOf=st=>sig(C.intercept+terms(st).reduce((s,x)=>s+x[1],0));
-function readPred(){const who=P.filter(p=>$('pp-'+p.toLowerCase()).checked);const civm={};P.forEach(p=>civm[p]=$('pc-'+p.toLowerCase()).value);
- return{size:pSize,map:$('pMap').value,who,civ:civm,en:[...document.querySelectorAll('#pEnemy select')].map(s=>s.value),gap:+$('pGap').value}}
-function predict(){
- const st=readPred();$('pGapV').textContent=(st.gap>0?'+':'')+st.gap;
- try{localStorage.setItem('sq-pred',JSON.stringify(st))}catch(e){}
- const p=probOf(st);$('pProb').textContent=f1(100*p);$('pProb').style.color=p>=.55?'var(--ok)':p<.45?'var(--bad)':'var(--ink)';
- $('pBar').style.width=(100*p).toFixed(1)+'%';
- $('pTitle').textContent=`${st.who.join(' + ')||'No one picked'}, ${st.size}v${st.size}${st.map?' on '+st.map:''}`;
- $('pSub').textContent=st.who.length>st.size?'chance to win. You have more players ticked than the team size.':'chance to win';
- const full=C.intercept+terms(st).reduce((s,x)=>s+x[1],0);
- const drv=terms(st).map(([l,v])=>[l,100*(sig(full)-sig(full-v))]).filter(x=>Math.abs(x[1])>=.3).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
- $('pDrivers').innerHTML=drv.length?drv.map(([l,d])=>`<dt>${esc(l)}</dt><dd class="${d>0?'up':'dn'}">${d>0?'+':'−'}${Math.abs(d).toFixed(1)} pts</dd>`).join(''):'<dt class="mute">Nothing moves it much: an average game.</dt><dd></dd>';
- // best single swap: map or one player's civ
- let best=null;
- MAPS.forEach(m=>{const q=probOf({...st,map:m});if(!best||q>best.q)best={q,txt:`Play on ${m}`}});
- st.who.forEach(pl=>(PCIV[pl]||[]).forEach(c=>{const q=probOf({...st,civ:{...st.civ,[pl]:c}});if(q>best.q)best={q,txt:`${pl} plays ${civ(c)}`}}));
- $('pSwap').innerHTML=best&&best.q-p>.004?`<p style="margin:0 0 6px"><b>${esc(best.txt)}</b></p><p class="mute" style="margin:0">Raises the estimate from ${f1(100*p)} to ${f1(100*best.q)}. Map choice usually means vetoing, not picking.</p>`:'<p class="mute" style="margin:0">You\'re already on the best map and civs the model knows for this lineup.</p>';
-}
-enemySlots();
-try{const s=JSON.parse(localStorage.getItem('sq-pred')||'null');if(s){pSize=s.size||3;document.querySelectorAll('#pSize button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.v===pSize));enemySlots();if(s.map!==undefined&&(s.map===''||MAPS.includes(s.map)))$('pMap').value=s.map;P.forEach(p=>{$('pp-'+p.toLowerCase()).checked=(s.who||[]).includes(p);if(s.civ&&s.civ[p]!==undefined)$('pc-'+p.toLowerCase()).value=s.civ[p]});(s.en||[]).forEach((c,i)=>{const e=$('pe-'+i);if(e)e.value=c});$('pGap').value=s.gap||0}}catch(e){}
-$('predForm').addEventListener('input',predict);$('predForm').addEventListener('change',predict);$('predForm').addEventListener('submit',e=>e.preventDefault());
-predict();
 
 // ---------- leaks
 const conf=z=>Math.abs(z)>=2?['real','Clear']:Math.abs(z)>=1?['maybe','Possible']:['noise','Noise-level'];
@@ -875,9 +801,6 @@ function fill(D,A){
  $('pulled').textContent=D.pulled_at;
  const agg=(k)=>{let n=0,w=0;['chew','Rosemite','jMulla'].forEach(p=>{const r=D.players[p].diff.find(x=>x[0]===k);if(r){n+=r[1];w+=r[2]}});return f1(pct(w,n))};
 
- const cv=A.model.cv,cal=A.model.cal,hi=cal[cal.length-1],lo=cal[0];
- $('trust1').innerHTML=`Tested on games it hadn't seen, the model called <b>${f1(cv.full[1])}</b> of ${A.model.n} games right. The MMR gap alone gets <b>${f1(cv.mmr[1])}</b>, so the rating gap does most of the work. Map and civ effects are small, and the model shrinks them toward zero when they rest on few games. Each 50 MMR of advantage is worth about ${(100*(sig(A.model.coef.mmr)-.5)).toFixed(0)} points of win chance.`;
- $('trust2').textContent=`Games where the model said ${hi[0].toFixed(0)}% you won ${hi[1].toFixed(0)}%; where it said ${lo[0].toFixed(0)}% you won ${lo[1].toFixed(0)}%.`;
  // leaks
  const L=A.leaks,base=pct(A.base[1],A.base[0]);$('lkBase').textContent=f1(base);$('lkSince').textContent=fmtDY(P.map(p=>D.players[p].first).sort()[0]);
  const clearBad=L.filter(r=>r[5]>0&&r[6]<=-2),clearGood=L.filter(r=>r[5]<0&&r[6]>=2);
@@ -909,25 +832,26 @@ function fill(D,A){
 }
 
 // ---------- routing: four tabs by when you use them, each with sections
-const GROUPS={before:[['planner','Matchup planner'],['predictor','Win predictor']],review:[['detail','Game detail'],['leaks','Leaks'],['tilt','Tilt check']],
+const GROUPS={before:[['insights','Matchup Insights']],review:[['detail','Game detail'],['leaks','Leaks'],['tilt','Tilt check']],
  squad:[['deep','Deep dive'],['armies','Openings and armies'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
-const OLDH={planner:'before',predictor:'before',detail:'review',leaks:'review',tilt:'review',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
+const OLDH={insights:'before',planner:'before',predictor:'before',detail:'review',leaks:'review',tilt:'review',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
 const lastSub={};
 function route(){
  let [g,sub]=(location.hash||'#before').slice(1).toLowerCase().split('/');
  if(OLDH[g]){sub=g;g=OLDH[g]}                       // old single-page links (#leaks, #chew...) keep working
  if(!GROUPS[g])g='before';
  if(!GROUPS[g].some(x=>x[0]===sub))sub=lastSub[g]||GROUPS[g][0][0];
+ document.querySelector('.subbar').hidden=GROUPS[g].length<2;
  lastSub[g]=sub;
  const isP=g==='players',v=isP?'player':sub;
- ['planner','overview','player','predictor','leaks','tilt','detail','deep','armies'].forEach(k=>$('v-'+k).hidden=k!==v);
+ ['insights','overview','player','leaks','tilt','detail','deep','armies'].forEach(k=>$('v-'+k).hidden=k!==v);
  $('v-last').hidden=g!=='review';
  document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
- if(isP)player(SLUG[sub]);if(v==='overview')drawTl();if(v==='detail')detail();if(v==='deep')deep();if(v==='armies')armies();
+ if(isP)player(SLUG[sub]);if(v==='overview')drawTl();if(v==='detail')detail();if(v==='deep')deep();if(v==='armies')armies();if(v==='insights')insights();
 }
 window.addEventListener('hashchange',route);
-plan();route();
+route();
 fill(D,A);lastCard();
 }
 Promise.all(['data/summary.json','data/analysis.json','data/details.json'].map((u,i)=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok){if(i===2)return null;throw new Error(u+' '+r.status)}return r.json()}))).then(([d,a,dt])=>run(d,a,dt)).catch(e=>{document.querySelector('main').insertAdjacentHTML('afterbegin','<p class="wrap" style="padding:24px 0">Could not load the data yet. If this is a new setup, run the Refresh data workflow once.</p>');console.error(e)});

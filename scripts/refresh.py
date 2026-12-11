@@ -852,6 +852,67 @@ details["enemyMix"] = {
     "units": sorted([[n, unit_class(n), round(v[0] / max(1, nEW), 1), round(v[1] / max(1, nEL), 1)] for n, v in eunits.items()],
                     key=lambda x: -(x[2] * nEW + x[3] * nEL))[:12]}
 
+# ---------------------------------------------------------------- matchup insights: what good looks like on each map
+# For each map and player: benchmarks (median in wins on that map, or all maps when there are too few),
+# win rate when each mark is hit or missed, win rate by number of marks hit, civs and openings on the map.
+MARKS = [("feudal", -1), ("castle", -1), ("v10", 1), ("r10", 1)]
+MIN_MAP_W = 8        # wins with a summary on the map needed to set a map-specific benchmark
+MIN_MAP_N = 15       # games with a summary on the map needed for the hit/miss and marks-hit tables
+hit_ = lambda v, b, d: v is not None and b is not None and (v - b) * d >= 0
+
+
+def bench_for(rows, ref_rows):
+    """rows: games scored against the marks; ref_rows: games the benchmark comes from."""
+    out, buckets = {}, defaultdict(lambda: [0, 0])
+    for k, d in MARKS:
+        b = med([mval(x, k) for x in ref_rows if x[0]["win"]])
+        h = [x for x in rows if mval(x, k) is not None and hit_(mval(x, k), b, d)]
+        m = [x for x in rows if mval(x, k) is not None and not hit_(mval(x, k), b, d)]
+        out[k] = {"v": b, "hit": [len(h), sum(x[0]["win"] for x in h)], "miss": [len(m), sum(x[0]["win"] for x in m)],
+                  "opp": med([med([o["m"][IDX[k]] for o in x[2]]) for x in ref_rows])}
+    for x in rows:
+        # a mark that wasn't reached (no Castle in the game) counts as missed
+        n = sum(hit_(mval(x, k), out[k]["v"], d) for k, d in MARKS)
+        lab = "4" if n == 4 else "2-3" if n >= 2 else "0-1"
+        buckets[lab][0] += 1
+        buckets[lab][1] += x[0]["win"]
+    return out, [[lab, *buckets[lab]] for lab in ("0-1", "2-3", "4")]
+
+
+maps_out = {}
+for m in sorted({r["map"] for r in games if r["map"]}):
+    mg = [r for r in games if r["map"] == m]
+    if len(mg) < 5:
+        continue
+    entry = {"n": len(mg), "w": sum(r["win"] for r in mg), "players": {}}
+    for name in NAMES:
+        pg = [r for r in per_player[name] if r["map"] == m]
+        if not pg:
+            continue
+        a_all = summ[name]
+        a_map = [x for x in a_all if x[0]["map"] == m]
+        wins_map = sum(x[0]["win"] for x in a_map)
+        bsrc = "map" if wins_map >= MIN_MAP_W else "all"
+        tsrc = "map" if len(a_map) >= MIN_MAP_N else "all"
+        bench, marks = bench_for(a_map if tsrc == "map" else a_all, a_map if bsrc == "map" else a_all)
+        if tsrc == "all" and bsrc == "map":       # hit/miss on all games against a map benchmark would mix two things
+            bench, marks = bench_for(a_all, a_all)
+            bsrc = "all"
+        ops = defaultdict(lambda: [0, 0])
+        for x in a_map:
+            if x[1].get("bo"):
+                o = ops[opening(x[1]["bo"])]
+                o[0] += 1
+                o[1] += x[0]["win"]
+        entry["players"][name] = {
+            "n": len(pg), "w": sum(r["win"] for r in pg), "nS": len(a_map),
+            "civs": [[c, n, w] for c, n, w in agg(pg, lambda r: r["civ"])],
+            "open": sorted([[k, n, w] for k, (n, w) in ops.items()], key=lambda r: -r[1]),
+            "bench": bench, "bsrc": bsrc, "marks": marks, "tsrc": tsrc}
+    maps_out[m] = entry
+details["maps"] = maps_out
+details["marks"] = [k for k, _ in MARKS]
+
 # ---------------------------------------------------------------- since your last session
 last = list(by_sess.values())[-1] if by_sess else []
 if last:
