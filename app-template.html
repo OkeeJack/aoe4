@@ -50,6 +50,7 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 <a href="#planner">Matchup planner</a>
 <a href="#predictor">Win predictor</a>
 <a href="#detail">Game detail</a>
+<a href="#deep">Squad deep dive</a>
 <a href="#leaks">Leaks</a>
 <a href="#tilt">Tilt check</a>
 <a href="#overview">Squad overview</a>
@@ -294,9 +295,24 @@ td.lo{color:var(--mute)}
 <div class="panel"><h3 class="h3">Villagers alive, minute by minute</h3><div class="key"><span><i style="background:var(--ok)"></i>Wins</span><span><i style="background:var(--bad)"></i>Losses</span><span><i class="dash"></i>Opponents</span></div><div class="fig2" id="dVil"></div></div>
 <div class="panel"><h3 class="h3">Gather rate (resources per minute)</h3><div class="key"><span><i style="background:var(--ok)"></i>Wins</span><span><i style="background:var(--bad)"></i>Losses</span><span><i class="dash"></i>Opponents</span></div><div class="fig2" id="dRate"></div></div>
 <div class="panel"><h3 class="h3">Feudal Age timing, every game</h3><div class="strip" id="dStrip"></div><p class="note" id="dStripNote"></p></div>
+<div class="panel"><h3 class="h3">Raid timeline: when villagers die</h3><div class="key"><span><i style="background:var(--bad)"></i>Losses</span><span><i style="background:var(--ok)"></i>Wins</span></div><div class="fig2" id="dRaid"></div><p class="note" id="dRaidNote"></p></div>
+<div class="panel"><h3 class="h3">Castle Age race</h3><div class="key"><span><i style="background:var(--ok)"></i>Won</span><span><i style="background:var(--bad)"></i>Lost</span><span><i class="dash"></i>Same time</span></div><div class="fig2" id="dRace" style="height:300px"></div><p class="note">Your Castle Age time against the first enemy to reach Castle, games where both got there. Dots above the line: you got there first.</p></div>
+<div class="panel"><h3 class="h3">Who wins the Castle race, and does it matter?</h3><div class="scroll"><table><thead><tr><th>Outcome of the race</th><th class="n">Games</th><th class="n">Win rate</th></tr></thead><tbody id="dRaceT"></tbody></table></div></div>
+<div class="panel"><h3 class="h3">Recent form: rolling 20-game win rate and MMR</h3><div class="fig2" id="dForm" style="height:320px"></div><p class="note">If win rate climbs while MMR climbs, you're improving. If win rate swings while MMR is flat, it's matchmaking noise.</p></div>
 <div class="panel"><h3 class="h3">Is it getting better? Blocks of 25 games</h3><div class="scroll"><table><thead><tr><th>Up to</th><th class="n">Win rate</th><th class="n">Feudal</th><th class="n">Castle</th><th class="n">Villagers @10</th><th class="n">Gather @10</th><th class="n">APM</th></tr></thead><tbody id="dTrend"></tbody></table></div></div>
 </div>
 </div>
+</section>
+
+<section class="view wrap" id="v-deep" hidden>
+<h2 style="font-size:clamp(26px,3.4vw,36px)" id="qHead">Squad deep dive</h2>
+<p class="lead" id="qLead"></p>
+<div class="grid2" style="margin-top:0">
+<div class="panel"><h3 class="h3">Team economy in wins</h3><div class="legend"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div><div class="fig2" id="qEconW"></div></div>
+<div class="panel"><h3 class="h3">Team economy in losses</h3><div class="legend"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div><div class="fig2" id="qEconL"></div></div>
+</div>
+<div class="panel sec"><h3 class="h3">Share of the team's gathering at 15 minutes</h3><div class="scroll"><table><thead><tr><th>Player</th><th class="n">In wins</th><th class="n">In losses</th><th class="n">Change</th></tr></thead><tbody id="qShare"></tbody></table></div></div>
+<div class="panel sec"><h3 class="h3">How each enemy civ beats you</h3><p class="note" style="margin:0 0 8px">Your players' median gather rate at 10 minutes and unit kills per loss, against the enemy players on that civ in the same games. Green: you're ahead; red: they are.</p><div class="scroll"><table class="sq-mu"><thead><tr><th>Enemy civ</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Gather @10: you vs them</th><th class="n">K/D: you vs them</th><th>Read</th></tr></thead><tbody id="qMu"></tbody></table></div></div>
 </section>
 
 <section class="view wrap" id="v-leaks" hidden>
@@ -329,7 +345,7 @@ td.lo{color:var(--mute)}
 footer{border-top:1px solid var(--line);padding:18px 0 28px;font-size:13px;color:var(--mute)}
 footer a{color:inherit}
 </style>
-<footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>. Ranked 2v2, 3v3 and 4v4 only; none of the four plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
+<footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>. Ranked 2v2, 3v3 and 4v4 only; none of the three plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
 
 <script>
 function run(D,A,DT){
@@ -583,9 +599,74 @@ function detail(){
  lineChart($('dRate'),[{name:'Wins',c:'var(--ok)',v:d.rate.win},{name:'Losses',c:'var(--bad)',v:d.rate.loss},{name:'Opponents',c:'var(--mute)',v:d.rate.opp,dash:1}],v=>Math.round(v)+'/min');
  strip($('dStrip'),d.ages.map(a=>[a[0],a[1]]));
  const fw=d.table.find(r=>r.k==='feudal');$('dStripNote').textContent=fw?`Each dot is one game; the black bar is the median (${mmss(fw.win)} in wins, ${mmss(fw.loss)} in losses).`:'';
+ extras(d,dP);
  $('dTrend').innerHTML=d.trend.slice().reverse().map(b=>`<tr><td class="num">${esc(b[0])}</td><td class="n">${f1(pct(b[2],b[1]))}</td><td class="n">${mmss(b[3])}</td><td class="n">${mmss(b[4])}</td><td class="n">${b[5]==null?'—':Math.round(b[5])}</td><td class="n">${b[6]==null?'—':Math.round(b[6])}</td><td class="n">${b[7]==null?'—':Math.round(b[7])}</td></tr>`).join('');
 }
-const dObs=new ResizeObserver(()=>{if(!$('v-detail').hidden&&DT&&DT.players&&DT.players[dP]){const d=DT.players[dP];lineChart($('dVil'),[{name:'Wins',c:'var(--ok)',v:d.vil.win},{name:'Losses',c:'var(--bad)',v:d.vil.loss},{name:'Opponents',c:'var(--mute)',v:d.vil.opp,dash:1}],v=>Math.round(v)+' villagers');lineChart($('dRate'),[{name:'Wins',c:'var(--ok)',v:d.rate.win},{name:'Losses',c:'var(--bad)',v:d.rate.loss},{name:'Opponents',c:'var(--mute)',v:d.rate.opp,dash:1}],v=>Math.round(v)+'/min');strip($('dStrip'),d.ages.map(a=>[a[0],a[1]]))}});dObs.observe($('dVil'));
+function bars(el,series,labels,yFmt){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:40,r:10,t:10,b:28};
+ const all=series.flatMap(s=>s.v||[]);if(!all.length||Math.max(...all)<=0){el.innerHTML='<p class="empty">Not enough games yet.</p>';return}
+ const n=labels.length,y1=Math.max(...all)*1.1,bw=(W-M.l-M.r)/n,y=v=>H-M.b-v/y1*(H-M.t-M.b);
+ let g='';const st=y1>4?1:y1>1?.5:.2;
+ for(let v=0;v<=y1;v+=st)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-6}" y="${y(v)+4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+ labels.forEach((l,i)=>{if(i%(W<520?10:5)===0)g+=`<text x="${M.l+bw*(i+.5)}" y="${H-8}" text-anchor="middle">${esc(l)}</text>`});
+ series.forEach((s,k)=>{(s.v||[]).forEach((v,i)=>{if(!v)return;const w=bw*.42;const x=M.l+bw*i+bw*.08+k*w;g+=`<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${(H-M.b-y(v)).toFixed(1)}" fill="${s.c}"/>`})});
+ g+=`<rect class="hit" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}" fill="transparent"/>`;
+ el.innerHTML=`<svg role="img" aria-label="Villager deaths per game by minute, wins and losses">${g}</svg><div class="tt" hidden></div>`;
+ const tt=el.querySelector('.tt');el.querySelector('.hit').addEventListener('pointermove',e=>{const bx=el.getBoundingClientRect();const i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-bx.left-M.l)/bw)));
+  tt.innerHTML=`<b>${esc(labels[i])}</b>`+series.map(s=>`<div>${esc(s.name)}: ${esc(yFmt((s.v||[])[i]||0))}</div>`).join('');tt.hidden=false;tt.style.left=Math.min(M.l+bw*i+12,W-160)+'px';tt.style.top='6px'});
+ el.querySelector('.hit').addEventListener('pointerleave',()=>tt.hidden=true);
+}
+function race(el,rows){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:50,r:12,t:10,b:34};
+ const pts=rows.filter(r=>r[1]&&r[2]);if(pts.length<5){el.innerHTML='<p class="empty">Not enough games where both sides reached Castle Age.</p>';return}
+ const vals=pts.flatMap(r=>[r[1],r[2]]).sort((a,b)=>a-b);const lo=Math.floor(vals[Math.floor(vals.length*.02)]/120)*120,hi=Math.ceil(vals[Math.floor(vals.length*.98)]/120)*120;
+ const sx=v=>M.l+(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(W-M.l-M.r),sy=v=>H-M.b-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(H-M.t-M.b);
+ let g='';for(let v=lo;v<=hi;v+=W<520?240:120){g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--line)"/><text x="${sx(v)}" y="${H-18}" text-anchor="middle">${mmss(v)}</text><line x1="${M.l}" x2="${W-M.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${M.l-6}" y="${sy(v)+4}" text-anchor="end">${mmss(v)}</text>`}
+ g+=`<line x1="${sx(lo)}" y1="${sy(lo)}" x2="${sx(hi)}" y2="${sy(hi)}" stroke="var(--mute)" stroke-dasharray="5 4"/>`;
+ g+=`<text x="${(M.l+W-M.r)/2}" y="${H-2}" text-anchor="middle">Your Castle time</text><text x="12" y="${(M.t+H-M.b)/2}" text-anchor="middle" transform="rotate(-90 12 ${(M.t+H-M.b)/2})">Enemy's first Castle</text>`;
+ g+=pts.map(r=>`<circle cx="${sx(r[1]).toFixed(1)}" cy="${sy(r[2]).toFixed(1)}" r="3.6" fill="${r[0]?'var(--ok)':'var(--bad)'}" fill-opacity=".6"/>`).join('');
+ el.innerHTML=`<svg role="img" aria-label="Your Castle Age time against the enemy's, won and lost games">${g}</svg>`;
+}
+function formChart(el,pts){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;if(!pts||pts.length<3){el.innerHTML='<p class="empty">Needs at least 20 games.</p>';return}
+ const M={l:46,r:12,t:12,b:26},mid=Math.round(H*.52),n=pts.length-1,x=i=>M.l+i/n*(W-M.l-M.r);
+ const wy=v=>M.t+(100-v)/100*(mid-M.t-14);const mm=pts.map(p=>p[2]).filter(v=>v);const m0=Math.floor(Math.min(...mm)/50)*50,m1=Math.ceil(Math.max(...mm)/50)*50;const my=v=>H-M.b-(v-m0)/(m1-m0||1)*(H-M.b-mid-6);
+ let g='';[25,50,75].forEach(v=>g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${wy(v)}" y2="${wy(v)}" stroke="var(--line)"${v===50?' stroke-dasharray="4 4"':''}/><text x="${M.l-6}" y="${wy(v)+4}" text-anchor="end">${v}%</text>`);
+ for(let v=m0;v<=m1;v+=Math.max(50,Math.round((m1-m0)/3/50)*50))g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${my(v)}" y2="${my(v)}" stroke="var(--line)"/><text x="${M.l-6}" y="${my(v)+4}" text-anchor="end">${v}</text>`;
+ const yrs=[...new Set(pts.map(p=>p[0].slice(0,4)))];yrs.forEach(yv=>{const i=pts.findIndex(p=>p[0].startsWith(yv));if(i>0)g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--line)"/><text x="${x(i)+4}" y="${H-8}">${yv}</text>`});
+ g+=`<text x="${M.l+4}" y="${M.t+2}">Win rate, last 20</text><text x="${M.l+4}" y="${mid+6}">MMR</text>`;
+ g+=`<path d="${pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+','+wy(p[1]).toFixed(1)).join('')}" fill="none" stroke="var(--acc)" stroke-width="2.2"/>`;
+ g+=`<path d="${pts.filter(p=>p[2]).map((p,i)=>(i?'L':'M')+x(pts.indexOf(p)).toFixed(1)+','+my(p[2]).toFixed(1)).join('')}" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`;
+ g+=`<line class="gd" y1="${M.t}" y2="${H-M.b}" stroke="var(--mute)" visibility="hidden"/><rect class="hit" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}" fill="transparent"/>`;
+ el.innerHTML=`<svg role="img" aria-label="Rolling 20-game win rate and MMR over time">${g}</svg><div class="tt" hidden></div>`;
+ const tt=el.querySelector('.tt'),gd=el.querySelector('.gd');
+ el.querySelector('.hit').addEventListener('pointermove',e=>{const bx=el.getBoundingClientRect();const i=Math.max(0,Math.min(n,Math.round((e.clientX-bx.left-M.l)/(W-M.l-M.r)*n)));const p=pts[i];gd.setAttribute('x1',x(i));gd.setAttribute('x2',x(i));gd.setAttribute('visibility','visible');
+  tt.innerHTML=`<b>${esc(p[0])}</b><div>Last 20: ${p[1]}% won</div><div>MMR: ${p[2]??'—'}</div>`;tt.hidden=false;tt.style.left=Math.min(x(i)+12,W-160)+'px';tt.style.top='6px'});
+ el.querySelector('.hit').addEventListener('pointerleave',()=>{tt.hidden=true;gd.setAttribute('visibility','hidden')});
+}
+function extras(d,name){
+ const labs=Array.from({length:41},(_,i)=>i===40?'40+ min':i+' min');
+ if(d.raid&&d.raid.loss){bars($('dRaid'),[{name:'Losses',c:'var(--bad)',v:d.raid.loss},{name:'Wins',c:'var(--ok)',v:d.raid.win}],labs,v=>v.toFixed(2)+' villagers per game');
+  const s=(a,b,e)=>(d.raid.loss||[]).slice(b,e).reduce((x,y)=>x+y,0),tot=s(0,0,41)||1,sw=(d.raid.win||[]).reduce((x,y)=>x+y,0);
+  $('dRaidNote').textContent=`Average villager deaths per game, by minute. In losses you lose ${tot.toFixed(1)} villagers a game (${sw.toFixed(1)} in wins): ${(100*s(0,0,10)/tot).toFixed(0)}% before 10 minutes, ${(100*s(0,10,20)/tot).toFixed(0)}% from 10 to 20, ${(100*s(0,20,41)/tot).toFixed(0)}% after 20. Based on ${d.raid.nL} losses and ${d.raid.nW} wins.`}
+ else{$('dRaid').innerHTML='<p class="empty">Villager death times arrive with the next refresh.</p>';$('dRaidNote').textContent=''}
+ race($('dRace'),d.race||[]);
+ const R=d.race||[],cats=[['You first by 2+ min',r=>r[1]&&r[2]&&r[2]-r[1]>=120],['Within 2 min',r=>r[1]&&r[2]&&Math.abs(r[2]-r[1])<120],['Enemy first by 2+ min',r=>r[1]&&r[2]&&r[1]-r[2]>=120],['Only the enemy reached Castle',r=>!r[1]&&r[2]],['Only you reached Castle',r=>r[1]&&!r[2]],['Neither side reached Castle',r=>!r[1]&&!r[2]]];
+ $('dRaceT').innerHTML=cats.map(([l,f])=>{const s=R.filter(f);return s.length?`<tr><td>${esc(l)}</td><td class="n">${s.length}</td><td class="n">${f1(pct(s.filter(r=>r[0]).length,s.length))}</td></tr>`:''}).join('');
+ formChart($('dForm'),(DT.form||{})[name]);
+}
+function deep(){
+ if(!DT||!DT.econ){$('qLead').textContent='These views fill in after the nightly refresh has collected game summaries.';return}
+ const e=DT.econ;$('qLead').textContent=`Based on ${e.n} games where all three of you played and AoE4World has a summary (${e.nW} wins, ${e.n-e.nW} losses), plus every summarized game for the enemy-civ table.`;
+ const ser=lab=>P.map(p=>({name:p,c:COL[p],v:e[lab][p]}));
+ lineChart($('qEconW'),ser('win'),v=>Math.round(v)+'/min');lineChart($('qEconL'),ser('loss'),v=>Math.round(v)+'/min');
+ $('qShare').innerHTML=P.map(p=>{const a=e.winShare15[p],b=e.lossShare15[p];const dd=a!=null&&b!=null?b-a:null;return `<tr><td><span class="dot" style="background:${COL[p]}"></span> ${esc(p)}</td><td class="n">${a==null?'—':a.toFixed(1)+'%'}</td><td class="n">${b==null?'—':b.toFixed(1)+'%'}</td><td class="n ${dd==null?'':dd<-1?'dn':dd>1?'up':''}">${dd==null?'—':(dd>0?'+':'')+dd.toFixed(1)+' pts'}</td></tr>`}).join('');
+ const heat=(v,s,dz)=>v==null||Math.abs(v)<(dz||0)?'':`background:color-mix(in srgb,${v>=0?'var(--ok)':'var(--bad)'} ${Math.round(8+Math.min(1,Math.abs(v)/s)*50)}%,transparent)`;
+ $('qMu').innerHTML=(DT.matchup||[]).map(([c,n,w,r,er,k,ek])=>{const wr=pct(w,n),dr=r!=null&&er!=null?r-er:null,dk=k!=null&&ek!=null?k-ek:null;
+  let read='Even';if(wr<48){read=dr!=null&&dr<-60&&dk!=null&&dk<-.15?'Out-booms and out-fights you':dr!=null&&dr<-60?'Out-booms you':dk!=null&&dk<-.15?'Out-fights you':'Loses you games, no clear cause'}else if(wr>53)read='You handle it';
+  return `<tr><td>${esc(civ(c))}</td><td class="n">${n}</td><td class="n" style="${heat(wr-50,15,2)}">${f1(wr)}</td><td class="n" style="${heat(dr,250,25)}">${r==null?'—':Math.round(r)} vs ${er==null?'—':Math.round(er)}</td><td class="n" style="${heat(dk,.6,.1)}">${k==null?'—':(+k).toFixed(2)} vs ${ek==null?'—':(+ek).toFixed(2)}</td><td>${esc(read)}</td></tr>`}).join('');
+}
+const dObs=new ResizeObserver(()=>{if(!$('v-detail').hidden&&DT&&DT.players&&DT.players[dP]){const d=DT.players[dP];lineChart($('dVil'),[{name:'Wins',c:'var(--ok)',v:d.vil.win},{name:'Losses',c:'var(--bad)',v:d.vil.loss},{name:'Opponents',c:'var(--mute)',v:d.vil.opp,dash:1}],v=>Math.round(v)+' villagers');lineChart($('dRate'),[{name:'Wins',c:'var(--ok)',v:d.rate.win},{name:'Losses',c:'var(--bad)',v:d.rate.loss},{name:'Opponents',c:'var(--mute)',v:d.rate.opp,dash:1}],v=>Math.round(v)+'/min');strip($('dStrip'),d.ages.map(a=>[a[0],a[1]]));extras(d,dP)}if(!$('v-deep').hidden)deep()});dObs.observe($('dVil'));dObs.observe($('qEconW'));
 
 // ---------- data-driven text
 function fill(D,A){
@@ -628,10 +709,10 @@ function fill(D,A){
 // ---------- routing
 function route(){
  const h=(location.hash||'#planner').slice(1).toLowerCase();
- const isP=h in SLUG;const V=['overview','predictor','leaks','tilt','detail'];const v=isP?'player':(V.includes(h)?h:'planner');
- ['planner','overview','player','predictor','leaks','tilt','detail'].forEach(k=>$('v-'+k).hidden=k!==v);
+ const isP=h in SLUG;const V=['overview','predictor','leaks','tilt','detail','deep'];const v=isP?'player':(V.includes(h)?h:'planner');
+ ['planner','overview','player','predictor','leaks','tilt','detail','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
  document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+(isP?h:v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(isP)player(SLUG[h]);if(v==='overview')drawTl();if(v==='detail')detail();
+ if(isP)player(SLUG[h]);if(v==='overview')drawTl();if(v==='detail')detail();if(v==='deep')deep();
 }
 window.addEventListener('hashchange',route);
 plan();route();

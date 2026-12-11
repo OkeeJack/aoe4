@@ -371,6 +371,8 @@ analysis["model"] = model
 # cached in data/game_metrics.json so later runs only fetch new games.
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost"]
 CURVE_MIN = 25
+CACHE_V = 2          # bump when reduce_player stores new fields; old entries are re-fetched
+DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
 
@@ -410,7 +412,10 @@ def reduce_player(p, dur):
          "m10": at("military", 600), "m15": at("military", 900), "apm": p.get("apm"),
          "kd": round(st["sqkill"] / max(1, st["sqlost"]), 2) if "sqkill" in st and "sqlost" in st else None,
          "vlost": len(des) if fin else None}
-    return {"m": [m[k] for k in M_KEYS],
+    hist = [0] * (DEATH_MIN + 1)
+    for x in des:
+        hist[min(DEATH_MIN, int(x // 60))] += 1
+    return {"m": [m[k] for k in M_KEYS], "civ": p.get("civilization"), "vd": hist if fin else None,
             "cv": [vils(60 * k) for k in range(CURVE_MIN + 1)],
             "cr": [total(rate, 60 * k) for k in range(CURVE_MIN + 1)],
             "team": p.get("team"), "res": p.get("result")}
@@ -424,7 +429,8 @@ os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
 missing, failed = 0, 0
 for r in reversed(games):          # newest first, so recent games are always covered
     c = cache.get(str(r["id"]))
-    if c and (not c.get("missing") or now - r["t"] > timedelta(days=3)) or fetched >= MAX_FETCH:
+    fresh = c and (c.get("v") == CACHE_V or (c.get("missing") and now - r["t"] > timedelta(days=3)))
+    if fresh or fetched >= MAX_FETCH:
         continue
     if time.time() - t_start > BUDGET:
         print("summary time budget reached; continuing next run")
@@ -433,7 +439,7 @@ for r in reversed(games):          # newest first, so recent games are always co
         s = get(f"/players/{r['pid']}/games/{r['id']}/summary?camelize=true", base="https://aoe4world.com", tries=2, timeout=20)
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
-            cache[str(r["id"])] = {"missing": True}
+            cache[str(r["id"])] = {"missing": True, "v": CACHE_V}
             missing += 1
         else:
             failed += 1
@@ -445,7 +451,7 @@ for r in reversed(games):          # newest first, so recent games are always co
     if fetched % 50 == 0:
         print(f"  {fetched} summaries fetched ({time.time() - t_start:.0f}s)", flush=True)
     dur = s.get("duration") or r["dur"]
-    cache[str(r["id"])] = {"wr": s.get("winReason"), "p": {str(p["profileId"]): reduce_player(p, dur) for p in s.get("players", [])}}
+    cache[str(r["id"])] = {"v": CACHE_V, "wr": s.get("winReason"), "p": {str(p["profileId"]): reduce_player(p, dur) for p in s.get("players", [])}}
     if fetched % 50 == 0:
         with open(cache_fn, "w") as f:
             json.dump(cache, f, separators=(",", ":"))
@@ -503,6 +509,74 @@ for name in NAMES:
         "rate": {"win": curve(W, "cr"), "loss": curve(L, "cr"), "opp": ocurve("cr")},
         "ages": [[x[1], x[2][0], x[2][1]] for x in rows if x[2][0] is not None],
         "trend": blocks}
+    P_ = details["players"][name]
+    # 1. raid timeline: average villager deaths per game, by minute, in wins and losses
+    def deaths(sub):
+        hs = [x[4]["vd"] for x in sub if x[4].get("vd")]
+        return [round(sum(h[m] for h in hs) / len(hs), 2) for m in range(DEATH_MIN + 1)] if hs else None, len(hs)
+    dw, ndw = deaths(W)
+    dl, ndl = deaths(L)
+    P_["raid"] = {"win": dw, "loss": dl, "nW": ndw, "nL": ndl}
+    # 2. castle race: my Castle time vs the enemy team's first Castle, per game
+    race = []
+    for x in rows:
+        mine = x[2][1]
+        enemy = [o["m"][1] for o in x[5] if o["m"][1] is not None]
+        race.append([x[1], mine, min(enemy) if enemy else None])
+    P_["race"] = race
+
+# squad-level views (games with summaries)
+SQ = {str(ID_BY[n]): n for n in NAMES}
+# 3. team economy split: each player's gather-rate curve in games with all three, wins vs losses
+trio_rows = []
+for r in games:
+    c = cache.get(str(r["id"]))
+    if not c or c.get("missing") or len(r["mem"]) < len(NAMES):
+        continue
+    if all(str(ID_BY[n]) in c["p"] for n in NAMES):
+        trio_rows.append((r["win"], {n: c["p"][str(ID_BY[n])] for n in NAMES}))
+econ = {"n": len(trio_rows), "nW": sum(1 for w, _ in trio_rows if w)}
+for lab, sub in (("win", [x for x in trio_rows if x[0]]), ("loss", [x for x in trio_rows if not x[0]])):
+    econ[lab] = {n: [med([x[1][n]["cr"][m] for x in sub]) for m in range(CURVE_MIN + 1)] for n in NAMES}
+    econ[lab + "Share15"] = {}
+    for n in NAMES:
+        shares = []
+        for _, pp in sub:
+            tot = [pp[k]["cr"][15] for k in NAMES]
+            if all(v is not None for v in tot) and sum(tot) > 0:
+                shares.append(pp[n]["cr"][15] / sum(tot) * 100)
+        econ[lab + "Share15"][n] = med(shares)
+details["econ"] = econ
+# 4. matchup by enemy civ: squad player-games pooled, with the enemy civ's own numbers
+mu = defaultdict(lambda: {"games": {}, "r10": [], "kd": [], "er10": [], "ekd": []})
+for r in games:
+    c = cache.get(str(r["id"]))
+    if not c or c.get("missing"):
+        continue
+    for pid, me in c["p"].items():
+        if pid not in SQ or not me.get("civ"):
+            continue
+        for o in c["p"].values():
+            if o.get("team") == me.get("team") or not o.get("civ"):
+                continue
+            e = mu[o["civ"]]
+            e["games"][r["id"]] = r["win"]          # each game counted once per enemy civ
+            e["r10"].append(me["m"][M_KEYS.index("r10")])
+            e["kd"].append(me["m"][M_KEYS.index("kd")])
+            e["er10"].append(o["m"][M_KEYS.index("r10")])
+            e["ekd"].append(o["m"][M_KEYS.index("kd")])
+details["matchup"] = sorted([[c, len(e["games"]), sum(e["games"].values()), med(e["r10"]), med(e["er10"]), med(e["kd"]), med(e["ekd"])]
+                             for c, e in mu.items() if len(e["games"]) >= 12], key=lambda x: -x[1])
+# 5. recent form: rolling 20-game win rate and the player's MMR, every game (all games, not only summaries)
+form = {}
+for name in NAMES:
+    a = sorted(per_player[name], key=lambda r: r["t"])
+    pts = []
+    for i in range(19, len(a)):
+        win20 = sum(x["win"] for x in a[i - 19:i + 1])
+        pts.append([a[i]["t"].strftime("%Y-%m-%d"), round(win20 * 5, 1), a[i]["mmr"]])
+    form[name] = pts[::2] + ([pts[-1]] if pts and len(pts) % 2 == 0 else [])
+details["form"] = form
 
 # ---------------------------------------------------------------- write
 os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
