@@ -371,13 +371,62 @@ analysis["model"] = model
 # cached in data/game_metrics.json so later runs only fetch new games.
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
-CACHE_V = 3          # bump when reduce_player stores new fields; old entries are re-fetched
+CACHE_V = 4          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders)
 DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
 for _c in cache.values():          # older cache entries have fewer stats; pad until they are re-fetched
     for _p in (_c.get("p") or {}).values():
         _p["m"] = (_p.get("m") or []) + [None] * (len(M_KEYS) - len(_p.get("m") or []))
+
+
+CIV_SFX = re.compile(r"_(eng|fre|hre|rus|mon|chi|abb|del|ott|mal|jpn|jap|byz|ayy|zxl|dra|lan|tem|sen|tug|gol|mac|kt|hol)$")
+NOT_ARMY = re.compile(r"^(villager|scout|trader|trade_cart|fishing_boat|fishing|transport_ship|transport|merchant|cattle|pilgrim|king|khan|jeanne.*|daimyo.*)$")
+UNIT_CLASS = [("Religious", r"monk|imam|prelate|shaman|scholar|dervish|abbot|priest"),
+              ("Navy", r"galley|hulk|junk|dhow|baghlah|carrack|ship|boat|demolition|xebec|lodya|caravel"),
+              ("Siege", r"ram|mangonel|springald|trebuchet|bombard|culverin|ribauldequin|nest_of_bees|(?<!hand)cannon|siege_tower|organ|hwacha|ozutsu"),
+              ("Cavalry", r"horse|knight|lancer|cavalry|keshik|mangudai|camel|ghulam|sofa|cataphract|elephant|gendarme|sipahi|mounted|rider|hobelar|kipchak|tower_elephant"),
+              ("Ranged", r"archer|longbow|crossbow|arbaletrier|handcannon|janissary|zhuge|yumi|musofadi|streltsy|gunner|javelin|chu_ko_nu"),
+              ("Infantry", r"spear|pike|man_?at_?arms|manatarms|landsknecht|ghazi|samurai|ashigaru|varangian|limitanei|templar|axe|warrior|sword|militia")]
+
+
+def unit_name(icon):
+    n = (icon or "").rsplit("/", 1)[-1].lower()
+    n = re.sub(r"(_\d+)+$", "", n)
+    n = CIV_SFX.sub("", n)
+    return re.sub(r"(_\d+)+$", "", n)
+
+
+def unit_class(name):
+    for c, rx in UNIT_CLASS:
+        if re.search(rx, name):
+            return c
+    return "Other"
+
+
+def reduce_bo(p):
+    """Build order reduced to {unit: [made by 8 min, by 10, by 15, total, first time]} and landmarks [[age, name, time]]."""
+    units, lms = {}, []
+    for b in p.get("buildOrder") or []:
+        icon = b.get("icon") or ""
+        if b.get("type") == "Unit":
+            n = unit_name(icon)
+            if NOT_ARMY.match(n):
+                continue
+            ts = sorted((b.get("finished") or []) + (b.get("constructed") or []))
+            if not ts:
+                continue
+            u = units.setdefault(n, [0, 0, 0, 0, None])
+            for i, lim in enumerate((480, 600, 900)):
+                u[i] += sum(1 for x in ts if x <= lim)
+            u[3] += len(ts)
+            u[4] = ts[0] if u[4] is None else min(u[4], ts[0])
+        elif b.get("type") == "Building" and "building_wonder_age" in icon:
+            m = re.search(r"building_wonder_age(\d)_(.+)$", icon.rsplit("/", 1)[-1])
+            ts = (b.get("constructed") or []) + (b.get("finished") or [])
+            if m and ts:
+                lms.append([int(m.group(1)), CIV_SFX.sub("", m.group(2)), min(ts)])
+    return {"u": units, "lm": sorted(lms, key=lambda x: x[2])}
 
 
 def reduce_player(p, dur):
@@ -421,7 +470,7 @@ def reduce_player(p, dur):
     return {"m": [m[k] for k in M_KEYS], "civ": p.get("civilization"), "vd": hist if fin else None,
             "cv": [vils(60 * k) for k in range(CURVE_MIN + 1)],
             "cr": [total(rate, 60 * k) for k in range(CURVE_MIN + 1)],
-            "team": p.get("team"), "res": p.get("result")}
+            "team": p.get("team"), "res": p.get("result"), "bo": reduce_bo(p)}
 
 
 fetched = 0
@@ -442,7 +491,10 @@ for r in reversed(games):          # newest first, so recent games are always co
         s = get(f"/players/{r['pid']}/games/{r['id']}/summary?camelize=true", base="https://aoe4world.com", tries=2, timeout=20)
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
-            cache[str(r["id"])] = {"missing": True, "v": CACHE_V}
+            if c and c.get("p"):           # summary gone since we cached it: keep the old numbers, stop retrying
+                c["v"] = CACHE_V
+            else:
+                cache[str(r["id"])] = {"missing": True, "v": CACHE_V}
             missing += 1
         else:
             failed += 1
@@ -603,10 +655,279 @@ details["overTime"] = {
     "m": {k: {n: [med([m[M_KEYS.index(k)] for m in qrows[q][n]]) if len(qrows[q][n]) >= 5 else None for q in qs] for n in NAMES} for k in OT_KEYS},
 }
 
+# ---------------------------------------------------------------- tracked targets ("what to work on")
+# Each player gets up to two early-game stats to work on. A target is chosen once, from the data
+# (the better of the player's own median in wins and the opponents' median, rounded toward better),
+# then saved in data/targets.json so it stays put and progress can be tracked. Edit or delete
+# entries in that file to change them; a target counts as hit when the median of the last
+# 10 games since it was set reaches it, and the next refresh then adds a new one.
+IDX = {k: i for i, k in enumerate(M_KEYS)}
+FOCUS_KEYS = {"feudal": (-1, 5), "castle": (-1, 5), "v10": (1, 1), "v15": (1, 1), "r10": (1, 50), "r15": (1, 50), "m15": (1, 25)}
+RECENT = 20
+targets_fn = os.path.join(ROOT, "data", "targets.json")
+targets = json.load(open(targets_fn)) if os.path.exists(targets_fn) else {}
+today = now.astimezone(TZ).strftime("%Y-%m-%d")
+summ = {}          # player -> [(game row, my summary, enemy summaries)] in time order
+for name in NAMES:
+    pid, a = str(ID_BY[name]), []
+    for r in games:
+        c = cache.get(str(r["id"]))
+        if not c or c.get("missing") or pid not in (c.get("p") or {}):
+            continue
+        me = c["p"][pid]
+        opp = [v for v in c["p"].values() if v.get("team") is not None and v.get("team") != me.get("team")]
+        if opp:
+            a.append((r, me, opp))
+    summ[name] = a
+mval = lambda x, k: x[1]["m"][IDX[k]]
+fam = lambda k: k[0] if k[0] in "rv" else k            # r10/r15 and v10/v15 count as one stat
+nice = lambda v, step, d: (math.floor if d < 0 else math.ceil)(v / step - 1e-9 * d) * step
+
+
+def kstats(a, k):
+    allv = [mval(x, k) for x in a if mval(x, k) is not None]
+    if len(allv) < 20:
+        return None
+    q = statistics.quantiles(allv, n=4)
+    return {"iqr": (q[2] - q[0]) or 1, "win": med([mval(x, k) for x in a if x[0]["win"]]), "loss": med([mval(x, k) for x in a if not x[0]["win"]]),
+            "opp": med([med([o["m"][IDX[k]] for o in x[2]]) for x in a]), "now": med([mval(x, k) for x in a[-RECENT:]])}
+
+
+focus, KST = {}, {}
+for name in NAMES:
+    a = summ[name]
+    KST[name] = {k: kstats(a, k) for k in list(FOCUS_KEYS) + ["vlost", "kd"]}
+    if len(a) < 30:
+        continue
+    T = targets.setdefault(name, [])
+    for t in T:
+        if not t.get("hit"):
+            pv = [mval(x, t["k"]) for x in a if x[0]["local"].strftime("%Y-%m-%d") >= t["set"] and mval(x, t["k"]) is not None]
+            if len(pv) >= 10 and (med(pv[-10:]) - t["target"]) * t["dir"] >= 0:
+                t["hit"] = today
+    active = [t for t in T if not t.get("hit")]
+    cands = []
+    for k, (d, step) in FOCUS_KEYS.items():
+        st_ = KST[name][k]
+        if not st_ or None in (st_["win"], st_["loss"], st_["opp"], st_["now"]):
+            continue
+        sep = d * (st_["win"] - st_["loss"]) / st_["iqr"]
+        tgt = nice(max(st_["win"] * d, st_["opp"] * d) * d, step, d)
+        if sep < .1 or (tgt - st_["now"]) * d < step:      # doesn't matter for winning, or already there
+            continue
+        cands.append((sep + .5 * d * (st_["opp"] - st_["now"]) / st_["iqr"], k, st_, tgt))
+    early = {fam(k): k for _, k, _, _ in sorted(cands, key=lambda x: x[1][-2:] if x[1][-2:].isdigit() else "99", reverse=True)}
+    cands = [x for x in cands if fam(x[1]) not in "rv" or early[fam(x[1])] == x[1]]    # 10-min stat over 15-min when both qualify
+    used = {fam(t["k"]) for t in active}
+    for _, k, st_, tgt in sorted(cands, key=lambda x: -x[0]):
+        if len(active) >= 2:
+            break
+        if fam(k) in used or any(t["k"] == k and t.get("hit") == today for t in T):
+            continue
+        t = {"k": k, "dir": FOCUS_KEYS[k][0], "base": st_["now"], "target": tgt, "set": today,
+             "win": st_["win"], "loss": st_["loss"], "opp": st_["opp"]}
+        T.append(t)
+        active.append(t)
+        used.add(fam(k))
+    out = []
+    for t in T:
+        k = t["k"]
+        pv = [(x[0]["local"].strftime("%Y-%m-%d"), mval(x, k)) for x in a if x[0]["local"].strftime("%Y-%m-%d") >= t["set"] and mval(x, k) is not None]
+        blocks = [[pv[min(len(pv) - 1, i + 9)][0], med([v for _, v in pv[i:i + 10]]), len(pv[i:i + 10])] for i in range(0, len(pv), 10)]
+        out.append({**t, "now": KST[name][k]["now"] if KST[name][k] else None, "nSince": len(pv),
+                    "sinceMed": med([v for _, v in pv]), "blocks": blocks, "last": None})
+    focus[name] = out
+details["focus"] = focus
+details["recentN"] = RECENT
+
+# ---------------------------------------------------------------- openings and army composition
+ARMY = ("Infantry", "Ranged", "Cavalry", "Siege", "Other")
+CLASSES = ("Infantry", "Ranged", "Cavalry", "Siege", "Navy", "Religious", "Other")
+
+
+def opening(bo):
+    """Label from what was made in the opening: no army by 8 min, else the top one or two units by 10 min."""
+    u = {n: v for n, v in bo["u"].items() if unit_class(n) in ARMY + ("Navy",)}
+    if not any(v[0] for v in u.values()):
+        return "boom"
+    ten = sorted(((v[1], -(v[4] or 0), n) for n, v in u.items() if v[1]), reverse=True)
+    top = [ten[0][2]] + ([ten[1][2]] if len(ten) > 1 and ten[1][0] >= .4 * ten[0][0] else [])
+    return "+".join(sorted(top))
+
+
+def first_mil(bo):
+    v = [x[4] for n, x in bo["u"].items() if unit_class(n) in ARMY + ("Navy",) and x[4] is not None]
+    return min(v) if v else None
+
+
+def cls_counts(bos, i):
+    m = dict.fromkeys(CLASSES, 0)
+    for bo in bos:
+        for n, v in bo["u"].items():
+            m[unit_class(n)] += v[i]
+    return m
+
+
+def shares(m):
+    t = sum(m.values())
+    return {k: round(100 * v / t, 1) for k, v in m.items() if v} if t else {}
+
+
+MIN_OPEN = 5
+details["openings"] = {}
+for name in NAMES:
+    a = [x for x in summ[name] if x[1].get("bo")]
+    if len(a) < 10:
+        continue
+    grp = defaultdict(list)
+    for x in a:
+        grp[opening(x[1]["bo"])].append(x)
+    rows, other = [], [0, 0]
+    for lab, xs in sorted(grp.items(), key=lambda kv: -len(kv[1])):
+        n, w = len(xs), sum(x[0]["win"] for x in xs)
+        if n >= MIN_OPEN:
+            rows.append([lab, n, w, med([mval(x, "feudal") for x in xs]), med([first_mil(x[1]["bo"]) for x in xs])])
+        else:
+            other[0] += n
+            other[1] += w
+    lm = defaultdict(list)
+    for x in a:
+        for age, nm, _ in x[1]["bo"]["lm"]:
+            lm[(x[1].get("civ"), age, nm)].append(x[0]["win"])
+    lms = sorted([[c, age, nm, len(v), sum(v)] for (c, age, nm), v in lm.items() if len(v) >= MIN_OPEN and c], key=lambda r: (r[0], r[1], -r[3]))
+    W_, L_ = [x for x in a if x[0]["win"]], [x for x in a if not x[0]["win"]]
+    long_ = lambda xs: [x[1]["bo"] for x in xs if (x[0]["dur"] or 0) > 900]
+    mix = {"win15": shares(cls_counts(long_(W_), 2)), "loss15": shares(cls_counts(long_(L_), 2)),
+           "win": shares(cls_counts([x[1]["bo"] for x in W_], 3)), "loss": shares(cls_counts([x[1]["bo"] for x in L_], 3)),
+           "nW15": len(long_(W_)), "nL15": len(long_(L_))}
+    tot = defaultdict(lambda: [0, 0, 0, 0])          # unit -> [made in wins, in losses, wins with it, losses with it]
+    for xs, j in ((W_, 0), (L_, 1)):
+        for x in xs:
+            for n, v in x[1]["bo"]["u"].items():
+                tot[n][j] += v[3]
+                tot[n][2 + j] += 1
+    units = sorted([[n, unit_class(n), round(v[0] / max(1, len(W_)), 1), round(v[1] / max(1, len(L_)), 1),
+                     round(100 * v[2] / max(1, len(W_))), round(100 * v[3] / max(1, len(L_)))] for n, v in tot.items()],
+                   key=lambda r: -(r[2] * len(W_) + r[3] * len(L_)))[:12]
+    details["openings"][name] = {"n": len(a), "nW": len(W_), "nL": len(L_), "rows": rows, "other": other, "lm": lms, "mix": mix, "units": units}
+
+# enemy armies: what the teams that beat us build
+em = {"win": [], "loss": []}
+dom = defaultdict(lambda: [0, 0])
+eunits = defaultdict(lambda: [0, 0])
+for r in games:
+    c = cache.get(str(r["id"]))
+    if not c or c.get("missing"):
+        continue
+    mine = [v for k, v in c["p"].items() if k in SQ]
+    if not mine:
+        continue
+    enemy = [v for v in c["p"].values() if v.get("team") is not None and v.get("team") != mine[0].get("team") and v.get("bo")]
+    if not enemy:
+        continue
+    lab = "win" if r["win"] else "loss"
+    em[lab].append(enemy)
+    for e in enemy:
+        for n, v in e["bo"]["u"].items():
+            eunits[n][0 if r["win"] else 1] += v[3]
+    if (r["dur"] or 0) > 900:
+        m = cls_counts([e["bo"] for e in enemy], 2)
+        army = {k: m[k] for k in ARMY}
+        if sum(army.values()):
+            top = max(army, key=army.get)
+            dom[top][0] += 1
+            dom[top][1] += r["win"]
+nEW, nEL = len(em["win"]), len(em["loss"])
+details["enemyMix"] = {
+    "nW": nEW, "nL": nEL,
+    "win15": shares(cls_counts([e["bo"] for t in em["win"] for e in t], 2)), "loss15": shares(cls_counts([e["bo"] for t in em["loss"] for e in t], 2)),
+    "byDom": sorted([[k, n, w] for k, (n, w) in dom.items() if n >= MIN_OPEN], key=lambda x: -x[1]),
+    "units": sorted([[n, unit_class(n), round(v[0] / max(1, nEW), 1), round(v[1] / max(1, nEL), 1)] for n, v in eunits.items()],
+                    key=lambda x: -(x[2] * nEW + x[3] * nEL))[:12]}
+
+# ---------------------------------------------------------------- since your last session
+last = list(by_sess.values())[-1] if by_sess else []
+if last:
+    ids = {r["id"] for r in last}
+    who = [n for n in NAMES if any(n in r["mem"] for r in last)]
+    mm = {(n, x["id"]): x["mmr"] for n in NAMES for x in per_player[n]}
+    rating = {}
+    for n in who:
+        for size in sorted({r["size"] for r in last if n in r["mem"]}):
+            first = next((mm.get((n, r["id"])) for r in last if n in r["mem"] and r["size"] == size and mm.get((n, r["id"]))), None)
+            cur = (profiles[n]["ratings"].get(f"{size}v{size}") or [None])[0]
+            if first and cur:
+                rating.setdefault(n, []).append([f"{size}v{size}", first, cur])
+    form = {}
+    for n in who:
+        a = sorted(per_player[n], key=lambda r: r["t"])
+        before = [r for r in a if r["id"] not in ids and r["t"] < last[0]["t"]][-20:]
+        form[n] = [wl(before), wl(a[-20:])]
+    changed, fixes = [], []
+    for n in who:
+        a = summ[n]
+        sess_ = [x for x in a if x[0]["id"] in ids]
+        prior = [x for x in a if x[0]["t"] < last[0]["t"]][-RECENT:]
+        if not sess_:
+            continue
+        lost = [x for x in sess_ if not x[0]["win"]]
+        for k in list(FOCUS_KEYS) + ["vlost"]:
+            st_ = KST[n].get(k)
+            d = FOCUS_KEYS.get(k, (-1, 1))[0]
+            sv, pv = med([mval(x, k) for x in sess_]), med([mval(x, k) for x in prior])
+            if st_ and sv is not None and pv is not None and len(prior) >= 10:
+                z = round(d * (sv - pv) / st_["iqr"], 2)
+                if abs(z) >= .3:
+                    changed.append({"p": n, "k": k, "sess": sv, "usual": pv, "z": z, "n": sum(1 for x in sess_ if mval(x, k) is not None)})
+        for t in focus.get(n, []):
+            if t.get("hit"):
+                continue
+            src = lost or sess_
+            v = med([mval(x, t["k"]) for x in src])
+            t["last"] = med([mval(x, t["k"]) for x in sess_])
+            st_ = KST[n].get(t["k"])
+            if v is not None and st_:
+                gap = t["dir"] * (t["target"] - v) / st_["iqr"]
+                if gap > 0:
+                    fixes.append({"type": "target", "p": n, "k": t["k"], "val": v, "ref": t["target"], "score": round(gap, 2), "inLosses": bool(lost), "n": len(src)})
+    for c_ in changed:
+        if c_["z"] < 0:
+            fixes.append({"type": "usual", "p": c_["p"], "k": c_["k"], "val": c_["sess"], "ref": c_["usual"], "score": round(-c_["z"], 2), "n": c_["n"]})
+    hits = []
+    for lk in leaks:
+        if lk[5] <= 0 or lk[6] > -1:
+            continue
+        if lk[0] == "Map":
+            xs = [r for r in last if r["map"] == lk[1]]
+        elif lk[0] == "Enemy civ":
+            xs = [r for r in last if lk[1] in r["oc"]]
+        elif lk[0] == "Civ":
+            pn, cv = lk[1].split("|")
+            xs = [r for r in last if r["mem"].get(pn) == cv]
+        else:
+            continue
+        if xs:
+            hits.append([lk[0], lk[1], len(xs), sum(r["win"] for r in xs), lk[2], lk[3]])
+    if not fixes and hits:
+        h = max(hits, key=lambda x: x[2] - x[3])
+        fixes.append({"type": "leak", "leak": h})
+    changed.sort(key=lambda c_: -abs(c_["z"]))
+    fixes.sort(key=lambda f: -f.get("score", 0))
+    d0 = last[0]["local"]
+    analysis["last"] = {
+        "date": d0.strftime("%Y-%m-%d"), "start": d0.strftime("%H:%M"), "daysAgo": (now.astimezone(TZ).date() - d0.date()).days,
+        "who": who, "n": len(last), "w": sum(r["win"] for r in last),
+        "games": [{"t": r["local"].strftime("%H:%M"), "map": r["map"], "size": r["size"], "win": r["win"], "dur": r["dur"],
+                   "gap": (r["tm"] - r["om"]) if r["tm"] and r["om"] else None, "civ": r["mem"], "oc": r["oc"],
+                   "sum": str(r["id"]) in cache and not cache[str(r["id"])].get("missing")} for r in last],
+        "rating": rating, "form": form, "changed": changed[:4], "fix": fixes[0] if fixes else None, "leakHits": hits}
+
 # ---------------------------------------------------------------- write
 os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
 with open(cache_fn, "w") as f:
     json.dump(cache, f, separators=(",", ":"))
+with open(targets_fn, "w") as f:
+    json.dump(targets, f, indent=1)
 for fn, obj in (("summary.json", summary), ("analysis.json", analysis), ("details.json", details)):
     with open(os.path.join(ROOT, "data", fn), "w") as f:
         json.dump(obj, f, separators=(",", ":"), ensure_ascii=False)

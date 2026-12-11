@@ -38,28 +38,30 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .tabs a{flex:none;display:flex;align-items:center;gap:8px;padding:12px 14px;min-height:44px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
 .tabs a:hover{color:var(--ink)}
+@media(max-width:480px){.tabs{gap:0}.tabs a{padding:12px 9px;font-size:15px}}
 .tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--acc)}
 .tabs a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.subbar{border-bottom:1px solid var(--line);background:var(--panel)}
+.sub{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-block:8px}
+.sub a{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:6px 14px;border-radius:99px;color:var(--mute);text-decoration:none;font-size:15px;font-weight:500;border:1px solid transparent}
+.sub a:hover{color:var(--ink);border-color:var(--line)}
+.sub a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.sub a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 </style>
 <header class="top">
 <div class="wrap">
 <h1>Squad scouting: chew, Rosemite, jMulla</h1>
 <p class="lede">A premade US team that plays only ranked team games. The core trio wins <b id="trioWr"></b> of <b id="trioN"></b> games together. Against teams 50+ MMR weaker they win <b id="wkWr"></b>; against teams 50+ MMR stronger, <b id="stWr"></b>.</p>
-<nav class="tabs" id="tabs">
-<a href="#planner">Matchup planner</a>
-<a href="#predictor">Win predictor</a>
-<a href="#detail">Game detail</a>
-<a href="#deep">Squad deep dive</a>
-<a href="#leaks">Leaks</a>
-<a href="#tilt">Tilt check</a>
-<a href="#overview">Squad overview</a>
-<a href="#chew"><span class="dot" style="background:var(--c0)"></span>chew</a>
-<a href="#rosemite"><span class="dot" style="background:var(--c1)"></span>Rosemite</a>
-<a href="#jmulla"><span class="dot" style="background:var(--c2)"></span>jMulla</a>
+<nav class="tabs" id="tabs" aria-label="Main">
+<a href="#before" data-g="before">Before the game</a>
+<a href="#review" data-g="review">Review</a>
+<a href="#squad" data-g="squad">Squad</a>
+<a href="#players" data-g="players">Players</a>
 </nav>
 </div>
 </header>
+<div class="subbar"><nav class="wrap sub" id="sub" aria-label="Section"></nav></div>
 
 <style>
 .view{padding-block:clamp(20px,3vw,36px)}
@@ -116,7 +118,7 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 <button type="button" data-set="chew,jMulla">chew + jMulla</button>
 </div>
 </fieldset>
-<p class="note">Win rates are all ranked team games, Oct 2022 to Dec 10, 2026. Figures under 5 games are shown greyed.</p>
+<p class="note" id="planNote"></p>
 </form>
 
 <div class="board">
@@ -198,6 +200,7 @@ td.lo{color:var(--mute)}
 <div class="pv-head" id="pvHead"><div><h2 id="pvName"></h2><span class="tag" id="pvTag"></span></div><a class="mute" id="pvLink" rel="noopener" target="_blank">AoE4World profile</a></div>
 <div class="stats" id="pvStats"></div>
 <div class="panel read" id="pvRead"></div>
+<div class="panel sec"><h3 class="h3">Working on</h3><div class="fcs" id="pvFocus"></div></div>
 <div class="grid3 sec">
 <div class="panel"><h3 class="h3">Civs played</h3><div id="pvCiv"></div></div>
 <div class="panel"><h3 class="h3">Best maps</h3><div id="pvMapHi"></div><h3 class="h3" style="margin-top:14px">Worst maps</h3><div id="pvMapLo"></div><p class="note">8+ games on the map.</p></div>
@@ -264,6 +267,68 @@ td.lo{color:var(--mute)}
 </section>
 
 <style>
+.ls{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:22px;align-items:start}
+@media(max-width:900px){.ls{grid-template-columns:minmax(0,1fr)}}
+.ls h3{font-size:15px;font-weight:700;margin:0 0 8px;color:var(--mute);font-family:Inter,sans-serif;letter-spacing:0}
+.ls ul{margin:0;padding:0;list-style:none}.ls li{margin:0 0 8px;font-size:15px}
+.ls .rec{font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:clamp(44px,6vw,64px);line-height:1;font-variant-numeric:tabular-nums}
+.ls .fix{border-left:4px solid var(--acc);padding:2px 0 2px 12px;font-size:16px}
+.ls .fix p{margin:0 0 6px}
+.lastp{border-top:4px solid var(--acc)}
+.lastp .hd h2{font-size:clamp(22px,2.6vw,28px)}
+details.games{margin-top:14px}details.games summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}
+.h4{font-size:14px;font-weight:700;margin:16px 0 6px}
+.fcs{display:grid;gap:12px}
+.fc{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.fc.hit{opacity:.75}
+.fc-h{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.fc-n{display:flex;gap:14px;align-items:flex-end;margin:6px 0 8px}
+.fc-n span{display:flex;flex-direction:column;font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.fc-n small{font:500 12px Inter,sans-serif;color:var(--mute)}
+.fc-n .arrow{font-size:20px;color:var(--mute);align-self:center}
+.fc-bar{height:10px;border-radius:5px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
+.fc-bar i{display:block;height:100%;background:var(--ok);border-radius:5px}
+.mixr{display:grid;grid-template-columns:minmax(0,5.5em) minmax(0,1fr);gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.mixb{display:flex;height:26px;gap:2px}
+.mixb i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:600;color:#141414;min-width:0;overflow:hidden;white-space:nowrap}
+.mixb i:first-child{border-radius:4px 0 0 4px}.mixb i:last-child{border-radius:0 4px 4px 0}
+:root{--k0:light-dark(#257de0,#338ced);--k1:light-dark(#f47230,#e76624);--k2:light-dark(#00b894,#00a888);--k3:light-dark(#f2a600,#d28e05);--k4:light-dark(#b9b6b0,#5a5c60)}
+.mixb i.k0{color:#fff}
+</style>
+<section class="view wrap" id="v-last" hidden style="padding-bottom:0">
+<div class="panel lastp">
+<div class="hd"><h2 id="lsHead">Since your last session</h2><span class="mute" id="lsWhen"></span></div>
+<div class="ls" id="lsBody">
+<div><div class="rec" id="lsRec"></div><div class="pips" id="lsPips" style="margin:8px 0 4px"></div><p class="mute" style="margin:0;font-size:14px" id="lsWho"></p></div>
+<div><h3>What changed</h3><ul id="lsChanged"></ul></div>
+<div><h3>The one thing to fix</h3><div class="fix" id="lsFix"></div></div>
+</div>
+<details class="games"><summary>Game by game</summary><div class="scroll"><table><thead><tr><th>Start</th><th>Map</th><th>Your civs</th><th>Enemy civs</th><th class="n">MMR gap</th><th class="n">Length</th><th>Result</th></tr></thead><tbody id="lsGames"></tbody></table></div></details>
+</div>
+</section>
+
+<section class="view wrap" id="v-armies" hidden>
+<h2 style="font-size:clamp(26px,3.4vw,36px)" id="aHead">Openings and armies</h2>
+<p class="lead" id="aLead"></p>
+<div class="seg pseg" id="aSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button></div>
+<div id="aBody">
+<div class="grid2" style="margin-top:0">
+<div class="panel"><h3 class="h3">Openings</h3><div class="scroll"><table><thead><tr><th>What you build first</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Feudal</th><th class="n">First army unit</th></tr></thead><tbody id="aOpen"></tbody></table></div><p class="note" id="aOpenNote"></p></div>
+<div class="panel"><h3 class="h3">Landmark picks</h3><div class="scroll"><table><thead><tr><th>Civ</th><th>Age</th><th>Landmark</th><th class="n">Games</th><th class="n">Win rate</th></tr></thead><tbody id="aLm"></tbody></table></div><p class="note">Landmarks picked in 5+ games.</p></div>
+<div class="panel"><h3 class="h3">Your army mix: wins vs losses</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
+<div class="panel"><h3 class="h3">Units you make</h3><div class="scroll"><table><thead><tr><th>Unit</th><th class="n">Per win</th><th class="n">Per loss</th><th class="n">Made in % of wins</th><th class="n">% of losses</th></tr></thead><tbody id="aUnits"></tbody></table></div><p class="note">Average units made per game, whole game.</p></div>
+</div>
+</div>
+<h3 style="font-size:22px;margin:28px 0 4px">What the enemy builds</h3>
+<p class="lead" id="eLead" style="margin-top:0"></p>
+<div class="grid2" style="margin-top:0">
+<div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div></div>
+<div class="panel"><h3 class="h3">Your win rate by the enemy's main army</h3><div id="eDom"></div><p class="note">Enemy team's biggest unit class by 15 minutes, games longer than 15 minutes.</p></div>
+<div class="panel" style="grid-column:1/-1"><h3 class="h3">Enemy units: games you win vs lose</h3><div class="scroll"><table><thead><tr><th>Unit</th><th>Class</th><th class="n">Per game you won</th><th class="n">Per game you lost</th><th class="n">Difference</th></tr></thead><tbody id="eUnits"></tbody></table></div><p class="note">Units the whole enemy team made per game.</p></div>
+</div>
+</section>
+
+<style>
 .pseg{margin:4px 0 16px}
 .db{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:9px 0}
 .db .trk{position:relative;height:22px}
@@ -291,7 +356,7 @@ td.lo{color:var(--mute)}
 <div class="kpis" id="dKpis"></div>
 <div class="grid2" style="margin-top:0">
 <div class="panel"><h3 class="h3">Wins vs losses, by stat</h3><div class="key"><span><i style="background:var(--ok)"></i>Median in wins</span><span><i style="background:var(--bad)"></i>Median in losses</span><span><i class="dash"></i>Opponents</span></div><div id="dDumb"></div><p class="note">Ranked by how strongly each stat separates wins from losses.</p></div>
-<div class="panel"><h3 class="h3">What to work on</h3><ul class="tips" id="dFix"></ul></div>
+<div class="panel"><h3 class="h3">What to work on</h3><div class="fcs" id="dFocus"></div><h4 class="h4">Other gaps between your wins and losses</h4><ul class="tips" id="dFix"></ul><p class="note" id="dFocusNote"></p></div>
 <div class="panel"><h3 class="h3">Villagers alive, minute by minute</h3><div class="key"><span><i style="background:var(--ok)"></i>Wins</span><span><i style="background:var(--bad)"></i>Losses</span><span><i class="dash"></i>Opponents</span></div><div class="fig2" id="dVil"></div></div>
 <div class="panel"><h3 class="h3">Gather rate (resources per minute)</h3><div class="key"><span><i style="background:var(--ok)"></i>Wins</span><span><i style="background:var(--bad)"></i>Losses</span><span><i class="dash"></i>Opponents</span></div><div class="fig2" id="dRate"></div></div>
 <div class="panel"><h3 class="h3">Feudal Age timing, every game</h3><div class="strip" id="dStrip"></div><p class="note" id="dStripNote"></p></div>
@@ -339,7 +404,7 @@ td.lo{color:var(--mute)}
 
 <section class="view wrap" id="v-leaks" hidden>
 <h2 style="font-size:clamp(26px,3.4vw,36px)" id="lkHead"></h2>
-<p class="lead">Each row is a situation where you win less (or more) than your normal <b id="lkBase"></b>, and roughly how many wins that has cost or earned. <b>Clear</b> means unlikely to be chance; <b>Possible</b> is worth testing; <b>Noise-level</b> could easily be luck. All ranked team games since Oct 2022.</p>
+<p class="lead">Each row is a situation where you win less (or more) than your normal <b id="lkBase"></b>, and roughly how many wins that has cost or earned. <b>Clear</b> means unlikely to be chance; <b>Possible</b> is worth testing; <b>Noise-level</b> could easily be luck. All ranked team games since <span id="lkSince"></span>.</p>
 <div class="kpis" id="lkKpis"></div>
 <div class="filters"><label for="lkType">Show</label><select id="lkType"><option value="">All types</option><option>Map</option><option>Civ</option><option>Enemy civ</option><option>Team comp</option><option>Lineup</option><option>Game length</option></select><label class="chk" style="min-height:40px"><input type="checkbox" id="lkNoise">Hide noise-level</label></div>
 <div class="grid2" style="margin-top:0">
@@ -394,6 +459,17 @@ const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0);
 const trio=D.squad.lineups.find(l=>{const m=l[0].split('+');return m.length===3&&['chew','Rosemite','jMulla'].every(x=>m.includes(x))})||D.squad.lineups[0];
 $('trioWr').textContent=f1(pct(trio[2],trio[1]));$('trioN').textContent=trio[1];
 
+// ---------- shared helpers for build orders and targets
+const UNITN={manatarms:'Man-at-Arms',man_at_arms:'Man-at-Arms',handcannoneer:'Handcannoneer',horse_archer:'Horse Archer',nest_of_bees:'Nest of Bees'};
+const unitN=u=>UNITN[u]||u.replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase()).replace(/ S\b/g,"'s").replace(/ (Of|The|And) /g,m=>m.toLowerCase());
+const lowLab=k=>MET[k][0].replace(/^[A-Z][a-z]/,m=>/^(Feudal|Castle|Imperial)/.test(MET[k][0])?m:m.toLowerCase());
+const openLabel=k=>k==='boom'?'No army by 8:00':k.split('+').map(unitN).join(' + ');
+function usualOpening(p){const o=DT&&DT.openings&&DT.openings[p];if(!o||!o.rows.length)return null;const r=o.rows[0];return [r[0],Math.round(100*r[1]/o.n),o.n]}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtD=s=>{const [y,m,d]=s.split('-').map(Number);return MON[m-1]+' '+d+(y!==new Date().getFullYear()?', '+y:'')};
+const fmtDY=s=>{const [y,m,d]=s.split('-').map(Number);return MON[m-1]+' '+d+', '+y};
+const TIP={feudal:'Drill the opening build order and age up on time.',castle:'Plan the Castle age-up: bank the resources and start it on time.',v10:'Keep the town center producing villagers nonstop.',v15:'Keep the town center producing villagers nonstop.',r10:'More villagers on resources and fewer idle ones; get the gather upgrades early.',r15:'More villagers on resources and fewer idle ones; get the gather upgrades early.',m15:'Get the first army out sooner and keep production buildings busy.',vlost:'Wall or tower key resources and garrison sooner when raided.',kd:'Fight under towers and with upgrades, not into them.'};
+
 // ---------- planner
 const allMaps=[...new Set(P.flatMap(p=>D.players[p].map.map(m=>m[0])))];
 const mapTot=m=>sum(P,p=>{const r=D.players[p].map.find(x=>x[0]===m);return r?r[1]:0});
@@ -416,7 +492,7 @@ function plan(){
  $('planWr').textContent=n?f1(pct(w,n)):'No games';
  $('planWr').style.color=!n?'var(--mute)':pct(w,n)>=52?'var(--bad)':pct(w,n)<48?'var(--ok)':'var(--ink)';
  $('planSub').textContent=n?`their combined win rate here, ${n} player-games. ${pct(w,n)>=55?'A strong map for them: veto it if you can.':pct(w,n)<45?'A weak map for them: good for you.':'Close to even.'}`:'They have no recorded games on this map.';
- $('planBanners').innerHTML=rows.map(r=>{const d=D.players[r.p];const main=d.civ[0];const tot=d.total[0];return `<div class="ban" style="border-top-color:${COL[r.p]}"><h3>${esc(r.p)}</h3><div class="wr" style="${r.n<5?'color:var(--mute)':''}">${r.n?f1(pct(r.w,r.n)):'—'}</div><p class="mute">${r.n} games on this map</p><p>Likely civ: <b>${esc(civ(main[0]))}</b> <span class="mute">(${Math.round(100*main[1]/tot)}% of games)</span></p></div>`}).join('');
+ $('planBanners').innerHTML=rows.map(r=>{const d=D.players[r.p];const main=d.civ[0];const tot=d.total[0];return `<div class="ban" style="border-top-color:${COL[r.p]}"><h3>${esc(r.p)}</h3><div class="wr" style="${r.n<5?'color:var(--mute)':''}">${r.n?f1(pct(r.w,r.n)):'—'}</div><p class="mute">${r.n} games on this map</p><p>Likely civ: <b>${esc(civ(main[0]))}</b> <span class="mute">(${Math.round(100*main[1]/tot)}% of games)</span></p>${(o=>o?`<p>Opens: <b>${esc(openLabel(o[0]))}</b> <span class="mute">(${o[1]}%)</span></p>`:'')(usualOpening(r.p))}</div>`}).join('');
  const oc={};who.forEach(p=>D.players[p].oppCiv.forEach(([c,g,ww])=>{oc[c]=oc[c]||[0,0];oc[c][0]+=g;oc[c][1]+=ww}));
  const ocs=Object.entries(oc).filter(([c,v])=>v[0]>=30).map(([c,v])=>({c,n:v[0],w:v[1],r:pct(v[1],v[0])})).sort((a,b)=>a.r-b.r);
  $('planPick').innerHTML=ocs.slice(0,5).map(o=>wrRow(civ(o.c),o.w,o.n,'var(--ok)')).join('')||'<p class="mute">Not enough games.</p>';
@@ -429,12 +505,12 @@ function plan(){
  const tips=[];
  tips.push(sh>lg+5?`Survive the opening: they win ${f1(sh)} of games under 15 minutes and ${f1(lg)} of games over 30. Wall, scout for early knights, and take the game long.`:`Game length matters less for this lineup (${f1(sh)} short, ${f1(lg)} long); play your own timing.`);
  tips.push(`Rating gap is the biggest lever: ${f1(st)} against teams 50+ MMR above them, ${f1(wk)} against teams 50+ below.`);
- if(who.includes('chew'))tips.push('chew will almost certainly be French: expect knights on his flank and keep spearmen there.');
- if(who.includes('jMulla'))tips.push('jMulla will likely be English: bring armour or siege into his longbows and towers rather than trading at range.');
- if(who.includes('Rosemite'))tips.push('Rosemite usually booms on Zhu Xi\'s Legacy or Chinese, sometimes Mongols: raid his economy early.');
- 
+ who.forEach(p=>{const d=D.players[p],c=d.civ.slice(0,2),sh=x=>Math.round(100*x[1]/d.total[0]);const o=usualOpening(p);
+  tips.push(`${p} plays ${civ(c[0][0])} in ${sh(c[0])}% of games${c[1]?`, ${civ(c[1][0])} in ${sh(c[1])}%`:''}.${o?` Usual opening: ${openLabel(o[0]).toLowerCase()} (${o[1]}% of ${o[2]} games with a build order).`:''}`)});
+
  $('planTips').innerHTML=tips.map(t=>`<li>${esc(t)}</li>`).join('');
 }
+{const fs=P.map(p=>D.players[p].first).sort(),ls=P.map(p=>D.players[p].last).sort();$('planNote').textContent=`Win rates are all ranked team games, ${fmtDY(fs[0])} to ${fmtDY(ls[ls.length-1])}. Figures under 5 games are shown greyed.`;}
 $('planForm').addEventListener('change',plan);
 $('planForm').addEventListener('submit',e=>e.preventDefault());
 document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{const s=b.dataset.set.split(',');boxes.forEach(x=>x.checked=s.includes(x.value));plan()}));
@@ -484,6 +560,7 @@ function player(p){
  const r=pr.ratings;const st=[[r['3v3']?r['3v3'][0]:'—','3v3 rating'],[r['3v3']?r['3v3'][1]:'—','Peak 3v3'],[r['2v2']?r['2v2'][0]:'—','2v2 rating'],[r['4v4']?r['4v4'][0]:'—','4v4 rating'],[d.total[0],'Ranked team games'],[f1(pct(d.total[1],d.total[0])),'Win rate'],[f1(pct(d.last20[1],d.last20[0])),'Last 20 games'],[(d.avgDur/60).toFixed(1)+' min','Avg game']];
  $('pvStats').innerHTML=st.map(([v,l])=>`<div class="stat" style="border-left-color:${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
  $('pvRead').innerHTML=NOTES[p].read.map(t=>`<p>${esc(t)}</p>`).join('');
+ $('pvFocus').innerHTML=focusCards(p);
  const maxG=Math.max(...d.civ.map(x=>x[1]));
  $('pvCiv').innerHTML=d.civ.filter(x=>x[1]>=3).map(([cv,n,w])=>`<div class="row"><span>${esc(civ(cv))}</span><span class="bar"><i style="width:${(100*n/maxG).toFixed(1)}%;background:${c}"></i></span><span class="v">${n} <small>games ·</small> ${f1(pct(w,n))}</span></div>`).join('');
  const ms=d.map.filter(x=>x[1]>=8).map(([m,n,w])=>({m,n,w,r:pct(w,n)})).sort((a,b)=>b.r-a.r);
@@ -565,6 +642,75 @@ $('tLen').innerHTML=A.sessLen.map(([l,s,n,w])=>tRow(l+' ('+s+' sessions)',n,w)).
 $('tDay').innerHTML=A.byDay.map(([l,n,w])=>tRow(l,n,w,'var(--mute)')).join('');
 $('tLog').innerHTML=A.sessionsLog.map(([d,n,w,who,seq])=>`<tr><td class="num">${esc(d)}</td><td>${esc(who.split('+').join(' + '))}</td><td class="n">${n}</td><td class="n">${w}–${n-w}</td><td class="pips">${[...seq].map(x=>x==='W'?'<b>W</b>':'<s>L</s>').join('')}</td></tr>`).join('');
 
+// ---------- tracked targets
+function focusCards(name){
+ const F=DT&&DT.focus&&DT.focus[name];
+ if(!F||!F.length)return '<p class="mute" style="margin:0">No tracked targets yet. One is set once a player has 30+ games with a summary and an early-game stat that clearly separates their wins from their losses.</p>';
+ return F.slice().sort((a,b)=>(a.hit?1:0)-(b.hit?1:0)).map(t=>{const f=v=>fmtMet(t.k,v),span=t.target-t.base,cur=t.now,prog=t.hit?1:span&&cur!=null?Math.max(0,Math.min(1,(cur-t.base)/span)):0;
+  return `<div class="fc${t.hit?' hit':''}"><div class="fc-h"><b>${esc(MET[t.k][0])}</b>${t.hit?`<span class="badge real">Hit ${esc(fmtD(t.hit))}</span>`:`<span class="badge">${Math.round(prog*100)}% of the way</span>`}</div>
+  <div class="fc-n"><span><small>Now</small>${esc(f(cur))}</span><span class="arrow" aria-hidden="true">→</span><span><small>Target</small>${esc(f(t.target))}</span></div>
+  <div class="fc-bar" role="img" aria-label="${Math.round(prog*100)}% of the way from ${esc(f(t.base))} to ${esc(f(t.target))}"><i style="width:${(prog*100).toFixed(0)}%"></i></div>
+  <p class="note" style="margin:8px 0 0">Set ${esc(fmtD(t.set))} at ${esc(f(t.base))}. You're at ${esc(f(t.win))} in wins and ${esc(f(t.loss))} in losses; opponents ${esc(f(t.opp))}. ${t.nSince?`Since it was set: ${t.nSince} game${t.nSince>1?'s':''}, median ${esc(f(t.sinceMed))}.`:'No games with a summary since it was set.'}${t.last!=null?` Last session: ${esc(f(t.last))}.`:''} ${esc(TIP[t.k]||'')}</p></div>`}).join('');
+}
+
+// ---------- since your last session
+function lastCard(){
+ const L=A.last;if(!L){$('lsBody').innerHTML='<p class="mute">No sessions yet.</p>';return}
+ const [y,m,d]=L.date.split('-').map(Number),start=new Date(y,m-1,d,...L.start.split(':').map(Number));
+ const day=x=>Math.floor((new Date(x.getFullYear(),x.getMonth(),x.getDate())-new Date(2000,0,1))/864e5),shift=x=>new Date(x.getTime()-5*3600e3);
+ const ago=day(shift(new Date()))-day(shift(start));          // a session that runs past midnight still counts as that night
+ const when=ago<=0?'Tonight':ago===1?'Last night':ago+' days ago';
+ const hh=+L.start.slice(0,2),t12=(hh%12||12)+':'+L.start.slice(3)+(hh<12?'am':'pm');
+ $('lsWhen').textContent=`${when} · ${start.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, from ${t12}`;
+ $('lsRec').textContent=`${L.w}–${L.n-L.w}`;
+ $('lsPips').innerHTML=L.games.map(g=>g.win?'<b>W</b>':'<s>L</s>').join('');
+ $('lsWho').textContent=`${L.who.join(' + ')} · ${L.n} game${L.n>1?'s':''}`;
+ const ch=[];
+ Object.entries(L.rating||{}).forEach(([p,rs])=>rs.forEach(([mo,a,b])=>{const dd=b-a;ch.push(`<li>${esc(p)}, ${esc(mo)} rating: ${a} → <b>${b}</b> <span class="${dd>0?'up':dd<0?'dn':'mute'}">(${dd>0?'+':''}${dd})</span></li>`)}));
+ Object.entries(L.form||{}).forEach(([p,[b,a]])=>{if(!b[0])return;const x=pct(b[1],b[0]),z=pct(a[1],a[0]);if(Math.abs(z-x)<.5)return;ch.push(`<li>${esc(p)}, last 20 games: ${x.toFixed(0)}% won → <b>${z.toFixed(0)}%</b></li>`)});
+ (L.changed||[]).forEach(c=>ch.push(`<li><span class="${c.z>0?'up':'dn'}" aria-label="${c.z>0?'better':'worse'}">${c.z>0?'▲':'▼'}</span> ${esc(c.p)}: ${esc(lowLab(c.k))} ${esc(fmtMet(c.k,c.sess))} vs ${esc(fmtMet(c.k,c.usual))} usually <span class="mute">(${c.n} game${c.n>1?'s':''})</span></li>`));
+ const nos=L.games.filter(g=>!g.sum).length;
+ $('lsChanged').innerHTML=(ch.join('')||'<li class="mute">Nothing moved much.</li>')+(nos?`<li class="mute" style="font-size:13px">${nos} of ${L.n} games have no AoE4World summary yet, so their stats aren't counted.</li>`:'');
+ const F=L.fix;let fx;
+ if(!F)fx='<p>Nothing stood out. Keep doing what you did.</p>';
+ else if(F.type==='target')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} ${F.inLosses?'in the losses':'last session'}${F.n>1?` (median of ${F.n} games)`:''}, against a target of <b>${esc(fmtMet(F.k,F.ref))}</b>.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
+ else if(F.type==='usual')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} last session vs ${esc(fmtMet(F.k,F.ref))} usually.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
+ else{const [ty,lab,n,w,an,aw]=F.leak;fx=`<p><b>${esc(lkLabel(ty,lab))}.</b></p><p>${w}–${n-w} there last session, and ${f1(pct(aw,an))} over ${an} games overall: one of your leaks (Review › Leaks).</p>`}
+ $('lsFix').innerHTML=fx;
+ const gap=v=>v==null?'—':(v>0?'+':'')+Math.round(v);
+ $('lsGames').innerHTML=L.games.map(g=>`<tr><td class="num">${esc(g.t)}</td><td>${esc(g.map)} <span class="mute">${g.size}v${g.size}</span></td><td>${esc(Object.entries(g.civ).map(([p,c])=>p+': '+civ(c)).join(', '))}</td><td>${esc(g.oc.map(civ).join(', '))}</td><td class="n">${gap(g.gap)}</td><td class="n">${g.dur?Math.round(g.dur/60)+' min':'—'}</td><td>${g.win?'<b class="up">Win</b>':'<b class="dn">Loss</b>'}</td></tr>`).join('');
+}
+
+// ---------- openings and armies
+const KCLS=['Infantry','Ranged','Cavalry','Siege','Other'];
+const kOf=c=>KCLS.includes(c)?c:'Other';
+const fold=m=>{const o={};Object.entries(m||{}).forEach(([c,v])=>o[kOf(c)]=(o[kOf(c)]||0)+v);return o};
+const keyHtml=()=>KCLS.map((c,i)=>`<span><i class="dot" style="background:var(--k${i})"></i>${c==='Other'?'Other (navy, religious)':c}</span>`).join('');
+const mixRow=(lab,m)=>{const f=fold(m),tot=KCLS.reduce((a,c)=>a+(f[c]||0),0)||1;return `<div class="mixr"><span>${esc(lab)}</span><div class="mixb" role="img" aria-label="${esc(lab)}: ${KCLS.filter(c=>f[c]).map(c=>c+' '+f[c].toFixed(0)+'%').join(', ')}">${KCLS.map((c,i)=>f[c]?`<i class="k${i}" style="width:${(100*f[c]/tot).toFixed(1)}%;background:var(--k${i})" title="${esc(c)}: ${f[c].toFixed(0)}%">${f[c]>=9?f[c].toFixed(0)+'%':''}</i>`:'').join('')}</div></div>`};
+let aP='chew';
+document.querySelectorAll('#aSeg button').forEach(b=>b.addEventListener('click',()=>{aP=b.dataset.p;document.querySelectorAll('#aSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));armies()}));
+function armies(){
+ const O=DT&&DT.openings,o=O&&O[aP];$('aKey').innerHTML=$('eKey').innerHTML=keyHtml();
+ if(!o){$('aLead').textContent='This fills in once the nightly refresh has re-read game summaries for build orders.';$('aBody').hidden=true}
+ else{$('aBody').hidden=false;
+  const good=o.rows.filter(r=>r[1]>=10).sort((a,b)=>pct(b[2],b[1])-pct(a[2],a[1]));
+  $('aLead').textContent=`${aP}'s ${o.n} games with a build order on AoE4World (${o.nW} wins, ${o.nL} losses).`+(good.length>1?` Best opening: ${openLabel(good[0][0]).toLowerCase()} (${f1(pct(good[0][2],good[0][1]))} over ${good[0][1]} games). Weakest: ${openLabel(good[good.length-1][0]).toLowerCase()} (${f1(pct(good[good.length-1][2],good[good.length-1][1]))} over ${good[good.length-1][1]}).`:'');
+  $('aOpen').innerHTML=o.rows.map(([k,n,w,fe,fm])=>`<tr><td>${esc(openLabel(k))}</td><td class="n">${n}</td><td class="n">${f1(pct(w,n))}</td><td class="n">${mmss(fe)}</td><td class="n">${k==='boom'?'—':mmss(fm)}</td></tr>`).join('')+(o.other[0]?`<tr><td class="mute">Other openings</td><td class="n">${o.other[0]}</td><td class="n">${f1(pct(o.other[1],o.other[0]))}</td><td></td><td></td></tr>`:'');
+  $('aOpenNote').textContent='Named after the one or two units made most by 10:00, in games with some army out by 8:00. Openings with fewer than 5 games are grouped as other.';
+  const AGE={1:'Feudal',2:'Castle',3:'Imperial'};
+  $('aLm').innerHTML=o.lm.map(([c,a,nm,n,w])=>`<tr><td>${esc(civ(c))}</td><td>${AGE[a]||a}</td><td>${esc(unitN(nm))}</td><td class="n">${n}</td><td class="n">${f1(pct(w,n))}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">None picked 5+ times.</td></tr>';
+  const mx=o.mix;$('aMix').innerHTML=`<h4 class="h4" style="margin-top:4px">By 15 minutes</h4>${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}<h4 class="h4">Whole game</h4>${mixRow('Wins',mx.win)}${mixRow('Losses',mx.loss)}`;
+  $('aMixNote').textContent=`Share of army units made, by class. The 15-minute rows use games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;
+  $('aUnits').innerHTML=o.units.map(([u,c,w,l,pw,pl])=>`<tr><td>${esc(unitN(u))} <span class="mute">${esc(c)}</span></td><td class="n">${w.toFixed(1)}</td><td class="n">${l.toFixed(1)}</td><td class="n">${pw}%</td><td class="n">${pl}%</td></tr>`).join('');
+ }
+ const E=DT&&DT.enemyMix;
+ if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML=$('eDom').innerHTML=$('eUnits').innerHTML='';return}
+ $('eLead').textContent=`From ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
+ $('eMix').innerHTML=mixRow('You won',E.win15)+mixRow('You lost',E.loss15);
+ $('eDom').innerHTML=E.byDom.map(([c,n,w])=>wrRow('Mostly '+c.toLowerCase(),w,n,`var(--k${KCLS.indexOf(kOf(c))})`)).join('')||'<p class="mute">Not enough games.</p>';
+ $('eUnits').innerHTML=E.units.map(([u,c,w,l])=>{const dd=l-w;return `<tr><td>${esc(unitN(u))}</td><td class="mute">${esc(c)}</td><td class="n">${w.toFixed(1)}</td><td class="n">${l.toFixed(1)}</td><td class="n ${dd>1?'dn':dd<-1?'up':''}">${dd>0?'+':''}${dd.toFixed(1)}</td></tr>`}).join('');
+}
+
 // ---------- game detail
 const MET={feudal:['Feudal Age time','t',-1],castle:['Castle Age time','t',-1],imperial:['Imperial Age time','t',-1],v5:['Villagers at 5 min','n',1],v10:['Villagers at 10 min','n',1],v15:['Villagers at 15 min','n',1],v20:['Villagers at 20 min','n',1],r10:['Gather rate at 10 min','r',1],r15:['Gather rate at 15 min','r',1],g10:['Gathered by 10 min','k',1],g15:['Gathered by 15 min','k',1],m10:['Military score at 10 min','n',1],m15:['Military score at 15 min','n',1],apm:['Actions per minute','n',1],kd:['Unit kills per unit lost','d',1],vlost:['Villagers lost','n',-1]};
 const SHOW=['feudal','castle','v10','v15','r10','r15','m15','apm','kd','vlost'];
@@ -616,7 +762,9 @@ function detail(){
   else if(r.k==='kd')fx.push(`<b>Take better fights.</b> ${esc(fmtMet(r.k,r.win))} kills per loss in wins vs ${esc(fmtMet(r.k,r.loss))} in losses. Fight under towers and with upgrades, not into them.`);
   else if(r.k==='apm')fx.push(`<b>Stay active.</b> ${esc(fmtMet(r.k,r.win))} APM in wins vs ${esc(fmtMet(r.k,r.loss))} in losses.`);
   else if(r.k.startsWith('m'))fx.push(`<b>Get an army out earlier.</b> Military score ${esc(fmtMet(r.k,r.win))} in wins vs ${esc(fmtMet(r.k,r.loss))} in losses at 15 minutes.`)});
- $('dFix').innerHTML=fx.slice(0,5).map(x=>`<li>${x}</li>`).join('')||'<li>No stat clearly separates wins from losses yet.</li>';
+ $('dFocus').innerHTML=focusCards(dP);
+ $('dFix').innerHTML=fx.slice(0,4).map(x=>`<li>${x}</li>`).join('')||'<li>No stat clearly separates wins from losses yet.</li>';
+ $('dFocusNote').textContent=`Targets are picked once from the data: the better of your own median in wins and the opponents' median, rounded. "Now" is the median of your last ${DT.recentN||20} games with a summary. A target counts as hit when the median of 10 games since it was set reaches it; the next refresh then picks a new one. They're saved in data/targets.json, so you can edit them there.`;
  lineChart($('dVil'),[{name:'Wins',c:'var(--ok)',v:d.vil.win},{name:'Losses',c:'var(--bad)',v:d.vil.loss},{name:'Opponents',c:'var(--mute)',v:d.vil.opp,dash:1}],v=>Math.round(v)+' villagers');
  lineChart($('dRate'),[{name:'Wins',c:'var(--ok)',v:d.rate.win},{name:'Losses',c:'var(--bad)',v:d.rate.loss},{name:'Opponents',c:'var(--mute)',v:d.rate.opp,dash:1}],v=>Math.round(v)+'/min');
  strip($('dStrip'),d.ages.map(a=>[a[0],a[1]]));
@@ -722,7 +870,7 @@ function fill(D,A){
  $('trust1').innerHTML=`Tested on games it hadn't seen, the model called <b>${f1(cv.full[1])}</b> of ${A.model.n} games right. The MMR gap alone gets <b>${f1(cv.mmr[1])}</b>, so the rating gap does most of the work. Map and civ effects are small, and the model shrinks them toward zero when they rest on few games. Each 50 MMR of advantage is worth about ${(100*(sig(A.model.coef.mmr)-.5)).toFixed(0)} points of win chance.`;
  $('trust2').textContent=`Games where the model said ${hi[0].toFixed(0)}% you won ${hi[1].toFixed(0)}%; where it said ${lo[0].toFixed(0)}% you won ${lo[1].toFixed(0)}%.`;
  // leaks
- const L=A.leaks,base=pct(A.base[1],A.base[0]);$('lkBase').textContent=f1(base);
+ const L=A.leaks,base=pct(A.base[1],A.base[0]);$('lkBase').textContent=f1(base);$('lkSince').textContent=fmtDY(P.map(p=>D.players[p].first).sort()[0]);
  const clearBad=L.filter(r=>r[5]>0&&r[6]<=-2),clearGood=L.filter(r=>r[5]<0&&r[6]>=2);
  const nm=r=>r[0]==='Map'?r[1]:r[0]==='Enemy civ'?'Facing '+civ(r[1]):lkLabel(r[0],r[1]);
  $('lkHead').textContent=clearBad.length?`${clearBad.map(nm).join(' and ')} ${clearBad.length>1?'are the clear leaks':'is the one clear leak'}. The rest are hints.`:'Nothing clears the bar for a real leak yet. These are hints.';
@@ -751,17 +899,27 @@ function fill(D,A){
  $('tNote').textContent=`The slot to watch is game ${worst[0]}: ${f1(pct(worst[2],worst[1]))} across all sessions. A deliberate reset between games (talk through what worked, confirm civs) may help.`;
 }
 
-// ---------- routing
+// ---------- routing: four tabs by when you use them, each with sections
+const GROUPS={before:[['planner','Matchup planner'],['predictor','Win predictor']],review:[['detail','Game detail'],['leaks','Leaks'],['tilt','Tilt check']],
+ squad:[['deep','Deep dive'],['armies','Openings and armies'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
+const OLDH={planner:'before',predictor:'before',detail:'review',leaks:'review',tilt:'review',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
+const lastSub={};
 function route(){
- const h=(location.hash||'#planner').slice(1).toLowerCase();
- const isP=h in SLUG;const V=['overview','predictor','leaks','tilt','detail','deep'];const v=isP?'player':(V.includes(h)?h:'planner');
- ['planner','overview','player','predictor','leaks','tilt','detail','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
- document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+(isP?h:v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(isP)player(SLUG[h]);if(v==='overview')drawTl();if(v==='detail')detail();if(v==='deep')deep();
+ let [g,sub]=(location.hash||'#before').slice(1).toLowerCase().split('/');
+ if(OLDH[g]){sub=g;g=OLDH[g]}                       // old single-page links (#leaks, #chew...) keep working
+ if(!GROUPS[g])g='before';
+ if(!GROUPS[g].some(x=>x[0]===sub))sub=lastSub[g]||GROUPS[g][0][0];
+ lastSub[g]=sub;
+ const isP=g==='players',v=isP?'player':sub;
+ ['planner','overview','player','predictor','leaks','tilt','detail','deep','armies'].forEach(k=>$('v-'+k).hidden=k!==v);
+ $('v-last').hidden=g!=='review';
+ document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
+ if(isP)player(SLUG[sub]);if(v==='overview')drawTl();if(v==='detail')detail();if(v==='deep')deep();if(v==='armies')armies();
 }
 window.addEventListener('hashchange',route);
 plan();route();
-fill(D,A);
+fill(D,A);lastCard();
 }
 /*BOOT*/
 </script>
