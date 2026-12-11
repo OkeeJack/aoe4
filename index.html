@@ -461,7 +461,7 @@ $('trioWr').textContent=f1(pct(trio[2],trio[1]));$('trioN').textContent=trio[1];
 
 // ---------- shared helpers for build orders and targets
 const UNITN={manatarms:'Man-at-Arms',man_at_arms:'Man-at-Arms',handcannoneer:'Handcannoneer',horse_archer:'Horse Archer',nest_of_bees:'Nest of Bees'};
-const unitN=u=>UNITN[u]||u.replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase()).replace(/ S\b/g,"'s").replace(/ (Of|The|And) /g,m=>m.toLowerCase());
+const unitN=u=>UNITN[u]||u.replace(/_age\d*$/,'').replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase()).replace(/ S\b/g,"'s").replace(/ (Of|The|And) /g,m=>m.toLowerCase());
 const lowLab=k=>MET[k][0].replace(/^[A-Z][a-z]/,m=>/^(Feudal|Castle|Imperial)/.test(MET[k][0])?m:m.toLowerCase());
 const openLabel=k=>k==='boom'?'No army by 8:00':k.split('+').map(unitN).join(' + ');
 function usualOpening(p){const o=DT&&DT.openings&&DT.openings[p];if(!o||!o.rows.length)return null;const r=o.rows[0];return [r[0],Math.round(100*r[1]/o.n),o.n]}
