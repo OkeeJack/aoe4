@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AoE4 squad scouting</title>
+<meta name="claude:search" content="A scouting and coaching web app for four Age of Empires IV players who queue ranked team games together. It has a win predictor, a leaks report and a tilt check. Pick a map and which of them are on the enemy team to get a matchup plan: their win rate there, the civs they will likely play, and which civs and maps beat them. Player pages, rating history and win-rate grids work like an esports stats site or scouting dossier.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a scouting dossier for a ranked opponent, newspaper-graphics tidy
+   IDEA the war-council table: each enemy is a banner in their in-game player colour
+   PICTURE the matchup planner's live verdict board (map odds per player, counter-civ bars)
+   COLOUR white / near-black stone, AoE4 player colours blue red yellow green as banners, heraldic red accent
+   TYPE Schibsted Grotesk 700-800 display + Inter text
+   LAYOUT laptop: title row, tab bar, planner controls left + verdict board right; phone: stacked, controls then board */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--panel:light-dark(#f3f2ef,#1b1e21);--line:light-dark(#dcd9d3,#2e3236);--ink:light-dark(#141414,#ecebe8);--mute:light-dark(#5f5c57,#a3a19c);--acc:light-dark(#b3261e,#ff6b5e);--ok:light-dark(#1f7a44,#5fd08f);--bad:light-dark(#b3261e,#ff7a6e);--c0:#2f6fe0;--c1:#d63a2f;--c2:#d9a514;--c3:#2e9b50}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mute{color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:1px solid var(--line);padding-top:clamp(20px,3vw,36px)}
+.top h1{font-size:clamp(30px,4.2vw,46px);font-weight:800}
+.lede{max-width:70ch;margin:10px 0 18px;color:var(--mute)}
+.lede b{color:var(--ink);font-weight:600}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs a{flex:none;display:flex;align-items:center;gap:8px;padding:12px 14px;min-height:44px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--acc)}
+.tabs a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+</style>
+<header class="top">
+<div class="wrap">
+<h1>Squad scouting: chew, Rosemite, jMulla, Mophat21</h1>
+<p class="lede">A premade US team that plays only ranked team games. The core trio wins <b id="trioWr"></b> of <b id="trioN"></b> games together. Against teams 50+ MMR weaker they win <b id="wkWr"></b>; against teams 50+ MMR stronger, <b id="stWr"></b>.</p>
+<nav class="tabs" id="tabs">
+<a href="#planner">Matchup planner</a>
+<a href="#predictor">Win predictor</a>
+<a href="#leaks">Leaks</a>
+<a href="#tilt">Tilt check</a>
+<a href="#overview">Squad overview</a>
+<a href="#chew"><span class="dot" style="background:var(--c0)"></span>chew</a>
+<a href="#rosemite"><span class="dot" style="background:var(--c1)"></span>Rosemite</a>
+<a href="#jmulla"><span class="dot" style="background:var(--c2)"></span>jMulla</a>
+<a href="#mophat21"><span class="dot" style="background:var(--c3)"></span>Mophat21</a>
+</nav>
+</div>
+</header>
+
+<style>
+.view{padding-block:clamp(20px,3vw,36px)}
+.view[hidden]{display:none}
+.plan{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:800px){.plan{grid-template-columns:minmax(0,1fr)}}
+.ctl label,.ctl legend{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
+.ctl fieldset{border:0;padding:0;margin:0 0 18px}
+.ctl select{width:100%;font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.ctl select:focus-visible,.chk input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{font:inherit;font-size:14px;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);cursor:pointer}
+.presets button:hover{border-color:var(--ink)}
+.board h2{font-size:clamp(24px,3vw,34px);font-weight:800}
+.verdict{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
+.big{font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:clamp(48px,7vw,76px);line-height:1;font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+@media(max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.banners{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.ban{border-top:6px solid;background:var(--bg);border-radius:0 0 8px 8px;padding:10px 12px;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ban h3{font-size:18px}
+.ban .wr{font-family:"Schibsted Grotesk",sans-serif;font-weight:700;font-size:28px;font-variant-numeric:tabular-nums}
+.ban p{margin:2px 0;font-size:14px}
+.h3{font-size:18px;margin-bottom:8px}
+.row{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+.bar{position:relative;height:14px;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:3px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.bar u{position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed var(--mute);opacity:.7}
+.v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:7.5em}
+.v small{color:var(--mute)}
+ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+</style>
+<main>
+<section class="view wrap" id="v-planner" hidden>
+<div class="plan">
+<form class="ctl panel" id="planForm">
+<fieldset>
+<label for="mapSel">Map</label>
+<select id="mapSel"></select>
+</fieldset>
+<fieldset>
+<legend>Who is on the enemy team</legend>
+<label class="chk"><input type="checkbox" id="p-chew" value="chew" checked><span class="dot" style="background:var(--c0)"></span><span>chew</span></label>
+<label class="chk"><input type="checkbox" id="p-rosemite" value="Rosemite" checked><span class="dot" style="background:var(--c1)"></span><span>Rosemite</span></label>
+<label class="chk"><input type="checkbox" id="p-jmulla" value="jMulla" checked><span class="dot" style="background:var(--c2)"></span><span>jMulla</span></label>
+<label class="chk"><input type="checkbox" id="p-mophat21" value="Mophat21"><span class="dot" style="background:var(--c3)"></span><span>Mophat21</span></label>
+</fieldset>
+<fieldset>
+<legend>Quick lineups</legend>
+<div class="presets">
+<button type="button" data-set="chew,Rosemite,jMulla">The trio</button>
+<button type="button" data-set="chew,jMulla">chew + jMulla</button>
+<button type="button" data-set="chew,Rosemite,jMulla,Mophat21">All four</button>
+</div>
+</fieldset>
+<p class="note">Win rates are all ranked team games, Oct 2022 to Dec 10, 2026. Figures under 5 games are shown greyed.</p>
+</form>
+
+<div class="board">
+<h2 id="planTitle"></h2>
+<div class="verdict"><span class="big" id="planWr"></span><span class="mute" id="planSub"></span></div>
+<div class="banners" id="planBanners"></div>
+<div class="grid2">
+<div class="panel"><h3 class="h3">Civs to pick against them</h3><div id="planPick"></div><p class="note">Their combined win rate against each civ; 30+ meetings. Lower is better for you.</p></div>
+<div class="panel"><h3 class="h3">Civs to avoid</h3><div id="planAvoid"></div><p class="note">Civs they beat most often.</p></div>
+<div class="panel"><h3 class="h3">Maps to send them to</h3><div id="planMapsLo"></div></div>
+<div class="panel"><h3 class="h3">Maps to keep them off</h3><div id="planMapsHi"></div><p class="note">Maps with 15+ games across the selected players.</p></div>
+</div>
+<div class="panel" style="margin-top:16px"><h3 class="h3">Game plan</h3><ul class="tips" id="planTips"></ul></div>
+</div>
+</div>
+</section>
+
+<style>
+.fig{position:relative;height:300px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{font:13px Inter,sans-serif;fill:var(--mute)}
+.tt{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgb(0 0 0/.12);white-space:nowrap;z-index:2}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border:0;background:var(--bg);color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.c{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.c small{color:var(--mute)}
+td.lo{color:var(--mute)}
+.ov{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.ov{grid-template-columns:minmax(0,1fr)}}
+.sec{margin-top:16px}
+</style>
+<section class="view wrap" id="v-overview" hidden>
+<div class="ov">
+<div class="panel">
+<div class="hd"><h2 style="font-size:22px">Team MMR by month</h2><div class="seg" id="modeSeg"><button type="button" data-m="3v3" aria-pressed="true">3v3</button><button type="button" data-m="2v2" aria-pressed="false">2v2</button><button type="button" data-m="4v4" aria-pressed="false">4v4</button></div></div>
+<div class="legend"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span><span><i class="dot" style="background:var(--c3)"></i>Mophat21</span></div>
+<div class="fig" id="tl"></div>
+<p class="note" style="margin:6px 0 0">chew and jMulla play almost every game together, so their lines often sit on top of each other.</p>
+</div>
+<div class="panel">
+<h2 style="font-size:22px;margin-bottom:4px">Lineups</h2>
+<p class="note" style="margin:0 0 8px">Unique ranked games by who was on the same team. The four never met as opponents.</p>
+<div class="scroll"><table><thead><tr><th>Lineup</th><th class="n">Games</th><th class="n">Win rate</th></tr></thead><tbody id="lineups"></tbody></table></div>
+</div>
+</div>
+<div class="panel sec">
+<h2 style="font-size:22px;margin-bottom:4px">Side by side</h2>
+<div class="scroll"><table><thead><tr><th>Player</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Last 20</th><th class="n">3v3 rating</th><th class="n">Peak 3v3</th><th>Main civ</th><th class="n">Avg game</th><th>Last game</th></tr></thead><tbody id="side"></tbody></table></div>
+</div>
+<div class="panel sec">
+<h2 style="font-size:22px;margin-bottom:4px">Win rate by map</h2>
+<p class="note" style="margin:0 0 8px">Green above 50%, red below; grey under 5 games. Number after the rate is games played.</p>
+<div class="scroll"><table><thead><tr><th>Map</th><th>chew</th><th>Rosemite</th><th>jMulla</th><th>Mophat21</th></tr></thead><tbody id="mapHeat"></tbody></table></div>
+</div>
+</section>
+
+<style>
+.pv-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end;border-top:10px solid;padding-top:16px}
+.pv-head h2{font-size:clamp(32px,4.5vw,48px);font-weight:800}
+.tag{display:inline-block;margin-top:8px;font-size:14px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin:18px 0}
+.stat{border-left:3px solid var(--line);padding:2px 0 2px 10px}
+.stat b{display:block;font-family:"Schibsted Grotesk",sans-serif;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mute)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid3{grid-template-columns:minmax(0,1fr)}.pv-head{grid-template-columns:minmax(0,1fr)}}
+.read p{margin:0 0 8px;max-width:70ch}
+</style>
+<section class="view wrap" id="v-player" hidden>
+<div class="pv-head" id="pvHead"><div><h2 id="pvName"></h2><span class="tag" id="pvTag"></span></div><a class="mute" id="pvLink" rel="noopener" target="_blank">AoE4World profile</a></div>
+<div class="stats" id="pvStats"></div>
+<div class="panel read" id="pvRead"></div>
+<div class="grid3 sec">
+<div class="panel"><h3 class="h3">Civs played</h3><div id="pvCiv"></div></div>
+<div class="panel"><h3 class="h3">Best maps</h3><div id="pvMapHi"></div><h3 class="h3" style="margin-top:14px">Worst maps</h3><div id="pvMapLo"></div><p class="note">8+ games on the map.</p></div>
+<div class="panel"><h3 class="h3">By game length</h3><div id="pvLen"></div><h3 class="h3" style="margin-top:14px">By opponent strength</h3><div id="pvOpp"></div></div>
+</div>
+<div class="grid2">
+<div class="panel"><h3 class="h3">Toughest enemy civs</h3><div id="pvOppLo"></div></div>
+<div class="panel"><h3 class="h3">Easiest enemy civs</h3><div id="pvOppHi"></div><p class="note">15+ meetings; a game with two enemies on one civ counts twice.</p></div>
+</div>
+</section>
+
+<style>
+.lead{max-width:72ch;margin:6px 0 18px;color:var(--mute)}
+.lead b{color:var(--ink)}
+.pred{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.pred{grid-template-columns:minmax(0,1fr)}}
+.ctl .seg{margin-bottom:4px}
+.pl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;margin-bottom:6px}
+.pl select,.en select{min-height:40px;font-size:15px}
+.en{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.range{width:100%;accent-color:var(--acc);height:32px}
+.rv{font-variant-numeric:tabular-nums;font-weight:600}
+.gauge{height:18px;border-radius:9px;background:color-mix(in srgb,var(--bad) 30%,transparent);overflow:hidden;margin:6px 0 4px;position:relative}
+.gauge i{position:absolute;inset:0 auto 0 0;background:var(--ok);border-radius:9px 0 0 9px}
+.gauge u{position:absolute;left:50%;top:-3px;bottom:-3px;border-left:2px solid var(--bg)}
+.drv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:14px;margin:0}
+.drv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.up{color:var(--ok)}.dn{color:var(--bad)}
+.badge{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.badge.real{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.badge.maybe{border-color:var(--ink);color:var(--ink)}
+.badge.noise{color:var(--mute)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters select{font:inherit;font-size:15px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.pips{font-family:ui-monospace,Menlo,monospace;letter-spacing:2px;white-space:nowrap}
+.pips b{color:var(--ok);font-weight:700}.pips s{color:var(--bad);text-decoration:none;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px;margin-bottom:16px}
+.kpi{border-left:3px solid var(--acc);padding:2px 0 2px 12px}
+.kpi b{display:block;font-family:"Schibsted Grotesk",sans-serif;font-size:clamp(26px,3.4vw,34px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi span{font-size:14px;color:var(--mute)}
+</style>
+
+<section class="view wrap" id="v-predictor" hidden>
+<div class="pred">
+<form class="ctl panel" id="predForm">
+<fieldset><legend>Team size</legend><div class="seg" id="pSize"><button type="button" data-v="2" aria-pressed="false">2v2</button><button type="button" data-v="3" aria-pressed="true">3v3</button><button type="button" data-v="4" aria-pressed="false">4v4</button></div></fieldset>
+<fieldset><label for="pMap">Map</label><select id="pMap"></select></fieldset>
+<fieldset><legend>Your players and civs</legend><div id="pPlayers"></div></fieldset>
+<fieldset><legend>Enemy civs</legend><div class="en" id="pEnemy"></div></fieldset>
+<fieldset><label for="pGap">Your team's MMR minus theirs: <span class="rv" id="pGapV"></span></label><input class="range" type="range" id="pGap" min="-150" max="150" step="10" value="0"></fieldset>
+<p class="note">The lobby shows team ratings; enter the gap between your average and theirs.</p>
+</form>
+<div class="board">
+<h2 id="pTitle">Chance to win</h2>
+<div class="verdict"><span class="big" id="pProb"></span><span class="mute" id="pSub"></span></div>
+<div class="gauge"><i id="pBar"></i><u></u></div>
+<div class="grid2">
+<div class="panel"><h3 class="h3">What's moving it</h3><dl class="drv" id="pDrivers"></dl><p class="note">Change in win chance from each factor, against an average game of yours.</p></div>
+<div class="panel"><h3 class="h3">Best swap available</h3><div id="pSwap"></div></div>
+</div>
+<div class="panel" style="margin-top:16px"><h3 class="h3">How much to trust this</h3><p style="margin:0 0 6px" id="trust1"></p><p class="note" id="trust2"></p></div>
+</div>
+</div>
+</section>
+
+<section class="view wrap" id="v-leaks" hidden>
+<h2 style="font-size:clamp(26px,3.4vw,36px)" id="lkHead"></h2>
+<p class="lead">Each row is a situation where you win less (or more) than your normal <b id="lkBase"></b>, and roughly how many wins that has cost or earned. <b>Clear</b> means unlikely to be chance; <b>Possible</b> is worth testing; <b>Noise-level</b> could easily be luck. All ranked team games since Oct 2022.</p>
+<div class="kpis" id="lkKpis"></div>
+<div class="filters"><label for="lkType">Show</label><select id="lkType"><option value="">All types</option><option>Map</option><option>Civ</option><option>Enemy civ</option><option>Team comp</option><option>Lineup</option><option>Game length</option></select><label class="chk" style="min-height:40px"><input type="checkbox" id="lkNoise">Hide noise-level</label></div>
+<div class="grid2" style="margin-top:0">
+<div class="panel"><h3 class="h3">Costing you wins</h3><div class="scroll"><table><thead><tr><th>Situation</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Wins lost</th><th>Signal</th></tr></thead><tbody id="lkBad"></tbody></table></div></div>
+<div class="panel"><h3 class="h3">Carrying you</h3><div class="scroll"><table><thead><tr><th>Situation</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Wins gained</th><th>Signal</th></tr></thead><tbody id="lkGood"></tbody></table></div></div>
+</div>
+<div class="panel sec"><h3 class="h3">What to change</h3><ul class="tips" id="lkTips"></ul></div>
+</section>
+
+<section class="view wrap" id="v-tilt" hidden>
+<h2 style="font-size:clamp(26px,3.4vw,36px)" id="tHead"></h2>
+<p class="lead" id="tLead"></p>
+<div class="kpis" id="tKpis"></div>
+<div class="grid2" style="margin-top:0">
+<div class="panel"><h3 class="h3">Win rate by result of the games before</h3><div id="tStreak"></div></div>
+<div class="panel"><h3 class="h3">Win rate by game number in the session</h3><div id="tGameNo"></div></div>
+<div class="panel"><h3 class="h3">If you'd used a stop-loss rule</h3><div class="scroll"><table><thead><tr><th>Rule</th><th class="n">Games skipped</th><th class="n">You won</th><th class="n">Win rate</th></tr></thead><tbody id="tStop"></tbody></table></div><p class="note">Skipped games are the ones you actually played after hitting the rule. Above 50% means the rule would have cost you.</p></div>
+<div class="panel"><h3 class="h3">Win rate by session length and day</h3><div id="tLen"></div><div id="tDay" style="margin-top:12px"></div></div>
+</div>
+<div class="panel sec"><h3 class="h3">Recent sessions</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Who</th><th class="n">Games</th><th class="n">W–L</th><th>Order</th></tr></thead><tbody id="tLog"></tbody></table></div><p class="note" id="tNote"></p></div>
+</section>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);padding:18px 0 28px;font-size:13px;color:var(--mute)}
+footer a{color:inherit}
+</style>
+<footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>. Ranked 2v2, 3v3 and 4v4 only; none of the four plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
+
+<script>
+function run(D,A){
+const P=['chew','Rosemite','jMulla','Mophat21'];
+const COL={chew:'var(--c0)',Rosemite:'var(--c1)',jMulla:'var(--c2)',Mophat21:'var(--c3)'};
+const SLUG={chew:'chew',rosemite:'Rosemite',jmulla:'jMulla',mophat21:'Mophat21'};
+const CIV={zhu_xis_legacy:"Zhu Xi's Legacy",holy_roman_empire:'Holy Roman Empire',abbasid_dynasty:'Abbasid Dynasty',order_of_the_dragon:'Order of the Dragon',house_of_lancaster:'House of Lancaster',knights_templar:'Knights Templar',jeanne_darc:"Jeanne d'Arc",delhi_sultanate:'Delhi Sultanate',macedonian_dynasty:'Macedonian Dynasty',golden_horde:'Golden Horde',sengoku_daimyo:'Sengoku Daimyo',tughlaq_dynasty:'Tughlaq Dynasty'};
+const civ=c=>CIV[c]||c.replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase());
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=(w,n)=>n?100*w/n:0;
+const f1=x=>x.toFixed(1)+'%';
+const $=id=>document.getElementById(id);
+const NOTES={
+ chew:{tag:'French specialist · flank pressure',read:['Plays French in the large majority of games. His record in games that end before 15 minutes is far better than in longer ones, which points to early knight pressure.','To beat him: wall and spear up on his side, get past 15 minutes, and steer toward his weakest maps (below).']},
+ Rosemite:{tag:'Economy seat · shortest games',read:['Mostly Zhu Xi\'s Legacy and Chinese, with Mongols as a raiding option. His games are the squad\'s shortest, and he fades in games past 30 minutes.','To beat him: don\'t take early fights. Raid the boom and stretch the game long.']},
+ jMulla:{tag:'English anchor · most games',read:['The squad\'s anchor: in almost every squad game, mostly on English. He is the steadiest of the three in long games, which fits longbows and towers.','To beat him: bring heavy armour (Order of the Dragon, knights) instead of trading at range, and push for his weakest maps (below).']},
+ Mophat21:{tag:'Occasional fourth · English/Lancaster',read:['A small sample of games, so treat every split here with care. English and House of Lancaster only.','To beat him: in a 4v4 against the full stack, pressure his position first.']}
+};
+const row=(label,w,n,color,mode)=>{const r=pct(w,n);const lo=n<5;const width=mode==='games'?w:r;return `<div class="row"${lo?' style="opacity:.55"':''}><span>${esc(label)}</span><span class="bar"><i style="width:${Math.max(0,Math.min(100,width)).toFixed(1)}%;background:${color}"></i>${mode==='games'?'':'<u></u>'}</span><span class="v">${mode==='games'?`${n} <small>games ·</small> ${f1(pct(w2(label),n))}`:`${f1(r)} <small>· ${n}</small>`}</span></div>`;};
+let w2=()=>0;
+const wrRow=(label,w,n,color)=>{const r=pct(w,n),lo=n<5;return `<div class="row"${lo?' style="opacity:.55"':''}><span>${esc(label)}</span><span class="bar"><i style="width:${r.toFixed(1)}%;background:${color}"></i><u></u></span><span class="v">${f1(r)} <small>· ${n} games</small></span></div>`;};
+const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0);
+
+// header
+const trio=D.squad.lineups.find(l=>{const m=l[0].split('+');return m.length===3&&['chew','Rosemite','jMulla'].every(x=>m.includes(x))})||D.squad.lineups[0];
+$('trioWr').textContent=f1(pct(trio[2],trio[1]));$('trioN').textContent=trio[1];
+
+// ---------- planner
+const allMaps=[...new Set(P.flatMap(p=>D.players[p].map.map(m=>m[0])))];
+const mapTot=m=>sum(P,p=>{const r=D.players[p].map.find(x=>x[0]===m);return r?r[1]:0});
+allMaps.sort((a,b)=>mapTot(b)-mapTot(a));
+$('mapSel').innerHTML=allMaps.map(m=>`<option>${esc(m)}</option>`).join('');
+let saved={};try{saved=JSON.parse(localStorage.getItem('sq-plan')||'{}')}catch(e){}
+if(saved.map&&allMaps.includes(saved.map))$('mapSel').value=saved.map;else $('mapSel').value='Dry Arabia';
+const boxes=[...document.querySelectorAll('#planForm input[type=checkbox]')];
+if(Array.isArray(saved.who))boxes.forEach(b=>b.checked=saved.who.includes(b.value));
+const lenOf=(p,k)=>{const r=D.players[p].dur.find(x=>x[0]===k);return r||[k,0,0]};
+const diffOf=(p,k)=>{const r=D.players[p].diff.find(x=>x[0]===k);return r||[k,0,0]};
+
+function plan(){
+ const map=$('mapSel').value;const who=boxes.filter(b=>b.checked).map(b=>b.value);
+ try{localStorage.setItem('sq-plan',JSON.stringify({map,who}))}catch(e){}
+ if(!who.length){$('planTitle').textContent='Pick at least one player';$('planWr').textContent='';$('planSub').textContent='';['planBanners','planPick','planAvoid','planMapsLo','planMapsHi','planTips'].forEach(i=>$(i).innerHTML='');return;}
+ const rows=who.map(p=>{const r=D.players[p].map.find(x=>x[0]===map);return{p,n:r?r[1]:0,w:r?r[2]:0}});
+ const n=sum(rows,r=>r.n),w=sum(rows,r=>r.w);
+ $('planTitle').textContent=`${who.join(' + ')} on ${map}`;
+ $('planWr').textContent=n?f1(pct(w,n)):'No games';
+ $('planWr').style.color=!n?'var(--mute)':pct(w,n)>=52?'var(--bad)':pct(w,n)<48?'var(--ok)':'var(--ink)';
+ $('planSub').textContent=n?`their combined win rate here, ${n} player-games. ${pct(w,n)>=55?'A strong map for them: veto it if you can.':pct(w,n)<45?'A weak map for them: good for you.':'Close to even.'}`:'They have no recorded games on this map.';
+ $('planBanners').innerHTML=rows.map(r=>{const d=D.players[r.p];const main=d.civ[0];const tot=d.total[0];return `<div class="ban" style="border-top-color:${COL[r.p]}"><h3>${esc(r.p)}</h3><div class="wr" style="${r.n<5?'color:var(--mute)':''}">${r.n?f1(pct(r.w,r.n)):'—'}</div><p class="mute">${r.n} games on this map</p><p>Likely civ: <b>${esc(civ(main[0]))}</b> <span class="mute">(${Math.round(100*main[1]/tot)}% of games)</span></p></div>`}).join('');
+ const oc={};who.forEach(p=>D.players[p].oppCiv.forEach(([c,g,ww])=>{oc[c]=oc[c]||[0,0];oc[c][0]+=g;oc[c][1]+=ww}));
+ const ocs=Object.entries(oc).filter(([c,v])=>v[0]>=30).map(([c,v])=>({c,n:v[0],w:v[1],r:pct(v[1],v[0])})).sort((a,b)=>a.r-b.r);
+ $('planPick').innerHTML=ocs.slice(0,5).map(o=>wrRow(civ(o.c),o.w,o.n,'var(--ok)')).join('')||'<p class="mute">Not enough games.</p>';
+ $('planAvoid').innerHTML=ocs.slice(-4).reverse().map(o=>wrRow(civ(o.c),o.w,o.n,'var(--bad)')).join('')||'<p class="mute">Not enough games.</p>';
+ const mt=allMaps.map(m=>{let nn=0,ww=0;who.forEach(p=>{const r=D.players[p].map.find(x=>x[0]===m);if(r){nn+=r[1];ww+=r[2]}});return{m,n:nn,w:ww,r:pct(ww,nn)}}).filter(x=>x.n>=15).sort((a,b)=>a.r-b.r);
+ $('planMapsLo').innerHTML=mt.slice(0,5).map(x=>wrRow(x.m,x.w,x.n,'var(--ok)')).join('');
+ $('planMapsHi').innerHTML=mt.slice(-5).reverse().map(x=>wrRow(x.m,x.w,x.n,'var(--bad)')).join('');
+ const agg=(f,k)=>{const a=who.map(p=>f(p,k));return pct(sum(a,x=>x[2]),sum(a,x=>x[1]))};
+ const sh=agg(lenOf,'<15'),lg=agg(lenOf,'>30'),st=agg(diffOf,'opp +50+'),wk=agg(diffOf,'opp -50+');
+ const tips=[];
+ tips.push(sh>lg+5?`Survive the opening: they win ${f1(sh)} of games under 15 minutes and ${f1(lg)} of games over 30. Wall, scout for early knights, and take the game long.`:`Game length matters less for this lineup (${f1(sh)} short, ${f1(lg)} long); play your own timing.`);
+ tips.push(`Rating gap is the biggest lever: ${f1(st)} against teams 50+ MMR above them, ${f1(wk)} against teams 50+ below.`);
+ if(who.includes('chew'))tips.push('chew will almost certainly be French: expect knights on his flank and keep spearmen there.');
+ if(who.includes('jMulla'))tips.push('jMulla will likely be English: bring armour or siege into his longbows and towers rather than trading at range.');
+ if(who.includes('Rosemite'))tips.push('Rosemite usually booms on Zhu Xi\'s Legacy or Chinese, sometimes Mongols: raid his economy early.');
+ if(who.includes('Mophat21')){const m=D.players.Mophat21.total;tips.push(`Mophat21 is the weak link (${f1(pct(m[1],m[0]))} over ${m[0]} games): focus pressure on his position.`)}
+ $('planTips').innerHTML=tips.map(t=>`<li>${esc(t)}</li>`).join('');
+}
+$('planForm').addEventListener('change',plan);
+$('planForm').addEventListener('submit',e=>e.preventDefault());
+document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{const s=b.dataset.set.split(',');boxes.forEach(x=>x.checked=s.includes(x.value));plan()}));
+
+// ---------- overview
+const luLabel=k=>{const m=k.split('+');if(m.length===P.length)return 'All four';if(m.length===1)return m[0]+' without the squad';return P.filter(p=>m.includes(p)).join(' + ')};
+$('lineups').innerHTML=D.squad.lineups.map(([k,n,w])=>`<tr><td>${esc(luLabel(k))}</td><td class="n">${n}</td><td class="n">${f1(pct(w,n))}</td></tr>`).join('');
+$('side').innerHTML=P.map(p=>{const d=D.players[p],r=D.profiles[p].ratings['3v3']||[];return `<tr><td><span class="dot" style="background:${COL[p]}"></span> ${esc(p)}</td><td class="n">${d.total[0]}</td><td class="n">${f1(pct(d.total[1],d.total[0]))}</td><td class="n">${f1(pct(d.last20[1],d.last20[0]))}</td><td class="n">${r[0]??'—'}</td><td class="n">${r[1]??'—'}</td><td>${esc(civ(d.civ[0][0]))}</td><td class="n">${(d.avgDur/60).toFixed(1)} min</td><td class="num">${esc(d.last)}</td></tr>`}).join('');
+const heatBg=r=>{const a=Math.round(10+Math.min(1,Math.abs(r-50)/20)*55);return `color-mix(in srgb,${r>=50?'var(--ok)':'var(--bad)'} ${a}%,transparent)`};
+$('mapHeat').innerHTML=allMaps.filter(m=>sum(['chew','Rosemite','jMulla'],p=>{const r=D.players[p].map.find(x=>x[0]===m);return r?r[1]:0})>=25).map(m=>`<tr><td>${esc(m)}</td>${P.map(p=>{const r=D.players[p].map.find(x=>x[0]===m);if(!r)return '<td class="c lo">·</td>';const v=pct(r[2],r[1]);return r[1]<5?`<td class="c lo">${v.toFixed(0)}% <small>${r[1]}</small></td>`:`<td class="c" style="background:${heatBg(v)}">${v.toFixed(0)}% <small>${r[1]}</small></td>`}).join('')}</tr>`).join('');
+
+let mode='3v3';
+document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTl()}));
+const pm=s=>{const [y,m]=s.split('-').map(Number);return Date.UTC(y,m-1,1)};
+const fmtM=t=>new Date(t).toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
+const tl=$('tl');
+function drawTl(){
+ const W=tl.clientWidth,H=tl.clientHeight;if(!W)return;
+ const ser=P.map(p=>({p,pts:Object.entries(D.players[p].tl).filter(([k])=>k.startsWith(mode+'|')).map(([k,v])=>({t:pm(k.split('|')[1]),v,k:k.split('|')[1]})).sort((a,b)=>a.t-b.t)})).filter(s=>s.pts.length);
+ const all=ser.flatMap(s=>s.pts);
+ const M={l:44,r:14,t:10,b:28};
+ const t0=Math.min(...all.map(d=>d.t)),t1=Math.max(...all.map(d=>d.t));
+ let v0=Math.floor(Math.min(...all.map(d=>d.v))/50)*50,v1=Math.ceil(Math.max(...all.map(d=>d.v))/50)*50;
+ const x=t=>M.l+(t-t0)/(t1-t0||1)*(W-M.l-M.r),y=v=>H-M.b-(v-v0)/(v1-v0||1)*(H-M.t-M.b);
+ let g='';
+ for(let v=v0;v<=v1;v+=50)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ const y0=new Date(t0).getUTCFullYear(),y1=new Date(t1).getUTCFullYear();
+ for(let yr=y0;yr<=y1+1;yr++){const t=Date.UTC(yr,0,1);if(t<t0||t>t1)continue;if(W<520&&yr%2)continue;g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${H-M.b}" y2="${H-M.b+5}" stroke="var(--mute)"/><text x="${x(t)}" y="${H-8}" text-anchor="middle">${yr}</text>`}
+ ser.forEach(s=>{g+=`<path d="${s.pts.map((d,i)=>(i?'L':'M')+x(d.t).toFixed(1)+','+y(d.v).toFixed(1)).join('')}" fill="none" stroke="${COL[s.p]}" stroke-width="2.25" stroke-linejoin="round"/>`;g+=s.pts.map(d=>`<circle cx="${x(d.t)}" cy="${y(d.v)}" r="2.5" fill="${COL[s.p]}"/>`).join('')});
+ g+=`<line id="tlG" y1="${M.t}" y2="${H-M.b}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/><rect id="tlR" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}" fill="transparent"/>`;
+ tl.innerHTML=`<svg role="img" aria-label="Monthly ${mode} MMR for each player">${g}</svg><div class="tt" hidden></div>`;
+ const tt=tl.querySelector('.tt'),G=tl.querySelector('#tlG'),months=[...new Set(all.map(d=>d.k))].sort();
+ const R=tl.querySelector('#tlR');
+ R.addEventListener('pointermove',e=>{const bx=tl.getBoundingClientRect();const mx=e.clientX-bx.left;let best=months[0],bd=1e18;months.forEach(m=>{const dd=Math.abs(x(pm(m))-mx);if(dd<bd){bd=dd;best=m}});const gx=x(pm(best));G.setAttribute('x1',gx);G.setAttribute('x2',gx);G.setAttribute('visibility','visible');
+  tt.innerHTML=`<b>${esc(fmtM(pm(best)))}</b>`+ser.map(s=>{const d=s.pts.find(q=>q.k===best);return d?`<div><span class="dot" style="background:${COL[s.p]}"></span> ${esc(s.p)}: ${d.v}</div>`:''}).join('');tt.hidden=false;tt.style.left=Math.min(gx+12,W-160)+'px';tt.style.top='8px'});
+ R.addEventListener('pointerleave',()=>{tt.hidden=true;G.setAttribute('visibility','hidden')});
+}
+const tlObs=new ResizeObserver(drawTl);tlObs.observe(tl);
+
+// ---------- player
+const LEN={'<15':'Under 15 min','15-30':'15 to 30 min','>30':'Over 30 min'};
+const DIF=[['opp -50+','50+ weaker'],['opp -15..-50','15–50 weaker'],['even','Even'],['opp +15..50','15–50 stronger'],['opp +50+','50+ stronger']];
+function player(p){
+ const d=D.players[p],pr=D.profiles[p],c=COL[p];
+ $('pvHead').style.borderTopColor=c;$('pvName').textContent=p;$('pvTag').textContent=NOTES[p].tag;
+ $('pvLink').href='https://aoe4world.com/players/'+pr.id;
+ const r=pr.ratings;const st=[[r['3v3']?r['3v3'][0]:'—','3v3 rating'],[r['3v3']?r['3v3'][1]:'—','Peak 3v3'],[r['2v2']?r['2v2'][0]:'—','2v2 rating'],[r['4v4']?r['4v4'][0]:'—','4v4 rating'],[d.total[0],'Ranked team games'],[f1(pct(d.total[1],d.total[0])),'Win rate'],[f1(pct(d.last20[1],d.last20[0])),'Last 20 games'],[(d.avgDur/60).toFixed(1)+' min','Avg game']];
+ $('pvStats').innerHTML=st.map(([v,l])=>`<div class="stat" style="border-left-color:${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+ $('pvRead').innerHTML=NOTES[p].read.map(t=>`<p>${esc(t)}</p>`).join('');
+ const maxG=Math.max(...d.civ.map(x=>x[1]));
+ $('pvCiv').innerHTML=d.civ.filter(x=>x[1]>=3).map(([cv,n,w])=>`<div class="row"><span>${esc(civ(cv))}</span><span class="bar"><i style="width:${(100*n/maxG).toFixed(1)}%;background:${c}"></i></span><span class="v">${n} <small>games ·</small> ${f1(pct(w,n))}</span></div>`).join('');
+ const ms=d.map.filter(x=>x[1]>=8).map(([m,n,w])=>({m,n,w,r:pct(w,n)})).sort((a,b)=>b.r-a.r);
+ $('pvMapHi').innerHTML=ms.slice(0,4).map(x=>wrRow(x.m,x.w,x.n,'var(--ok)')).join('')||'<p class="mute">Too few games.</p>';
+ $('pvMapLo').innerHTML=ms.length>4?ms.slice(-4).reverse().map(x=>wrRow(x.m,x.w,x.n,'var(--bad)')).join(''):'<p class="mute">Too few games.</p>';
+ $('pvLen').innerHTML=['<15','15-30','>30'].map(k=>{const x=lenOf(p,k);return wrRow(LEN[k],x[2],x[1],c)}).join('');
+ $('pvOpp').innerHTML=DIF.map(([k,l])=>{const x=diffOf(p,k);return wrRow(l,x[2],x[1],c)}).join('');
+ const oc=d.oppCiv.filter(x=>x[1]>=15).map(([cv,n,w])=>({cv,n,w,r:pct(w,n)})).sort((a,b)=>a.r-b.r);
+ $('pvOppLo').innerHTML=oc.slice(0,5).map(x=>wrRow(civ(x.cv),x.w,x.n,'var(--bad)')).join('')||'<p class="mute">Too few games.</p>';
+ $('pvOppHi').innerHTML=oc.length>5?oc.slice(-5).reverse().map(x=>wrRow(civ(x.cv),x.w,x.n,'var(--ok)')).join(''):'<p class="mute">Too few games.</p>';
+}
+
+// ---------- analysis data
+const M=A.model,C=M.coef;
+
+// ---------- win predictor
+const PCIV={};Object.keys(C).filter(k=>k.startsWith('civ:')).forEach(k=>{const[,p,c]=k.split(':');(PCIV[p]=PCIV[p]||[]).push(c)});
+const DEF={chew:'french',Rosemite:'zhu_xis_legacy',jMulla:'english',Mophat21:'english'};
+const ENC=Object.keys(C).filter(k=>k.startsWith('en:')).map(k=>k.slice(3)).sort((a,b)=>civ(a).localeCompare(civ(b)));
+const MAPS=Object.keys(C).filter(k=>k.startsWith('map:')).map(k=>k.slice(4)).sort();
+$('pMap').innerHTML=MAPS.map(m=>`<option>${esc(m)}</option>`).join('')+'<option value="">Another map</option>';$('pMap').value='Dry Arabia';
+$('pPlayers').innerHTML=P.map(p=>`<div class="pl"><label class="chk" style="min-height:40px"><input type="checkbox" id="pp-${p.toLowerCase()}" value="${p}"${p==='Mophat21'?'':' checked'}><span class="dot" style="background:${COL[p]}"></span><span>${esc(p)}</span></label><select id="pc-${p.toLowerCase()}" aria-label="${esc(p)} civ">${(PCIV[p]||[]).map(c=>`<option value="${c}"${c===DEF[p]?' selected':''}>${esc(civ(c))}</option>`).join('')}<option value="">Other civ</option></select></div>`).join('');
+let pSize=3;
+function enemySlots(){const cur=[...document.querySelectorAll('#pEnemy select')].map(s=>s.value);const dflt=['english','french','mongols','holy_roman_empire'];
+ $('pEnemy').innerHTML=Array.from({length:pSize},(_,i)=>`<select id="pe-${i}" aria-label="Enemy civ ${i+1}"><option value="">Other civ</option>${ENC.map(c=>`<option value="${c}">${esc(civ(c))}</option>`).join('')}</select>`).join('');
+ document.querySelectorAll('#pEnemy select').forEach((s,i)=>s.value=cur[i]!==undefined?cur[i]:dflt[i])}
+document.querySelectorAll('#pSize button').forEach(b=>b.addEventListener('click',()=>{pSize=+b.dataset.v;document.querySelectorAll('#pSize button').forEach(x=>x.setAttribute('aria-pressed',x===b));enemySlots();predict()}));
+const sig=z=>1/(1+Math.exp(-z));
+function terms(st){const t=[];
+ t.push(['MMR gap ('+(st.gap>0?'+':'')+st.gap+')',C.mmr*st.gap/50]);
+ if(st.size===3)t.push(['3v3',C.s3]);if(st.size===4)t.push(['4v4',C.s4]);
+ if(st.who.includes('Mophat21'))t.push(['Mophat21 in the lineup',C.mophat]);
+ if(st.map&&C['map:'+st.map]!==undefined)t.push([st.map,C['map:'+st.map]]);
+ st.who.forEach(p=>{const k='civ:'+p+':'+st.civ[p];if(C[k]!==undefined)t.push([p+' on '+civ(st.civ[p]),C[k]])});
+ const cnt={};st.en.filter(Boolean).forEach(c=>cnt[c]=(cnt[c]||0)+1);
+ Object.entries(cnt).forEach(([c,n])=>{if(C['en:'+c]!==undefined)t.push(['Enemy '+civ(c)+(n>1?' ×'+n:''),C['en:'+c]*n/st.size])});
+ return t}
+const probOf=st=>sig(C.intercept+terms(st).reduce((s,x)=>s+x[1],0));
+function readPred(){const who=P.filter(p=>$('pp-'+p.toLowerCase()).checked);const civm={};P.forEach(p=>civm[p]=$('pc-'+p.toLowerCase()).value);
+ return{size:pSize,map:$('pMap').value,who,civ:civm,en:[...document.querySelectorAll('#pEnemy select')].map(s=>s.value),gap:+$('pGap').value}}
+function predict(){
+ const st=readPred();$('pGapV').textContent=(st.gap>0?'+':'')+st.gap;
+ try{localStorage.setItem('sq-pred',JSON.stringify(st))}catch(e){}
+ const p=probOf(st);$('pProb').textContent=f1(100*p);$('pProb').style.color=p>=.55?'var(--ok)':p<.45?'var(--bad)':'var(--ink)';
+ $('pBar').style.width=(100*p).toFixed(1)+'%';
+ $('pTitle').textContent=`${st.who.join(' + ')||'No one picked'}, ${st.size}v${st.size}${st.map?' on '+st.map:''}`;
+ $('pSub').textContent=st.who.length>st.size?'chance to win. You have more players ticked than the team size.':'chance to win';
+ const full=C.intercept+terms(st).reduce((s,x)=>s+x[1],0);
+ const drv=terms(st).map(([l,v])=>[l,100*(sig(full)-sig(full-v))]).filter(x=>Math.abs(x[1])>=.3).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+ $('pDrivers').innerHTML=drv.length?drv.map(([l,d])=>`<dt>${esc(l)}</dt><dd class="${d>0?'up':'dn'}">${d>0?'+':'−'}${Math.abs(d).toFixed(1)} pts</dd>`).join(''):'<dt class="mute">Nothing moves it much: an average game.</dt><dd></dd>';
+ // best single swap: map or one player's civ
+ let best=null;
+ MAPS.forEach(m=>{const q=probOf({...st,map:m});if(!best||q>best.q)best={q,txt:`Play on ${m}`}});
+ st.who.forEach(pl=>(PCIV[pl]||[]).forEach(c=>{const q=probOf({...st,civ:{...st.civ,[pl]:c}});if(q>best.q)best={q,txt:`${pl} plays ${civ(c)}`}}));
+ $('pSwap').innerHTML=best&&best.q-p>.004?`<p style="margin:0 0 6px"><b>${esc(best.txt)}</b></p><p class="mute" style="margin:0">Raises the estimate from ${f1(100*p)} to ${f1(100*best.q)}. Map choice usually means vetoing, not picking.</p>`:'<p class="mute" style="margin:0">You\'re already on the best map and civs the model knows for this lineup.</p>';
+}
+enemySlots();
+try{const s=JSON.parse(localStorage.getItem('sq-pred')||'null');if(s){pSize=s.size||3;document.querySelectorAll('#pSize button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.v===pSize));enemySlots();if(s.map!==undefined&&(s.map===''||MAPS.includes(s.map)))$('pMap').value=s.map;P.forEach(p=>{$('pp-'+p.toLowerCase()).checked=(s.who||[]).includes(p);if(s.civ&&s.civ[p]!==undefined)$('pc-'+p.toLowerCase()).value=s.civ[p]});(s.en||[]).forEach((c,i)=>{const e=$('pe-'+i);if(e)e.value=c});$('pGap').value=s.gap||0}}catch(e){}
+$('predForm').addEventListener('input',predict);$('predForm').addEventListener('change',predict);$('predForm').addEventListener('submit',e=>e.preventDefault());
+predict();
+
+// ---------- leaks
+const conf=z=>Math.abs(z)>=2?['real','Clear']:Math.abs(z)>=1?['maybe','Possible']:['noise','Noise-level'];
+const lkLabel=(type,l)=>{if(type==='Civ'){const[p,c]=l.split('|');return p+' on '+civ(c)}if(type==='Enemy civ')return 'Against '+civ(l);if(type==='Map')return 'On '+l;if(type==='Team comp')return 'Comp: '+l;return l};
+function leaks(){const ty=$('lkType').value,hide=$('lkNoise').checked;
+ const rows=A.leaks.filter(r=>(!ty||r[0]===ty)&&(!hide||Math.abs(r[6])>=1));
+ const tr=r=>{const[c,lab]=conf(r[6]);return `<tr><td>${esc(lkLabel(r[0],r[1]))}<br><small class="mute">${esc(r[0])}</small></td><td class="n">${r[2]}</td><td class="n">${f1(pct(r[3],r[2]))}</td><td class="n">${Math.abs(r[5]).toFixed(1)}</td><td><span class="badge ${c}">${lab}</span></td></tr>`};
+ const bad=rows.filter(r=>r[5]>0),good=rows.filter(r=>r[5]<0).sort((a,b)=>a[5]-b[5]);
+ $('lkBad').innerHTML=bad.map(tr).join('')||'<tr><td colspan="5" class="mute">Nothing in this view.</td></tr>';
+ $('lkGood').innerHTML=good.map(tr).join('')||'<tr><td colspan="5" class="mute">Nothing in this view.</td></tr>';}
+$('lkType').addEventListener('change',leaks);$('lkNoise').addEventListener('change',leaks);leaks();
+
+// ---------- tilt
+const base=pct(A.base[1],A.base[0]);
+const tRow=(l,n,w,c)=>wrRow(l,w,n,c||'var(--acc)');
+$('tStreak').innerHTML=A.byStreak.map(([l,n,w])=>tRow(l,n,w,l.includes('loss')?'var(--bad)':l.includes('win')?'var(--ok)':'var(--mute)')).join('');
+$('tGameNo').innerHTML=A.byGameNo.map(([l,n,w])=>tRow('Game '+l,n,w)).join('');
+$('tStop').innerHTML=A.stop.map(([k,n,w])=>`<tr><td>Stop after ${k} straight losses</td><td class="n">${n}</td><td class="n">${w}</td><td class="n">${f1(pct(w,n))}</td></tr>`).join('');
+$('tLen').innerHTML=A.sessLen.map(([l,s,n,w])=>tRow(l+' ('+s+' sessions)',n,w)).join('');
+$('tDay').innerHTML=A.byDay.map(([l,n,w])=>tRow(l,n,w,'var(--mute)')).join('');
+$('tLog').innerHTML=A.sessionsLog.map(([d,n,w,who,seq])=>`<tr><td class="num">${esc(d)}</td><td>${esc(who.split('+').join(' + '))}</td><td class="n">${n}</td><td class="n">${w}–${n-w}</td><td class="pips">${[...seq].map(x=>x==='W'?'<b>W</b>':'<s>L</s>').join('')}</td></tr>`).join('');
+
+// ---------- data-driven text
+function fill(D,A){
+ $('pulled').textContent=D.pulled_at;
+ const agg=(k)=>{let n=0,w=0;['chew','Rosemite','jMulla'].forEach(p=>{const r=D.players[p].diff.find(x=>x[0]===k);if(r){n+=r[1];w+=r[2]}});return f1(pct(w,n))};
+ $('wkWr').textContent=agg('opp -50+');$('stWr').textContent=agg('opp +50+');
+ const cv=A.model.cv,cal=A.model.cal,hi=cal[cal.length-1],lo=cal[0];
+ $('trust1').innerHTML=`Tested on games it hadn't seen, the model called <b>${f1(cv.full[1])}</b> of ${A.model.n} games right. The MMR gap alone gets <b>${f1(cv.mmr[1])}</b>, so the rating gap does most of the work. Map and civ effects are small, and the model shrinks them toward zero when they rest on few games. Each 50 MMR of advantage is worth about ${(100*(sig(A.model.coef.mmr)-.5)).toFixed(0)} points of win chance.`;
+ $('trust2').textContent=`Games where the model said ${hi[0].toFixed(0)}% you won ${hi[1].toFixed(0)}%; where it said ${lo[0].toFixed(0)}% you won ${lo[1].toFixed(0)}%.`;
+ // leaks
+ const L=A.leaks,base=pct(A.base[1],A.base[0]);$('lkBase').textContent=f1(base);
+ const clearBad=L.filter(r=>r[5]>0&&r[6]<=-2),clearGood=L.filter(r=>r[5]<0&&r[6]>=2);
+ const nm=r=>r[0]==='Map'?r[1]:r[0]==='Enemy civ'?'Facing '+civ(r[1]):lkLabel(r[0],r[1]);
+ $('lkHead').textContent=clearBad.length?`${clearBad.map(nm).join(' and ')} ${clearBad.length>1?'are the clear leaks':'is the one clear leak'}. The rest are hints.`:'Nothing clears the bar for a real leak yet. These are hints.';
+ const bad=L.filter(r=>r[5]>0).sort((a,b)=>b[5]-a[5]),good=L.filter(r=>r[5]<0).sort((a,b)=>a[5]-b[5]);
+ const k=[];if(bad[0])k.push([`−${bad[0][5].toFixed(1)}`,`wins lost ${lkLabel(bad[0][0],bad[0][1]).replace(/^On /,'on ').replace(/^Against /,'against ')}, ${bad[0][2]} games (${f1(pct(bad[0][3],bad[0][2]))})`]);
+ if(good[0])k.push([`+${(-good[0][5]).toFixed(1)}`,`wins gained ${lkLabel(good[0][0],good[0][1]).replace(/^On /,'on ').replace(/^Against /,'against ')}, ${good[0][2]} games (${f1(pct(good[0][3],good[0][2]))})`]);
+ if(bad[1])k.push([`−${bad[1][5].toFixed(1)}`,`wins lost ${lkLabel(bad[1][0],bad[1][1]).replace(/^On /,'on ').replace(/^Against /,'against ')}, ${bad[1][2]} games (${f1(pct(bad[1][3],bad[1][2]))})`]);
+ $('lkKpis').innerHTML=k.map(([a,b])=>`<div class="kpi"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
+ const tips=[];
+ const badMaps=bad.filter(r=>r[0]==='Map'&&r[6]<=-1&&r[2]>=12);
+ if(badMaps.length)tips.push(`<b>Veto ${esc(badMaps[0][1])}.</b> ${badMaps[0][3]} wins in ${badMaps[0][2]} games (${f1(pct(badMaps[0][3],badMaps[0][2]))}).${badMaps.length>1?' Next in line: '+esc(badMaps.slice(1,3).map(r=>r[1]).join(' and '))+'.':''}`);
+ P.forEach(p=>{const cs=D.players[p].civ.filter(c=>c[1]>=20);if(cs.length<2)return;const most=cs[0];const best=cs.filter(c=>c[1]>=40).sort((a,b)=>pct(b[2],b[1])-pct(a[2],a[1]))[0]||most;
+  if(best[0]!==most[0]&&pct(best[2],best[1])-pct(most[2],most[1])>=5)tips.push(`<b>${esc(p)}: lean on ${esc(civ(best[0]))} over ${esc(civ(most[0]))}.</b> ${f1(pct(best[2],best[1]))} over ${best[1]} games versus ${f1(pct(most[2],most[1]))} over ${most[1]}. Not proven, but cheap to test.`);
+  const weak=cs.filter(c=>c!==most&&pct(most[2],most[1])-pct(c[2],c[1])>=3&&c[1]>=30);weak.forEach(c=>tips.push(`<b>${esc(p)}: stay on ${esc(civ(most[0]))} rather than ${esc(civ(c[0]))}.</b> ${f1(pct(most[2],most[1]))} versus ${f1(pct(c[2],c[1]))} over ${c[1]} games.`))});
+ const en=L.filter(r=>r[0]==='Enemy civ'&&r[5]>0&&r[2]>=40).sort((a,b)=>pct(a[3],a[2])-pct(b[3],b[2])).slice(0,2);
+ if(en.length)tips.push(`<b>Have a plan for ${esc(en.map(r=>civ(r[1])).join(' and '))}.</b> Your worst common enemy civs (${esc(en.map(r=>f1(pct(r[3],r[2]))).join(' and '))}). Agree on a response before you queue.`);
+ const four=D.squad.lineups.find(l=>l[0].split('+').length===P.length);
+ if(four&&four[1]>=10)tips.push(`<b>Four-stacks:</b> the full four wins ${f1(pct(four[2],four[1]))} over ${four[1]} games, against ${f1(pct(trio[2],trio[1]))} for the trio.`);
+ $('lkTips').innerHTML=tips.map(x=>`<li>${x}</li>`).join('')||'<li>No clear changes yet.</li>';
+ // tilt
+ const sr=l=>A.byStreak.find(x=>x[0]===l)||[l,0,0];const l2=sr('After 2 losses'),w2=sr('After 2 wins');
+ const tilt=pct(l2[2],l2[1])<base-5;
+ $('tHead').textContent=tilt?'Losing streaks cost you: take a break after two losses':'No sign of tilt: losing streaks don\'t drag you down';
+ const stop=A.stop[0];const g=A.gapCheck;
+ $('tLead').innerHTML=`Across <b>${A.sessions} sessions</b> (games less than 90 minutes apart), you win <b>${f1(pct(l2[2],l2[1]))}</b> of games right after two straight losses and <b>${f1(pct(w2[2],w2[1]))}</b> after two straight wins. Opponents after two losses average ${Math.abs(g.after2L).toFixed(1)} MMR ${g.after2L<0?'below':'above'} you (${Math.abs(g.all).toFixed(1)} ${g.all<0?'below':'above'} on average). A stop-loss after two straight losses would have skipped ${stop[1]} games that you won <b>${f1(pct(stop[2],stop[1]))}</b> of, so it would have ${pct(stop[2],stop[1])>=50?'cost':'saved'} you wins.`;
+ const slots=A.byGameNo.filter(x=>x[1]>=50);const worst=slots.slice().sort((a,b)=>pct(a[2],a[1])-pct(b[2],b[1]))[0];
+ $('tKpis').innerHTML=[[f1(pct(l2[2],l2[1])),`after 2 losses in a row (${l2[1]} games)`],[f1(pct(w2[2],w2[1])),`after 2 wins in a row (${w2[1]} games)`],[f1(pct(worst[2],worst[1])),`game ${worst[0]} of the night, your worst slot (${worst[1]} games)`],[(A.n/A.sessions).toFixed(1),'games per session on average']].map(([a,b])=>`<div class="kpi"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
+ $('tNote').textContent=`The slot to watch is game ${worst[0]}: ${f1(pct(worst[2],worst[1]))} across all sessions. A deliberate reset between games (talk through what worked, confirm civs) may help.`;
+}
+
+// ---------- routing
+function route(){
+ const h=(location.hash||'#planner').slice(1).toLowerCase();
+ const isP=h in SLUG;const V=['overview','predictor','leaks','tilt'];const v=isP?'player':(V.includes(h)?h:'planner');
+ ['planner','overview','player','predictor','leaks','tilt'].forEach(k=>$('v-'+k).hidden=k!==v);
+ document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+(isP?h:v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ if(isP)player(SLUG[h]);if(v==='overview')drawTl();
+}
+window.addEventListener('hashchange',route);
+plan();route();
+fill(D,A);
+}
+Promise.all(['data/summary.json','data/analysis.json'].map(u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()}))).then(([d,a])=>run(d,a)).catch(e=>{document.querySelector('main').insertAdjacentHTML('afterbegin','<p class="wrap" style="padding:24px 0">Could not load the data yet. If this is a new setup, run the Refresh data workflow once.</p>');console.error(e)});
+</script>
+</body>
+</html>
