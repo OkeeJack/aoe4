@@ -22,17 +22,24 @@ API = "https://aoe4world.com/api/v0"
 FIXTURE = sys.argv[sys.argv.index("--fixture") + 1] if "--fixture" in sys.argv else None
 
 
-def get(path, base=API):
+import urllib.error
+
+
+def get(path, base=API, tries=4, timeout=60):
     if FIXTURE:
         fn = os.path.join(FIXTURE, path.strip("/").replace("/", "_").replace("?", "_").replace("&", "_").replace("=", "-") + ".json")
         return json.load(open(fn))
-    for attempt in range(4):
+    for attempt in range(tries):
         try:
             req = urllib.request.Request(base + path, headers={"User-Agent": "aoe4-squad-scouting (github.com/OkeeJack/aoe4)"})
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.load(r)
-        except Exception as e:
-            if attempt == 3:
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410) or attempt == tries - 1:
+                raise
+            time.sleep(int(e.headers.get("Retry-After") or 3 * (attempt + 1)) if e.code == 429 else 3 * (attempt + 1))
+        except Exception:
+            if attempt == tries - 1:
                 raise
             time.sleep(3 * (attempt + 1))
 
@@ -414,18 +421,29 @@ MAX_FETCH = int(os.environ.get("MAX_SUMMARY_FETCH", "900"))
 BUDGET = float(os.environ.get("SUMMARY_BUDGET_SEC", "1500"))   # stop fetching after ~25 min; the next run continues
 t_start = time.time()
 os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
+missing, failed = 0, 0
 for r in reversed(games):          # newest first, so recent games are always covered
-    if str(r["id"]) in cache or fetched >= MAX_FETCH:
+    c = cache.get(str(r["id"]))
+    if c and (not c.get("missing") or now - r["t"] > timedelta(days=3)) or fetched >= MAX_FETCH:
         continue
     if time.time() - t_start > BUDGET:
         print("summary time budget reached; continuing next run")
         break
     try:
-        s = get(f"/players/{r['pid']}/games/{r['id']}/summary?camelize=true", base="https://aoe4world.com")
-    except Exception as e:
-        print("summary failed", r["id"], e)
+        s = get(f"/players/{r['pid']}/games/{r['id']}/summary?camelize=true", base="https://aoe4world.com", tries=2, timeout=20)
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 410):
+            cache[str(r["id"])] = {"missing": True}
+            missing += 1
+        else:
+            failed += 1
+        continue
+    except Exception:
+        failed += 1
         continue
     fetched += 1
+    if fetched % 50 == 0:
+        print(f"  {fetched} summaries fetched ({time.time() - t_start:.0f}s)", flush=True)
     dur = s.get("duration") or r["dur"]
     cache[str(r["id"])] = {"wr": s.get("winReason"), "p": {str(p["profileId"]): reduce_player(p, dur) for p in s.get("players", [])}}
     if fetched % 50 == 0:
@@ -433,7 +451,7 @@ for r in reversed(games):          # newest first, so recent games are always co
             json.dump(cache, f, separators=(",", ":"))
     if not FIXTURE:
         time.sleep(0.5)
-print(f"summaries: fetched {fetched} new, {len(cache)} cached")
+print(f"summaries: fetched {fetched} new, {missing} not available, {failed} failed, {len(cache)} in cache")
 
 
 def med(v):
@@ -442,13 +460,13 @@ def med(v):
 
 
 ID_BY = {v: k for k, v in BY_ID.items()}
-details = {"keys": M_KEYS, "coverage": [sum(1 for r in games if str(r["id"]) in cache), len(games)], "players": {}}
+details = {"keys": M_KEYS, "coverage": [sum(1 for r in games if str(r["id"]) in cache and not cache[str(r["id"])].get("missing")), len(games)], "players": {}}
 for name in NAMES:
     pid = str(ID_BY[name])
     rows = []          # (date, win, metrics, opp-average metrics, curves, opp curves)
     for r in games:
         c = cache.get(str(r["id"]))
-        if not c or pid not in c["p"]:
+        if not c or c.get("missing") or pid not in c["p"]:
             continue
         me = c["p"][pid]
         opp = [v for k, v in c["p"].items() if v.get("team") is not None and v.get("team") != me.get("team")]
