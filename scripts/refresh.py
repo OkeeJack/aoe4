@@ -159,7 +159,7 @@ for name in NAMES:
     ld = [r["dur"] for r in a if not r["win"] and r["dur"]]
     mean = lambda v: round(sum(v) / len(v)) if v else None
     players[name] = {
-        "total": wl(a), "last20": wl(a[:20]), "last50": wl(a[:50]),
+        "total": wl(a), "last10": wl(a[:10]), "seq10": "".join("W" if r["win"] else "L" for r in reversed(a[:10])), "last20": wl(a[:20]), "last50": wl(a[:50]),
         "recentS1415": wl([r for r in a if (r["season"] or 0) >= max_season - 1]),
         "first": a[-1]["t"].strftime("%Y-%m-%d"), "last": a[0]["t"].strftime("%Y-%m-%d"), "streak": st,
         "games90d": sum(1 for r in a if now - r["t"] <= timedelta(days=90)),
