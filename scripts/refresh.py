@@ -369,12 +369,15 @@ analysis["model"] = model
 # ---------------------------------------------------------------- per-game detail
 # Each game's AoE4World summary is fetched once and reduced to a few numbers per player,
 # cached in data/game_metrics.json so later runs only fetch new games.
-M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost"]
+M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
-CACHE_V = 2          # bump when reduce_player stores new fields; old entries are re-fetched
+CACHE_V = 3          # bump when reduce_player stores new fields; old entries are re-fetched
 DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
+for _c in cache.values():          # older cache entries have fewer stats; pad until they are re-fetched
+    for _p in (_c.get("p") or {}).values():
+        _p["m"] = (_p.get("m") or []) + [None] * (len(M_KEYS) - len(_p.get("m") or []))
 
 
 def reduce_player(p, dur):
@@ -411,7 +414,7 @@ def reduce_player(p, dur):
          "r10": total(rate, 600), "r15": total(rate, 900), "g10": total(got, 600), "g15": total(got, 900),
          "m10": at("military", 600), "m15": at("military", 900), "apm": p.get("apm"),
          "kd": round(st["sqkill"] / max(1, st["sqlost"]), 2) if "sqkill" in st and "sqlost" in st else None,
-         "vlost": len(des) if fin else None}
+         "vlost": len(des) if fin else None, "kills": st.get("sqkill")}
     hist = [0] * (DEATH_MIN + 1)
     for x in des:
         hist[min(DEATH_MIN, int(x // 60))] += 1
@@ -577,6 +580,28 @@ for name in NAMES:
         pts.append([a[i]["t"].strftime("%Y-%m-%d"), round(win20 * 5, 1), a[i]["mmr"]])
     form[name] = pts[::2] + ([pts[-1]] if pts and len(pts) % 2 == 0 else [])
 details["form"] = form
+
+# 6. head to head over time: each player's quarterly median of key stats
+def quarter(d):
+    return f"{d.year} Q{(d.month - 1) // 3 + 1}"
+
+
+OT_KEYS = ["r10", "r15", "v10", "v15", "m15", "feudal", "castle", "kills", "kd"]
+qrows = defaultdict(lambda: defaultdict(list))
+for r in games:
+    c = cache.get(str(r["id"]))
+    if not c or c.get("missing"):
+        continue
+    for name in NAMES:
+        me = c["p"].get(str(ID_BY[name]))
+        if me:
+            qrows[quarter(r["t"])][name].append(me["m"])
+qs = sorted(qrows, key=lambda q: (int(q[:4]), int(q[-1])))
+details["overTime"] = {
+    "quarters": qs,
+    "n": {n: [len(qrows[q][n]) for q in qs] for n in NAMES},
+    "m": {k: {n: [med([m[M_KEYS.index(k)] for m in qrows[q][n]]) if len(qrows[q][n]) >= 5 else None for q in qs] for n in NAMES} for k in OT_KEYS},
+}
 
 # ---------------------------------------------------------------- write
 os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)

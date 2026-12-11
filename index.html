@@ -304,6 +304,16 @@ td.lo{color:var(--mute)}
 </div>
 </section>
 
+<style>
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 20px}
+@media(max-width:900px){.minis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.minis{grid-template-columns:minmax(0,1fr)}}
+.minis h4{margin:0 0 4px;font-size:14px;font-weight:600}
+.minis h4 small{font-weight:400;color:var(--mute);margin-left:4px}
+.mini{position:relative;height:170px}
+.mini svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mini text{font:12px Inter,sans-serif;fill:var(--mute)}
+</style>
 <section class="view wrap" id="v-deep" hidden>
 <h2 style="font-size:clamp(26px,3.4vw,36px)" id="qHead">Squad deep dive</h2>
 <p class="lead" id="qLead"></p>
@@ -312,6 +322,18 @@ td.lo{color:var(--mute)}
 <div class="panel"><h3 class="h3">Team economy in losses</h3><div class="legend"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div><div class="fig2" id="qEconL"></div></div>
 </div>
 <div class="panel sec"><h3 class="h3">Share of the team's gathering at 15 minutes</h3><div class="scroll"><table><thead><tr><th>Player</th><th class="n">In wins</th><th class="n">In losses</th><th class="n">Change</th></tr></thead><tbody id="qShare"></tbody></table></div></div>
+<div class="panel sec" id="h2h"><div class="hd"><h3 class="h3" style="margin:0">Head to head over time</h3><div class="legend" style="margin:0"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div></div>
+<p class="note" style="margin:0 0 12px">Each point is a player's median for that quarter (5+ games with a summary). Hover for values.</p>
+<div class="minis">
+<div><h4>Gather rate at 10 min</h4><div class="mini" data-k="r10"></div></div>
+<div><h4>Villagers at 10 min</h4><div class="mini" data-k="v10"></div></div>
+<div><h4>Army (military score) at 15 min</h4><div class="mini" data-k="m15"></div></div>
+<div><h4>Feudal Age time <small>lower is better</small></h4><div class="mini" data-k="feudal"></div></div>
+<div><h4>Castle Age time <small>lower is better</small></h4><div class="mini" data-k="castle"></div></div>
+<div><h4>Enemy units killed per game</h4><div class="mini" data-k="kills"></div></div>
+</div>
+<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Latest quarter</th><th class="n">Games</th><th class="n">Gather @10</th><th class="n">Villagers @10</th><th class="n">Army @15</th><th class="n">Feudal</th><th class="n">Castle</th><th class="n">Kills</th></tr></thead><tbody id="h2hT"></tbody></table></div>
+</div>
 <div class="panel sec"><h3 class="h3">How each enemy civ beats you</h3><p class="note" style="margin:0 0 8px">Your players' median gather rate at 10 minutes and unit kills per loss, against the enemy players on that civ in the same games. Green: you're ahead; red: they are.</p><div class="scroll"><table class="sq-mu"><thead><tr><th>Enemy civ</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Gather @10: you vs them</th><th class="n">K/D: you vs them</th><th>Read</th></tr></thead><tbody id="qMu"></tbody></table></div></div>
 </section>
 
@@ -655,7 +677,30 @@ function extras(d,name){
  $('dRaceT').innerHTML=cats.map(([l,f])=>{const s=R.filter(f);return s.length?`<tr><td>${esc(l)}</td><td class="n">${s.length}</td><td class="n">${f1(pct(s.filter(r=>r[0]).length,s.length))}</td></tr>`:''}).join('');
  formChart($('dForm'),(DT.form||{})[name]);
 }
+function mini(el,qs,ser,fmt){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:44,r:8,t:8,b:22};
+ const all=ser.flatMap(s=>s.v.filter(v=>v!=null));if(all.length<2){el.innerHTML='<p class="empty">Not enough games yet.</p>';return}
+ let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.12||Math.abs(hi)*.1||1;lo-=pad;hi+=pad;
+ const n=Math.max(1,qs.length-1),x=i=>M.l+i/n*(W-M.l-M.r),y=v=>H-M.b-(v-lo)/(hi-lo)*(H-M.t-M.b);
+ let g='';[lo+pad,(lo+hi)/2,hi-pad].forEach(v=>g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-5}" y="${y(v)+4}" text-anchor="end">${esc(fmt(v))}</text>`);
+ const yrs=[...new Set(qs.map(q=>q.slice(0,4)))];yrs.forEach(yv=>{const i=qs.findIndex(q=>q.startsWith(yv));if(i>=0&&(i>0||yrs.length<4))g+=`<text x="${x(i)}" y="${H-5}" text-anchor="${i===0?'start':'middle'}">${yv}</text>`});
+ ser.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2"/>`+s.v.map((v,i)=>v==null?'':`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.6" fill="${s.c}"/>`).join('')});
+ g+=`<line class="gd" y1="${M.t}" y2="${H-M.b}" stroke="var(--mute)" visibility="hidden"/><rect class="hit" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}" fill="transparent"/>`;
+ el.innerHTML=`<svg role="img" aria-label="Quarterly medians for chew, Rosemite and jMulla">${g}</svg><div class="tt" hidden></div>`;
+ const tt=el.querySelector('.tt'),gd=el.querySelector('.gd');
+ el.querySelector('.hit').addEventListener('pointermove',e=>{const bx=el.getBoundingClientRect();const i=Math.max(0,Math.min(qs.length-1,Math.round((e.clientX-bx.left-M.l)/(W-M.l-M.r)*n)));gd.setAttribute('x1',x(i));gd.setAttribute('x2',x(i));gd.setAttribute('visibility','visible');
+  tt.innerHTML=`<b>${esc(qs[i])}</b>`+ser.map(s=>`<div><span class="dot" style="background:${s.c}"></span> ${esc(s.name)}: ${s.v[i]==null?'—':esc(fmt(s.v[i]))}</div>`).join('');tt.hidden=false;tt.style.left=Math.min(x(i)+10,W-150)+'px';tt.style.top='4px'});
+ el.querySelector('.hit').addEventListener('pointerleave',()=>{tt.hidden=true;gd.setAttribute('visibility','hidden')});
+}
+function h2h(){
+ const o=DT&&DT.overTime;if(!o){$('h2h').hidden=true;return}$('h2h').hidden=false;
+ const F={r10:v=>Math.round(v)+'',v10:v=>Math.round(v)+'',m15:v=>Math.round(v)+'',feudal:mmss,castle:mmss,kills:v=>Math.round(v)+''};
+ document.querySelectorAll('.mini').forEach(el=>{const k=el.dataset.k;if(!o.m[k])return;mini(el,o.quarters,P.map(p=>({name:p,c:COL[p],v:o.m[k][p]||[]})),F[k])});
+ $('h2hT').innerHTML=P.map(p=>{let i=o.quarters.length-1;while(i>0&&!(o.m.r10[p]||[])[i])i--;const g=k=>{const v=(o.m[k]&&o.m[k][p]||[])[i];return v==null?'—':k==='feudal'||k==='castle'?mmss(v):Math.round(v)};
+  return `<tr><td><span class="dot" style="background:${COL[p]}"></span> ${esc(p)} <span class="mute">${esc(o.quarters[i]||'')}</span></td><td class="n">${(o.n[p]||[])[i]||0}</td><td class="n">${g('r10')}</td><td class="n">${g('v10')}</td><td class="n">${g('m15')}</td><td class="n">${g('feudal')}</td><td class="n">${g('castle')}</td><td class="n">${g('kills')}</td></tr>`}).join('');
+}
 function deep(){
+ h2h();
  if(!DT||!DT.econ){$('qLead').textContent='These views fill in after the nightly refresh has collected game summaries.';return}
  const e=DT.econ;$('qLead').textContent=`Based on ${e.n} games where all three of you played and AoE4World has a summary (${e.nW} wins, ${e.n-e.nW} losses), plus every summarized game for the enemy-civ table.`;
  const ser=lab=>P.map(p=>({name:p,c:COL[p],v:e[lab][p]}));
@@ -666,7 +711,7 @@ function deep(){
   let read='Even';if(wr<48){read=dr!=null&&dr<-60&&dk!=null&&dk<-.15?'Out-booms and out-fights you':dr!=null&&dr<-60?'Out-booms you':dk!=null&&dk<-.15?'Out-fights you':'Loses you games, no clear cause'}else if(wr>53)read='You handle it';
   return `<tr><td>${esc(civ(c))}</td><td class="n">${n}</td><td class="n" style="${heat(wr-50,15,2)}">${f1(wr)}</td><td class="n" style="${heat(dr,250,25)}">${r==null?'—':Math.round(r)} vs ${er==null?'—':Math.round(er)}</td><td class="n" style="${heat(dk,.6,.1)}">${k==null?'—':(+k).toFixed(2)} vs ${ek==null?'—':(+ek).toFixed(2)}</td><td>${esc(read)}</td></tr>`}).join('');
 }
-const dObs=new ResizeObserver(()=>{if(!$('v-detail').hidden&&DT&&DT.players&&DT.players[dP]){const d=DT.players[dP];lineChart($('dVil'),[{name:'Wins',c:'var(--ok)',v:d.vil.win},{name:'Losses',c:'var(--bad)',v:d.vil.loss},{name:'Opponents',c:'var(--mute)',v:d.vil.opp,dash:1}],v=>Math.round(v)+' villagers');lineChart($('dRate'),[{name:'Wins',c:'var(--ok)',v:d.rate.win},{name:'Losses',c:'var(--bad)',v:d.rate.loss},{name:'Opponents',c:'var(--mute)',v:d.rate.opp,dash:1}],v=>Math.round(v)+'/min');strip($('dStrip'),d.ages.map(a=>[a[0],a[1]]));extras(d,dP)}if(!$('v-deep').hidden)deep()});dObs.observe($('dVil'));dObs.observe($('qEconW'));
+const dObs=new ResizeObserver(()=>{if(!$('v-detail').hidden&&DT&&DT.players&&DT.players[dP]){const d=DT.players[dP];lineChart($('dVil'),[{name:'Wins',c:'var(--ok)',v:d.vil.win},{name:'Losses',c:'var(--bad)',v:d.vil.loss},{name:'Opponents',c:'var(--mute)',v:d.vil.opp,dash:1}],v=>Math.round(v)+' villagers');lineChart($('dRate'),[{name:'Wins',c:'var(--ok)',v:d.rate.win},{name:'Losses',c:'var(--bad)',v:d.rate.loss},{name:'Opponents',c:'var(--mute)',v:d.rate.opp,dash:1}],v=>Math.round(v)+'/min');strip($('dStrip'),d.ages.map(a=>[a[0],a[1]]));extras(d,dP)}if(!$('v-deep').hidden)deep()});dObs.observe(document.querySelector('.mini'));dObs.observe($('dVil'));dObs.observe($('qEconW'));
 
 // ---------- data-driven text
 function fill(D,A){
