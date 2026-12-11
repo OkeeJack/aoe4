@@ -1163,6 +1163,59 @@ with open(os.path.join(ROOT, "data", "game_features.csv"), "w") as f_:
     for row in feat_rows:
         f_.write(",".join(str(round(row[c], 2)) if isinstance(row[c], float) else str(row[c]) for c in cols) + "\n")
 
+# ---------------------------------------------------------------- last 10 games review
+# For each of the last 10 squad games: the three team marks (target = median in wins on that map,
+# or all maps when the map has too few), and per player each stat against their own median in wins.
+REV_KEYS = [("feudal", -1, 0), ("v10", 1, 600), ("r10", 1, 600), ("castle", -1, 0), ("m15", 1, 900), ("vl15", -1, 900), ("kd", 1, 0)]
+pstat = lambda me, k: vlost_by(me, 15) if k == "vl15" else me["m"][IDX[k]]
+rev_ref = {}
+for name in NAMES:
+    a = summ[name]
+    for k, d, _ in REV_KEYS:
+        vals = [pstat(x[1], k) for x in a if pstat(x[1], k) is not None]
+        if len(vals) >= 20:
+            q = statistics.quantiles(vals, n=4)
+            rev_ref[(name, k)] = (med([pstat(x[1], k) for x in a if x[0]["win"] and pstat(x[1], k) is not None]), (q[2] - q[0]) or 1)
+glob3 = {}
+for t in (10, 15):
+    for k in top:
+        glob3[(t, k)] = med([(game_feats(x, t) or {}).get(k) for x in squad_rows if x[0]["win"] and (x[0]["dur"] or 0) >= t * 60])
+recent = []
+for r in sorted(games, key=lambda r: r["t"])[-10:][::-1]:
+    c = cache.get(str(r["id"]))
+    g = {"id": r["id"], "date": r["local"].strftime("%Y-%m-%d"), "t": r["local"].strftime("%H:%M"), "map": r["map"], "size": r["size"],
+         "win": r["win"], "dur": r["dur"], "gap": (r["tm"] - r["om"]) if r["tm"] and r["om"] else None, "civ": r["mem"], "oc": r["oc"],
+         "sum": bool(c and not c.get("missing") and c.get("p")), "three": {}, "players": {}}
+    if g["sum"]:
+        mine = [(n, c["p"].get(str(ID_BY[n]))) for n in NAMES if n in r["mem"]]
+        mine = [(n, me) for n, me in mine if me]
+        if mine:
+            opp = [v for v in c["p"].values() if v.get("team") is not None and v.get("team") != mine[0][1].get("team")]
+            x = (r, mine[0][1], opp)
+            for t in (10, 15):
+                if (r["dur"] or 0) < t * 60:
+                    continue
+                f = game_feats(x, t) or {}
+                ms = maps_out.get(r["map"], {}).get("three", {}).get(str(t), {})
+                row = {}
+                for k in top:
+                    tgt = ms.get("stats", {}).get(k, {}).get("v") if ms.get("src") == "map" else None
+                    tgt = tgt if tgt is not None else glob3.get((t, k))
+                    v = f.get(k)
+                    row[k] = [None if v is None else round(v, 1), None if tgt is None else round(tgt, 1), None if v is None or tgt is None else v >= tgt]
+                g["three"][str(t)] = row
+        for n, me in mine:
+            st_ = []
+            for k, d, need in REV_KEYS:
+                v = pstat(me, k)
+                ref = rev_ref.get((n, k))
+                if v is None or not ref or ref[0] is None or (r["dur"] or 0) < need:
+                    continue
+                st_.append([k, v, ref[0], round(d * (v - ref[0]) / ref[1], 2)])
+            g["players"][n] = {"civ": me.get("civ"), "open": opening(me["bo"]) if me.get("bo") else None, "stats": st_}
+    recent.append(g)
+details["recent"] = recent
+
 # ---------------------------------------------------------------- since your last session
 last = list(by_sess.values())[-1] if by_sess else []
 if last:
