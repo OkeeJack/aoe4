@@ -454,7 +454,7 @@ $('roster').innerHTML=P.map(p=>{const d=D.players[p],l10=d.last10||d.last20,seq=
  return `<a class="rc" href="#players/${p.toLowerCase()}" style="border-top-color:${COL[p]}"><h2>${esc(p)}</h2><div class="rc-s"><b>${d.last10?`${l10[1]}–${l10[0]-l10[1]}`:'—'}</b><b>${f1(pct(d.total[1],d.total[0]))}</b><span>Last 10 games${seq?` <span class="pips" aria-label="${seq.split('').join(' ')}, oldest first">${[...seq].map(x=>x==='W'?'<b>W</b>':'<s>L</s>').join('')}</span>`:''}</span><span>All time · ${d.total[0]} games</span></div><p>Favorite civs: ${fav}</p></a>`}).join('');
 
 // ---------- shared helpers for build orders and targets
-const UNITN={manatarms:'Man-at-Arms',man_at_arms:'Man-at-Arms',handcannoneer:'Handcannoneer',horse_archer:'Horse Archer',nest_of_bees:'Nest of Bees'};
+const UNITN={lancer:'Knight' /* AoE4World's knight icon file is named lancer */,manatarms:'Man-at-Arms',man_at_arms:'Man-at-Arms',handcannoneer:'Handcannoneer',horse_archer:'Horse Archer',nest_of_bees:'Nest of Bees'};
 const unitN=u=>UNITN[u]||u.replace(/_age\d*$/,'').replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase()).replace(/ S\b/g,"'s").replace(/ (Of|The|And) /g,m=>m.toLowerCase());
 const lowLab=k=>MET[k][0].replace(/^[A-Z][a-z]/,m=>/^(Feudal|Castle|Imperial)/.test(MET[k][0])?m:m.toLowerCase());
 const openLabel=k=>k==='boom'?'No army by 8:00':k.split('+').map(unitN).join(' + ');
