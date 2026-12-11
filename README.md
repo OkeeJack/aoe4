@@ -1,6 +1,6 @@
 # aoe4
 
-Scouting and coaching app for our Age of Empires IV ranked team squad: chew, Rosemite, jMulla and Mophat21.
+Scouting and coaching app for our Age of Empires IV ranked team squad: chew, Rosemite and jMulla.
 
 **Live site:** https://okeejack.github.io/aoe4/
 

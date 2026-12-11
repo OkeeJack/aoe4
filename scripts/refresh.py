@@ -268,7 +268,7 @@ for name in NAMES:
 def lineup_label(k):
     m = k.split("+")
     if len(m) == len(NAMES):
-        return "All four" if len(NAMES) == 4 else "Everyone"
+        return {3: "All three", 4: "All four"}.get(len(NAMES), "Everyone")
     if len(m) == 1:
         return f"{m[0]} without the squad"
     return " + ".join(n for n in NAMES if n in m)
@@ -281,7 +281,7 @@ for c in {c for r in games for c in r["oc"]}:
 add("Game length", "Games over 30 min", sel(lambda r: (r["dur"] or 0) > 1800), base)
 add("Game length", "Games 15–30 min", sel(lambda r: 900 < (r["dur"] or 0) <= 1800), base)
 add("Game length", "Games under 15 min", sel(lambda r: r["dur"] and r["dur"] <= 900), base)
-core = [n for n in NAMES if n != "Mophat21"][:3]
+core = NAMES[:3]
 trio = sel(lambda r: set(r["mem"]) == set(core))
 for k in {" / ".join(CIVN(r["mem"][n]) for n in core) for r in trio}:
     add("Team comp", k, [r for r in trio if " / ".join(CIVN(r["mem"][n]) for n in core) == k], base)
@@ -302,11 +302,11 @@ for r in G:
 mapF = sorted(m for m, n in mapc.items() if n >= 15)
 civF = sorted(k for k, n in pcc.items() if n >= 15)
 enF = sorted(c for c, n in ecc.items() if n >= 40)
-feats = ["mmr", "s3", "s4", "mophat"] + [f"map:{m}" for m in mapF] + [f"civ:{k}" for k in civF] + [f"en:{c}" for c in enF]
+feats = ["mmr", "s3", "s4"] + [f"map:{m}" for m in mapF] + [f"civ:{k}" for k in civF] + [f"en:{c}" for c in enF]
 
 
 def xrow(r):
-    v = [1.0, (r["tm"] - r["om"]) / 50, float(r["size"] == 3), float(r["size"] == 4), float("Mophat21" in r["mem"])]
+    v = [1.0, (r["tm"] - r["om"]) / 50, float(r["size"] == 3), float(r["size"] == 4)]
     v += [float(r["map"] == m) for m in mapF]
     v += [float(r["mem"].get(k.split(":")[0]) == k.split(":")[1]) for k in civF]
     v += [r["oc"].count(c) / r["size"] for c in enF]

@@ -44,7 +44,7 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 </style>
 <header class="top">
 <div class="wrap">
-<h1>Squad scouting: chew, Rosemite, jMulla, Mophat21</h1>
+<h1>Squad scouting: chew, Rosemite, jMulla</h1>
 <p class="lede">A premade US team that plays only ranked team games. The core trio wins <b id="trioWr"></b> of <b id="trioN"></b> games together. Against teams 50+ MMR weaker they win <b id="wkWr"></b>; against teams 50+ MMR stronger, <b id="stWr"></b>.</p>
 <nav class="tabs" id="tabs">
 <a href="#planner">Matchup planner</a>
@@ -56,7 +56,6 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 <a href="#chew"><span class="dot" style="background:var(--c0)"></span>chew</a>
 <a href="#rosemite"><span class="dot" style="background:var(--c1)"></span>Rosemite</a>
 <a href="#jmulla"><span class="dot" style="background:var(--c2)"></span>jMulla</a>
-<a href="#mophat21"><span class="dot" style="background:var(--c3)"></span>Mophat21</a>
 </nav>
 </div>
 </header>
@@ -108,14 +107,12 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 <label class="chk"><input type="checkbox" id="p-chew" value="chew" checked><span class="dot" style="background:var(--c0)"></span><span>chew</span></label>
 <label class="chk"><input type="checkbox" id="p-rosemite" value="Rosemite" checked><span class="dot" style="background:var(--c1)"></span><span>Rosemite</span></label>
 <label class="chk"><input type="checkbox" id="p-jmulla" value="jMulla" checked><span class="dot" style="background:var(--c2)"></span><span>jMulla</span></label>
-<label class="chk"><input type="checkbox" id="p-mophat21" value="Mophat21"><span class="dot" style="background:var(--c3)"></span><span>Mophat21</span></label>
 </fieldset>
 <fieldset>
 <legend>Quick lineups</legend>
 <div class="presets">
 <button type="button" data-set="chew,Rosemite,jMulla">The trio</button>
 <button type="button" data-set="chew,jMulla">chew + jMulla</button>
-<button type="button" data-set="chew,Rosemite,jMulla,Mophat21">All four</button>
 </div>
 </fieldset>
 <p class="note">Win rates are all ranked team games, Oct 2022 to Dec 10, 2026. Figures under 5 games are shown greyed.</p>
@@ -162,7 +159,7 @@ td.lo{color:var(--mute)}
 <div class="ov">
 <div class="panel">
 <div class="hd"><h2 style="font-size:22px">Team MMR by month</h2><div class="seg" id="modeSeg"><button type="button" data-m="3v3" aria-pressed="true">3v3</button><button type="button" data-m="2v2" aria-pressed="false">2v2</button><button type="button" data-m="4v4" aria-pressed="false">4v4</button></div></div>
-<div class="legend"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span><span><i class="dot" style="background:var(--c3)"></i>Mophat21</span></div>
+<div class="legend"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div>
 <div class="fig" id="tl"></div>
 <p class="note" style="margin:6px 0 0">chew and jMulla play almost every game together, so their lines often sit on top of each other.</p>
 </div>
@@ -179,7 +176,7 @@ td.lo{color:var(--mute)}
 <div class="panel sec">
 <h2 style="font-size:22px;margin-bottom:4px">Win rate by map</h2>
 <p class="note" style="margin:0 0 8px">Green above 50%, red below; grey under 5 games. Number after the rate is games played.</p>
-<div class="scroll"><table><thead><tr><th>Map</th><th>chew</th><th>Rosemite</th><th>jMulla</th><th>Mophat21</th></tr></thead><tbody id="mapHeat"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Map</th><th>chew</th><th>Rosemite</th><th>jMulla</th></tr></thead><tbody id="mapHeat"></tbody></table></div>
 </div>
 </section>
 
@@ -288,7 +285,7 @@ td.lo{color:var(--mute)}
 <section class="view wrap" id="v-detail" hidden>
 <h2 style="font-size:clamp(26px,3.4vw,36px)" id="dHead">What separates your wins from your losses</h2>
 <p class="lead" id="dLead"></p>
-<div class="seg pseg" id="dSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button><button type="button" data-p="Mophat21" aria-pressed="false">Mophat21</button></div>
+<div class="seg pseg" id="dSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button></div>
 <div id="dBody">
 <div class="kpis" id="dKpis"></div>
 <div class="grid2" style="margin-top:0">
@@ -336,9 +333,9 @@ footer a{color:inherit}
 
 <script>
 function run(D,A,DT){
-const P=['chew','Rosemite','jMulla','Mophat21'];
+const P=['chew','Rosemite','jMulla'];
 const COL={chew:'var(--c0)',Rosemite:'var(--c1)',jMulla:'var(--c2)',Mophat21:'var(--c3)'};
-const SLUG={chew:'chew',rosemite:'Rosemite',jmulla:'jMulla',mophat21:'Mophat21'};
+const SLUG={chew:'chew',rosemite:'Rosemite',jmulla:'jMulla'};
 const CIV={zhu_xis_legacy:"Zhu Xi's Legacy",holy_roman_empire:'Holy Roman Empire',abbasid_dynasty:'Abbasid Dynasty',order_of_the_dragon:'Order of the Dragon',house_of_lancaster:'House of Lancaster',knights_templar:'Knights Templar',jeanne_darc:"Jeanne d'Arc",delhi_sultanate:'Delhi Sultanate',macedonian_dynasty:'Macedonian Dynasty',golden_horde:'Golden Horde',sengoku_daimyo:'Sengoku Daimyo',tughlaq_dynasty:'Tughlaq Dynasty'};
 const civ=c=>CIV[c]||c.replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase());
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -348,8 +345,7 @@ const $=id=>document.getElementById(id);
 const NOTES={
  chew:{tag:'French specialist · flank pressure',read:['Plays French in the large majority of games. His record in games that end before 15 minutes is far better than in longer ones, which points to early knight pressure.','To beat him: wall and spear up on his side, get past 15 minutes, and steer toward his weakest maps (below).']},
  Rosemite:{tag:'Economy seat · shortest games',read:['Mostly Zhu Xi\'s Legacy and Chinese, with Mongols as a raiding option. His games are the squad\'s shortest, and he fades in games past 30 minutes.','To beat him: don\'t take early fights. Raid the boom and stretch the game long.']},
- jMulla:{tag:'English anchor · most games',read:['The squad\'s anchor: in almost every squad game, mostly on English. He is the steadiest of the three in long games, which fits longbows and towers.','To beat him: bring heavy armour (Order of the Dragon, knights) instead of trading at range, and push for his weakest maps (below).']},
- Mophat21:{tag:'Occasional fourth · English/Lancaster',read:['A small sample of games, so treat every split here with care. English and House of Lancaster only.','To beat him: in a 4v4 against the full stack, pressure his position first.']}
+ jMulla:{tag:'English anchor · most games',read:['The squad\'s anchor: in almost every squad game, mostly on English. He is the steadiest of the three in long games, which fits longbows and towers.','To beat him: bring heavy armour (Order of the Dragon, knights) instead of trading at range, and push for his weakest maps (below).']}
 };
 const row=(label,w,n,color,mode)=>{const r=pct(w,n);const lo=n<5;const width=mode==='games'?w:r;return `<div class="row"${lo?' style="opacity:.55"':''}><span>${esc(label)}</span><span class="bar"><i style="width:${Math.max(0,Math.min(100,width)).toFixed(1)}%;background:${color}"></i>${mode==='games'?'':'<u></u>'}</span><span class="v">${mode==='games'?`${n} <small>games ·</small> ${f1(pct(w2(label),n))}`:`${f1(r)} <small>· ${n}</small>`}</span></div>`;};
 let w2=()=>0;
@@ -398,7 +394,7 @@ function plan(){
  if(who.includes('chew'))tips.push('chew will almost certainly be French: expect knights on his flank and keep spearmen there.');
  if(who.includes('jMulla'))tips.push('jMulla will likely be English: bring armour or siege into his longbows and towers rather than trading at range.');
  if(who.includes('Rosemite'))tips.push('Rosemite usually booms on Zhu Xi\'s Legacy or Chinese, sometimes Mongols: raid his economy early.');
- if(who.includes('Mophat21')){const m=D.players.Mophat21.total;tips.push(`Mophat21 is the weak link (${f1(pct(m[1],m[0]))} over ${m[0]} games): focus pressure on his position.`)}
+ 
  $('planTips').innerHTML=tips.map(t=>`<li>${esc(t)}</li>`).join('');
 }
 $('planForm').addEventListener('change',plan);
@@ -406,7 +402,7 @@ $('planForm').addEventListener('submit',e=>e.preventDefault());
 document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{const s=b.dataset.set.split(',');boxes.forEach(x=>x.checked=s.includes(x.value));plan()}));
 
 // ---------- overview
-const luLabel=k=>{const m=k.split('+');if(m.length===P.length)return 'All four';if(m.length===1)return m[0]+' without the squad';return P.filter(p=>m.includes(p)).join(' + ')};
+const luLabel=k=>{const m=k.split('+');if(m.length===P.length)return 'All three';if(m.length===1)return m[0]+' without the squad';return P.filter(p=>m.includes(p)).join(' + ')};
 $('lineups').innerHTML=D.squad.lineups.map(([k,n,w])=>`<tr><td>${esc(luLabel(k))}</td><td class="n">${n}</td><td class="n">${f1(pct(w,n))}</td></tr>`).join('');
 $('side').innerHTML=P.map(p=>{const d=D.players[p],r=D.profiles[p].ratings['3v3']||[];return `<tr><td><span class="dot" style="background:${COL[p]}"></span> ${esc(p)}</td><td class="n">${d.total[0]}</td><td class="n">${f1(pct(d.total[1],d.total[0]))}</td><td class="n">${f1(pct(d.last20[1],d.last20[0]))}</td><td class="n">${r[0]??'—'}</td><td class="n">${r[1]??'—'}</td><td>${esc(civ(d.civ[0][0]))}</td><td class="n">${(d.avgDur/60).toFixed(1)} min</td><td class="num">${esc(d.last)}</td></tr>`}).join('');
 const heatBg=r=>{const a=Math.round(10+Math.min(1,Math.abs(r-50)/20)*55);return `color-mix(in srgb,${r>=50?'var(--ok)':'var(--bad)'} ${a}%,transparent)`};
@@ -471,7 +467,7 @@ const DEF={chew:'french',Rosemite:'zhu_xis_legacy',jMulla:'english',Mophat21:'en
 const ENC=Object.keys(C).filter(k=>k.startsWith('en:')).map(k=>k.slice(3)).sort((a,b)=>civ(a).localeCompare(civ(b)));
 const MAPS=Object.keys(C).filter(k=>k.startsWith('map:')).map(k=>k.slice(4)).sort();
 $('pMap').innerHTML=MAPS.map(m=>`<option>${esc(m)}</option>`).join('')+'<option value="">Another map</option>';$('pMap').value='Dry Arabia';
-$('pPlayers').innerHTML=P.map(p=>`<div class="pl"><label class="chk" style="min-height:40px"><input type="checkbox" id="pp-${p.toLowerCase()}" value="${p}"${p==='Mophat21'?'':' checked'}><span class="dot" style="background:${COL[p]}"></span><span>${esc(p)}</span></label><select id="pc-${p.toLowerCase()}" aria-label="${esc(p)} civ">${(PCIV[p]||[]).map(c=>`<option value="${c}"${c===DEF[p]?' selected':''}>${esc(civ(c))}</option>`).join('')}<option value="">Other civ</option></select></div>`).join('');
+$('pPlayers').innerHTML=P.map(p=>`<div class="pl"><label class="chk" style="min-height:40px"><input type="checkbox" id="pp-${p.toLowerCase()}" value="${p}"checked><span class="dot" style="background:${COL[p]}"></span><span>${esc(p)}</span></label><select id="pc-${p.toLowerCase()}" aria-label="${esc(p)} civ">${(PCIV[p]||[]).map(c=>`<option value="${c}"${c===DEF[p]?' selected':''}>${esc(civ(c))}</option>`).join('')}<option value="">Other civ</option></select></div>`).join('');
 let pSize=3;
 function enemySlots(){const cur=[...document.querySelectorAll('#pEnemy select')].map(s=>s.value);const dflt=['english','french','mongols','holy_roman_empire'];
  $('pEnemy').innerHTML=Array.from({length:pSize},(_,i)=>`<select id="pe-${i}" aria-label="Enemy civ ${i+1}"><option value="">Other civ</option>${ENC.map(c=>`<option value="${c}">${esc(civ(c))}</option>`).join('')}</select>`).join('');
@@ -481,7 +477,6 @@ const sig=z=>1/(1+Math.exp(-z));
 function terms(st){const t=[];
  t.push(['MMR gap ('+(st.gap>0?'+':'')+st.gap+')',C.mmr*st.gap/50]);
  if(st.size===3)t.push(['3v3',C.s3]);if(st.size===4)t.push(['4v4',C.s4]);
- if(st.who.includes('Mophat21'))t.push(['Mophat21 in the lineup',C.mophat]);
  if(st.map&&C['map:'+st.map]!==undefined)t.push([st.map,C['map:'+st.map]]);
  st.who.forEach(p=>{const k='civ:'+p+':'+st.civ[p];if(C[k]!==undefined)t.push([p+' on '+civ(st.civ[p]),C[k]])});
  const cnt={};st.en.filter(Boolean).forEach(c=>cnt[c]=(cnt[c]||0)+1);
@@ -618,8 +613,6 @@ function fill(D,A){
   const weak=cs.filter(c=>c!==most&&pct(most[2],most[1])-pct(c[2],c[1])>=3&&c[1]>=30);weak.forEach(c=>tips.push(`<b>${esc(p)}: stay on ${esc(civ(most[0]))} rather than ${esc(civ(c[0]))}.</b> ${f1(pct(most[2],most[1]))} versus ${f1(pct(c[2],c[1]))} over ${c[1]} games.`))});
  const en=L.filter(r=>r[0]==='Enemy civ'&&r[5]>0&&r[2]>=40).sort((a,b)=>pct(a[3],a[2])-pct(b[3],b[2])).slice(0,2);
  if(en.length)tips.push(`<b>Have a plan for ${esc(en.map(r=>civ(r[1])).join(' and '))}.</b> Your worst common enemy civs (${esc(en.map(r=>f1(pct(r[3],r[2]))).join(' and '))}). Agree on a response before you queue.`);
- const four=D.squad.lineups.find(l=>l[0].split('+').length===P.length);
- if(four&&four[1]>=10)tips.push(`<b>Four-stacks:</b> the full four wins ${f1(pct(four[2],four[1]))} over ${four[1]} games, against ${f1(pct(trio[2],trio[1]))} for the trio.`);
  $('lkTips').innerHTML=tips.map(x=>`<li>${x}</li>`).join('')||'<li>No clear changes yet.</li>';
  // tilt
  const sr=l=>A.byStreak.find(x=>x[0]===l)||[l,0,0];const l2=sr('After 2 losses'),w2=sr('After 2 wins');
