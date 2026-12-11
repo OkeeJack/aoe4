@@ -49,6 +49,7 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 <nav class="tabs" id="tabs">
 <a href="#planner">Matchup planner</a>
 <a href="#predictor">Win predictor</a>
+<a href="#detail">Game detail</a>
 <a href="#leaks">Leaks</a>
 <a href="#tilt">Tilt check</a>
 <a href="#overview">Squad overview</a>
@@ -264,6 +265,43 @@ td.lo{color:var(--mute)}
 </div>
 </section>
 
+<style>
+.pseg{margin:4px 0 16px}
+.db{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:9px 0}
+.db .trk{position:relative;height:22px}
+.db .trk::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.db .ln{position:absolute;top:50%;height:3px;margin-top:-1.5px;background:var(--mute);opacity:.45}
+.db .dt{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid var(--bg)}
+.db .op{position:absolute;top:2px;bottom:2px;width:0;border-left:2px dashed var(--mute)}
+.db .vals{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;min-width:11em}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:0 0 8px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%}
+.key i.dash{border-radius:0;width:14px;height:0;border-top:2px dashed var(--mute)}
+.strip{position:relative;height:150px}
+.strip svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.strip text,.fig2 text{font:13px Inter,sans-serif;fill:var(--mute)}
+.fig2{position:relative;height:260px}
+.fig2 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.empty{padding:28px 0;color:var(--mute)}
+</style>
+<section class="view wrap" id="v-detail" hidden>
+<h2 style="font-size:clamp(26px,3.4vw,36px)" id="dHead">What separates your wins from your losses</h2>
+<p class="lead" id="dLead"></p>
+<div class="seg pseg" id="dSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button><button type="button" data-p="Mophat21" aria-pressed="false">Mophat21</button></div>
+<div id="dBody">
+<div class="kpis" id="dKpis"></div>
+<div class="grid2" style="margin-top:0">
+<div class="panel"><h3 class="h3">Wins vs losses, by stat</h3><div class="key"><span><i style="background:var(--ok)"></i>Median in wins</span><span><i style="background:var(--bad)"></i>Median in losses</span><span><i class="dash"></i>Opponents</span></div><div id="dDumb"></div><p class="note">Ranked by how strongly each stat separates wins from losses.</p></div>
+<div class="panel"><h3 class="h3">What to work on</h3><ul class="tips" id="dFix"></ul></div>
+<div class="panel"><h3 class="h3">Villagers alive, minute by minute</h3><div class="key"><span><i style="background:var(--ok)"></i>Wins</span><span><i style="background:var(--bad)"></i>Losses</span><span><i class="dash"></i>Opponents</span></div><div class="fig2" id="dVil"></div></div>
+<div class="panel"><h3 class="h3">Gather rate (resources per minute)</h3><div class="key"><span><i style="background:var(--ok)"></i>Wins</span><span><i style="background:var(--bad)"></i>Losses</span><span><i class="dash"></i>Opponents</span></div><div class="fig2" id="dRate"></div></div>
+<div class="panel"><h3 class="h3">Feudal Age timing, every game</h3><div class="strip" id="dStrip"></div><p class="note" id="dStripNote"></p></div>
+<div class="panel"><h3 class="h3">Is it getting better? Blocks of 25 games</h3><div class="scroll"><table><thead><tr><th>Up to</th><th class="n">Win rate</th><th class="n">Feudal</th><th class="n">Castle</th><th class="n">Villagers @10</th><th class="n">Gather @10</th><th class="n">APM</th></tr></thead><tbody id="dTrend"></tbody></table></div></div>
+</div>
+</div>
+</section>
+
 <section class="view wrap" id="v-leaks" hidden>
 <h2 style="font-size:clamp(26px,3.4vw,36px)" id="lkHead"></h2>
 <p class="lead">Each row is a situation where you win less (or more) than your normal <b id="lkBase"></b>, and roughly how many wins that has cost or earned. <b>Clear</b> means unlikely to be chance; <b>Possible</b> is worth testing; <b>Noise-level</b> could easily be luck. All ranked team games since Oct 2022.</p>
@@ -297,7 +335,7 @@ footer a{color:inherit}
 <footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>. Ranked 2v2, 3v3 and 4v4 only; none of the four plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
 
 <script>
-function run(D,A){
+function run(D,A,DT){
 const P=['chew','Rosemite','jMulla','Mophat21'];
 const COL={chew:'var(--c0)',Rosemite:'var(--c1)',jMulla:'var(--c2)',Mophat21:'var(--c3)'};
 const SLUG={chew:'chew',rosemite:'Rosemite',jmulla:'jMulla',mophat21:'Mophat21'};
@@ -494,6 +532,66 @@ $('tLen').innerHTML=A.sessLen.map(([l,s,n,w])=>tRow(l+' ('+s+' sessions)',n,w)).
 $('tDay').innerHTML=A.byDay.map(([l,n,w])=>tRow(l,n,w,'var(--mute)')).join('');
 $('tLog').innerHTML=A.sessionsLog.map(([d,n,w,who,seq])=>`<tr><td class="num">${esc(d)}</td><td>${esc(who.split('+').join(' + '))}</td><td class="n">${n}</td><td class="n">${w}–${n-w}</td><td class="pips">${[...seq].map(x=>x==='W'?'<b>W</b>':'<s>L</s>').join('')}</td></tr>`).join('');
 
+// ---------- game detail
+const MET={feudal:['Feudal Age time','t',-1],castle:['Castle Age time','t',-1],imperial:['Imperial Age time','t',-1],v5:['Villagers at 5 min','n',1],v10:['Villagers at 10 min','n',1],v15:['Villagers at 15 min','n',1],v20:['Villagers at 20 min','n',1],r10:['Gather rate at 10 min','r',1],r15:['Gather rate at 15 min','r',1],g10:['Gathered by 10 min','k',1],g15:['Gathered by 15 min','k',1],m10:['Military score at 10 min','n',1],m15:['Military score at 15 min','n',1],apm:['Actions per minute','n',1],kd:['Unit kills per unit lost','d',1],vlost:['Villagers lost','n',-1]};
+const SHOW=['feudal','castle','v10','v15','r10','r15','m15','apm','kd','vlost'];
+const mmss=s=>s==null?'—':Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+const fmtMet=(k,v)=>{if(v==null)return '—';const f=MET[k][1];return f==='t'?mmss(v):f==='r'?Math.round(v)+'/min':f==='k'?(v/1000).toFixed(1)+'k':f==='d'?(+v).toFixed(2):String(Math.round(v))};
+let dP='chew';
+document.querySelectorAll('#dSeg button').forEach(b=>b.addEventListener('click',()=>{dP=b.dataset.p;document.querySelectorAll('#dSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));detail()}));
+function lineChart(el,series,yFmt){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:46,r:12,t:10,b:28};
+ const all=series.flatMap(s=>s.v.filter(x=>x!=null));if(!all.length){el.innerHTML='<p class="empty">Not enough games yet.</p>';return}
+ const n=Math.max(...series.map(s=>s.v.length))-1,y1=Math.max(...all)*1.05,x=i=>M.l+i/n*(W-M.l-M.r),y=v=>H-M.b-v/y1*(H-M.t-M.b);
+ let g='';const step=y1>1500?500:y1>600?200:y1>120?50:10;
+ for(let v=0;v<=y1;v+=step)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let i=0;i<=n;i+=W<520?10:5)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${i} min</text>`;
+ series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.dash?2:2.5}"${s.dash?' stroke-dasharray="5 4"':''}/>`});
+ g+=`<line class="gd" y1="${M.t}" y2="${H-M.b}" stroke="var(--mute)" visibility="hidden"/><rect class="hit" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}" fill="transparent"/>`;
+ el.innerHTML=`<svg role="img" aria-label="Line chart by minute: wins, losses and opponents">${g}</svg><div class="tt" hidden></div>`;
+ const tt=el.querySelector('.tt'),gd=el.querySelector('.gd');
+ el.querySelector('.hit').addEventListener('pointermove',e=>{const bx=el.getBoundingClientRect();const i=Math.max(0,Math.min(n,Math.round((e.clientX-bx.left-M.l)/(W-M.l-M.r)*n)));gd.setAttribute('x1',x(i));gd.setAttribute('x2',x(i));gd.setAttribute('visibility','visible');
+  tt.innerHTML=`<b>${i} min</b>`+series.map(s=>`<div>${esc(s.name)}: ${s.v[i]==null?'—':esc(yFmt(s.v[i]))}</div>`).join('');tt.hidden=false;tt.style.left=Math.min(x(i)+12,W-150)+'px';tt.style.top='6px'});
+ el.querySelector('.hit').addEventListener('pointerleave',()=>{tt.hidden=true;gd.setAttribute('visibility','hidden')});
+}
+function strip(el,rows){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:56,r:12,t:8,b:26};
+ const v=rows.map(r=>r[1]).filter(x=>x!=null&&x>0);if(v.length<5){el.innerHTML='<p class="empty">Not enough games yet.</p>';return}
+ const s=v.slice().sort((a,b)=>a-b),lo=s[Math.floor(s.length*.02)],hi=s[Math.floor(s.length*.98)];const x0=Math.floor(lo/30)*30,x1=Math.ceil(hi/30)*30;
+ const x=t=>M.l+(Math.max(x0,Math.min(x1,t))-x0)/(x1-x0||1)*(W-M.l-M.r);const band=(H-M.t-M.b)/2;
+ let g='',seed=3;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ for(let t=x0;t<=x1;t+=W<520?120:60)g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--line)"/><text x="${x(t)}" y="${H-8}" text-anchor="middle">${mmss(t)}</text>`;
+ [['Wins',1,'var(--ok)'],['Losses',0,'var(--bad)']].forEach(([lab,w,c],k)=>{const yc=M.t+band*k+band/2;g+=`<text x="${M.l-8}" y="${yc+4}" text-anchor="end">${lab}</text>`;
+  const sub=rows.filter(r=>r[0]===w&&r[1]);g+=sub.map(r=>`<circle cx="${x(r[1]).toFixed(1)}" cy="${(yc+(rnd()-.5)*band*.7).toFixed(1)}" r="3.2" fill="${c}" fill-opacity=".55"/>`).join('');
+  const m=sub.map(r=>r[1]).sort((a,b)=>a-b)[Math.floor(sub.length/2)];if(m)g+=`<line x1="${x(m)}" x2="${x(m)}" y1="${yc-band*.42}" y2="${yc+band*.42}" stroke="var(--ink)" stroke-width="2.5"/>`});
+ el.innerHTML=`<svg role="img" aria-label="Feudal Age times in wins and losses">${g}</svg>`;
+}
+function detail(){
+ if(!DT||!DT.players){$('dBody').innerHTML='<p class="empty">Game detail fills in after the nightly refresh on the GitHub site has collected game summaries.</p>';$('dLead').textContent='';return}
+ const d=DT.players[dP];
+ if(!d){$('dKpis').innerHTML='';['dDumb','dFix','dTrend'].forEach(i=>$(i).innerHTML='');$('dVil').innerHTML=$('dRate').innerHTML=$('dStrip').innerHTML='<p class="empty">Not enough detailed games for this player yet.</p>';$('dLead').textContent='';return}
+ $('dLead').textContent=`Based on ${d.n} games with a full AoE4World summary (${d.nW} wins, ${d.nL} losses; ${DT.coverage[0]} of ${DT.coverage[1]} squad games covered). Medians, so one wild game can't skew them. Opponents are the enemy players in the same games.`;
+ const tab=d.table.filter(r=>SHOW.includes(r.k)&&r.win!=null&&r.loss!=null).sort((a,b)=>Math.abs(b.effect)-Math.abs(a.effect));
+ $('dKpis').innerHTML=tab.slice(0,3).map(r=>`<div class="kpi"><b>${esc(fmtMet(r.k,r.win))} vs ${esc(fmtMet(r.k,r.loss))}</b><span>${esc(MET[r.k][0])}: wins vs losses (opponents ${esc(fmtMet(r.k,r.opp))})</span></div>`).join('');
+ $('dDumb').innerHTML=tab.map(r=>{const vs=[r.win,r.loss,r.opp].filter(v=>v!=null);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=(hi-lo)*.25||Math.abs(hi)*.1||1;lo-=pad;hi+=pad;const p=v=>((v-lo)/(hi-lo)*100).toFixed(1);
+  return `<div class="db"><span>${esc(MET[r.k][0])}</span><span class="trk"><span class="ln" style="left:${Math.min(p(r.win),p(r.loss))}%;width:${Math.abs(p(r.win)-p(r.loss))}%"></span>${r.opp!=null?`<span class="op" style="left:${p(r.opp)}%"></span>`:''}<span class="dt" style="left:${p(r.loss)}%;background:var(--bad)"></span><span class="dt" style="left:${p(r.win)}%;background:var(--ok)"></span></span><span class="vals"><b class="up">${esc(fmtMet(r.k,r.win))}</b> · <b class="dn">${esc(fmtMet(r.k,r.loss))}</b> · <span class="mute">${esc(fmtMet(r.k,r.opp))}</span></span></div>`}).join('');
+ const fx=[],seen=new Set();tab.forEach(r=>{if(Math.abs(r.effect)<.3||r.opp==null)return;const cat=r.k==='vlost'?'vl':r.k[0];if(seen.has(cat))return;seen.add(cat);const dir=MET[r.k][2],worse=(r.loss-r.opp)*dir<0;
+  if(MET[r.k][1]==='t'){const gap=Math.round(Math.abs(r.loss-r.win));fx.push(`<b>${esc(MET[r.k][0].replace(' time',''))} ${gap>=5?gap+'s':''} sooner.</b> You hit it at ${mmss(r.win)} in wins and ${mmss(r.loss)} in losses${worse?`, later than opponents (${mmss(r.opp)})`:''}. Drill the build order to a target of ${mmss(Math.min(r.win,r.opp))}.`)}
+  else if(r.k.startsWith('v')&&r.k!=='vlost')fx.push(`<b>Keep villager production going.</b> ${esc(fmtMet(r.k,r.win))} ${esc(MET[r.k][0].toLowerCase())} in wins vs ${esc(fmtMet(r.k,r.loss))} in losses${worse?` (opponents ${esc(fmtMet(r.k,r.opp))})`:''}. Never let the town center idle.`);
+  else if(r.k==='vlost')fx.push(`<b>Protect villagers.</b> ${esc(fmtMet(r.k,r.loss))} lost in losses vs ${esc(fmtMet(r.k,r.win))} in wins. Wall or tower key resources and garrison sooner when raided.`);
+  else if(r.k.startsWith('r'))fx.push(`<b>Raise the gather rate.</b> ${esc(fmtMet(r.k,r.win))} in wins vs ${esc(fmtMet(r.k,r.loss))} in losses at ${r.k.slice(1)} minutes. More villagers and fewer idle ones.`);
+  else if(r.k==='kd')fx.push(`<b>Take better fights.</b> ${esc(fmtMet(r.k,r.win))} kills per loss in wins vs ${esc(fmtMet(r.k,r.loss))} in losses. Fight under towers and with upgrades, not into them.`);
+  else if(r.k==='apm')fx.push(`<b>Stay active.</b> ${esc(fmtMet(r.k,r.win))} APM in wins vs ${esc(fmtMet(r.k,r.loss))} in losses.`);
+  else if(r.k.startsWith('m'))fx.push(`<b>Get an army out earlier.</b> Military score ${esc(fmtMet(r.k,r.win))} in wins vs ${esc(fmtMet(r.k,r.loss))} in losses at 15 minutes.`)});
+ $('dFix').innerHTML=fx.slice(0,5).map(x=>`<li>${x}</li>`).join('')||'<li>No stat clearly separates wins from losses yet.</li>';
+ lineChart($('dVil'),[{name:'Wins',c:'var(--ok)',v:d.vil.win},{name:'Losses',c:'var(--bad)',v:d.vil.loss},{name:'Opponents',c:'var(--mute)',v:d.vil.opp,dash:1}],v=>Math.round(v)+' villagers');
+ lineChart($('dRate'),[{name:'Wins',c:'var(--ok)',v:d.rate.win},{name:'Losses',c:'var(--bad)',v:d.rate.loss},{name:'Opponents',c:'var(--mute)',v:d.rate.opp,dash:1}],v=>Math.round(v)+'/min');
+ strip($('dStrip'),d.ages.map(a=>[a[0],a[1]]));
+ const fw=d.table.find(r=>r.k==='feudal');$('dStripNote').textContent=fw?`Each dot is one game; the black bar is the median (${mmss(fw.win)} in wins, ${mmss(fw.loss)} in losses).`:'';
+ $('dTrend').innerHTML=d.trend.slice().reverse().map(b=>`<tr><td class="num">${esc(b[0])}</td><td class="n">${f1(pct(b[2],b[1]))}</td><td class="n">${mmss(b[3])}</td><td class="n">${mmss(b[4])}</td><td class="n">${b[5]==null?'—':Math.round(b[5])}</td><td class="n">${b[6]==null?'—':Math.round(b[6])}</td><td class="n">${b[7]==null?'—':Math.round(b[7])}</td></tr>`).join('');
+}
+const dObs=new ResizeObserver(()=>{if(!$('v-detail').hidden&&DT&&DT.players&&DT.players[dP]){const d=DT.players[dP];lineChart($('dVil'),[{name:'Wins',c:'var(--ok)',v:d.vil.win},{name:'Losses',c:'var(--bad)',v:d.vil.loss},{name:'Opponents',c:'var(--mute)',v:d.vil.opp,dash:1}],v=>Math.round(v)+' villagers');lineChart($('dRate'),[{name:'Wins',c:'var(--ok)',v:d.rate.win},{name:'Losses',c:'var(--bad)',v:d.rate.loss},{name:'Opponents',c:'var(--mute)',v:d.rate.opp,dash:1}],v=>Math.round(v)+'/min');strip($('dStrip'),d.ages.map(a=>[a[0],a[1]]))}});dObs.observe($('dVil'));
+
 // ---------- data-driven text
 function fill(D,A){
  $('pulled').textContent=D.pulled_at;
@@ -537,10 +635,10 @@ function fill(D,A){
 // ---------- routing
 function route(){
  const h=(location.hash||'#planner').slice(1).toLowerCase();
- const isP=h in SLUG;const V=['overview','predictor','leaks','tilt'];const v=isP?'player':(V.includes(h)?h:'planner');
- ['planner','overview','player','predictor','leaks','tilt'].forEach(k=>$('v-'+k).hidden=k!==v);
+ const isP=h in SLUG;const V=['overview','predictor','leaks','tilt','detail'];const v=isP?'player':(V.includes(h)?h:'planner');
+ ['planner','overview','player','predictor','leaks','tilt','detail'].forEach(k=>$('v-'+k).hidden=k!==v);
  document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+(isP?h:v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(isP)player(SLUG[h]);if(v==='overview')drawTl();
+ if(isP)player(SLUG[h]);if(v==='overview')drawTl();if(v==='detail')detail();
 }
 window.addEventListener('hashchange',route);
 plan();route();

@@ -6,6 +6,7 @@ Scouting and coaching app for our Age of Empires IV ranked team squad: chew, Ros
 
 ## What's in it
 
+- **Game detail:** age-up times, villagers, gather rate, APM and fights in wins vs losses vs opponents, from each game's AoE4World summary.
 - **Matchup planner:** pick a map and lineup to see win rates, likely civs, counter-civs and maps to veto.
 - **Win predictor:** a logistic model of win chance from the MMR gap, map, civs and enemy civs, with each factor's effect.
 - **Leaks:** situations where we win less or more than usual, ranked by wins gained or lost and marked by how likely they are to be real.

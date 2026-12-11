@@ -5,7 +5,7 @@ then write data/summary.json (per-player stats) and data/analysis.json
 Usage: python scripts/refresh.py [--fixture DIR]
   --fixture DIR  read saved API responses from DIR instead of the network (for testing)
 """
-import json, math, os, random, sys, time, urllib.request
+import json, math, os, random, re, statistics, sys, time, urllib.request
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
@@ -22,13 +22,13 @@ API = "https://aoe4world.com/api/v0"
 FIXTURE = sys.argv[sys.argv.index("--fixture") + 1] if "--fixture" in sys.argv else None
 
 
-def get(path):
+def get(path, base=API):
     if FIXTURE:
         fn = os.path.join(FIXTURE, path.strip("/").replace("/", "_").replace("?", "_").replace("&", "_").replace("=", "-") + ".json")
         return json.load(open(fn))
     for attempt in range(4):
         try:
-            req = urllib.request.Request(API + path, headers={"User-Agent": "aoe4-squad-scouting (github.com/OkeeJack/aoe4)"})
+            req = urllib.request.Request(base + path, headers={"User-Agent": "aoe4-squad-scouting (github.com/OkeeJack/aoe4)"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.load(r)
         except Exception as e:
@@ -104,7 +104,7 @@ for g in raw.values():
     t = datetime.fromisoformat(g["started_at"].replace("Z", "+00:00"))
     local = t.astimezone(TZ)
     mem = {BY_ID[x["profile_id"]]: x["civilization"] for x in mine if x["profile_id"] in BY_ID}
-    row = {"id": g["game_id"], "t": t, "local": local, "dur": g.get("duration"), "map": g.get("map"),
+    row = {"id": g["game_id"], "pid": next(x["profile_id"] for x in mine if x["profile_id"] in BY_ID), "t": t, "local": local, "dur": g.get("duration"), "map": g.get("map"),
            "size": len(mine), "kind": (g.get("kind") or "").replace("rm_", ""), "season": g.get("season"),
            "win": 1 if res == "win" else 0, "mem": mem, "tm": avg_mmr(mine), "om": avg_mmr(opp),
            "oc": [x["civilization"] for x in opp]}
@@ -359,9 +359,129 @@ if len(y) >= 50:
     model["recentTeamMmr"] = round(sum(recent) / len(recent)) if recent else None
 analysis["model"] = model
 
+# ---------------------------------------------------------------- per-game detail
+# Each game's AoE4World summary is fetched once and reduced to a few numbers per player,
+# cached in data/game_metrics.json so later runs only fetch new games.
+M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost"]
+CURVE_MIN = 25
+cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
+cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
+
+
+def reduce_player(p, dur):
+    res = p.get("resources") or {}
+    ts = res.get("timestamps") or []
+
+    def at(key, t):
+        arr = res.get(key) or []
+        if not ts or not arr or t > (dur or 0):
+            return None
+        i = min(len(arr) - 1, max(0, sum(1 for x in ts if x <= t) - 1))
+        return arr[i]
+
+    def total(keys, t):
+        v = [at(k, t) for k in keys]
+        return None if any(x is None for x in v) else round(sum(v))
+
+    vil = [b for b in (p.get("buildOrder") or []) if b.get("type") == "Unit" and re.search(r"/units/villager$", b.get("icon") or "")]
+    fin = sorted(x for b in vil for x in (b.get("finished") or []))
+    des = sorted(x for b in vil for x in (b.get("destroyed") or []))
+
+    def vils(t):
+        if not fin or t > (dur or 0):
+            return None
+        return sum(1 for x in fin if x <= t) - sum(1 for x in des if x <= t)
+
+    acts = p.get("actions") or {}
+    age = lambda k: (acts.get(k) or [None])[0]
+    st = p.get("_stats") or {}
+    rate = ["foodPerMin", "goldPerMin", "woodPerMin", "stonePerMin"]
+    got = ["foodGathered", "goldGathered", "woodGathered", "stoneGathered"]
+    m = {"feudal": age("feudalAge"), "castle": age("castleAge"), "imperial": age("imperialAge"),
+         "v5": vils(300), "v10": vils(600), "v15": vils(900), "v20": vils(1200),
+         "r10": total(rate, 600), "r15": total(rate, 900), "g10": total(got, 600), "g15": total(got, 900),
+         "m10": at("military", 600), "m15": at("military", 900), "apm": p.get("apm"),
+         "kd": round(st["sqkill"] / max(1, st["sqlost"]), 2) if "sqkill" in st and "sqlost" in st else None,
+         "vlost": len(des) if fin else None}
+    return {"m": [m[k] for k in M_KEYS],
+            "cv": [vils(60 * k) for k in range(CURVE_MIN + 1)],
+            "cr": [total(rate, 60 * k) for k in range(CURVE_MIN + 1)],
+            "team": p.get("team"), "res": p.get("result")}
+
+
+fetched = 0
+MAX_FETCH = int(os.environ.get("MAX_SUMMARY_FETCH", "900"))
+for r in reversed(games):          # newest first, so recent games are always covered
+    if str(r["id"]) in cache or fetched >= MAX_FETCH:
+        continue
+    try:
+        s = get(f"/players/{r['pid']}/games/{r['id']}/summary?camelize=true", base="https://aoe4world.com")
+    except Exception as e:
+        print("summary failed", r["id"], e)
+        continue
+    fetched += 1
+    dur = s.get("duration") or r["dur"]
+    cache[str(r["id"])] = {"wr": s.get("winReason"), "p": {str(p["profileId"]): reduce_player(p, dur) for p in s.get("players", [])}}
+    if not FIXTURE:
+        time.sleep(0.5)
+print(f"summaries: fetched {fetched} new, {len(cache)} cached")
+
+
+def med(v):
+    v = [x for x in v if x is not None]
+    return round(statistics.median(v), 1) if v else None
+
+
+ID_BY = {v: k for k, v in BY_ID.items()}
+details = {"keys": M_KEYS, "coverage": [sum(1 for r in games if str(r["id"]) in cache), len(games)], "players": {}}
+for name in NAMES:
+    pid = str(ID_BY[name])
+    rows = []          # (date, win, metrics, opp-average metrics, curves, opp curves)
+    for r in games:
+        c = cache.get(str(r["id"]))
+        if not c or pid not in c["p"]:
+            continue
+        me = c["p"][pid]
+        opp = [v for k, v in c["p"].items() if v.get("team") is not None and v.get("team") != me.get("team")]
+        if not opp:
+            continue
+        oavg = [med([o["m"][i] for o in opp]) for i in range(len(M_KEYS))]
+        rows.append((r["t"].strftime("%Y-%m-%d"), r["win"], me["m"], oavg, me, opp))
+    if len(rows) < 10:
+        continue
+    W = [x for x in rows if x[1]]
+    L = [x for x in rows if not x[1]]
+    table = []
+    for i, k in enumerate(M_KEYS):
+        mw, ml, mo = med([x[2][i] for x in W]), med([x[2][i] for x in L]), med([x[3][i] for x in rows])
+        allv = [x[2][i] for x in rows if x[2][i] is not None]
+        if len(allv) < 10:
+            continue
+        q = statistics.quantiles(allv, n=4) if len(allv) >= 4 else [0, 0, 0]
+        iqr = (q[2] - q[0]) or 1
+        table.append({"k": k, "win": mw, "loss": ml, "opp": mo, "nW": sum(1 for x in W if x[2][i] is not None),
+                      "nL": sum(1 for x in L if x[2][i] is not None), "effect": round(((mw or 0) - (ml or 0)) / iqr, 2) if mw is not None and ml is not None else 0})
+    curve = lambda sub, key: [med([x[4][key][m] for x in sub]) for m in range(CURVE_MIN + 1)]
+    ocurve = lambda key: [med([o[key][m] for x in rows for o in x[5]]) for m in range(CURVE_MIN + 1)]
+    blocks = []
+    for b in range(0, len(rows), 25):
+        chunk = rows[b:b + 25]
+        if len(chunk) < 10:
+            continue
+        idx = {k: i for i, k in enumerate(M_KEYS)}
+        blocks.append([chunk[-1][0], len(chunk), sum(x[1] for x in chunk)] + [med([x[2][idx[k]] for x in chunk]) for k in ("feudal", "castle", "v10", "r10", "apm")])
+    details["players"][name] = {
+        "n": len(rows), "nW": len(W), "nL": len(L), "table": table,
+        "vil": {"win": curve(W, "cv"), "loss": curve(L, "cv"), "opp": ocurve("cv")},
+        "rate": {"win": curve(W, "cr"), "loss": curve(L, "cr"), "opp": ocurve("cr")},
+        "ages": [[x[1], x[2][0], x[2][1]] for x in rows if x[2][0] is not None],
+        "trend": blocks}
+
 # ---------------------------------------------------------------- write
 os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
-for fn, obj in (("summary.json", summary), ("analysis.json", analysis)):
+with open(cache_fn, "w") as f:
+    json.dump(cache, f, separators=(",", ":"))
+for fn, obj in (("summary.json", summary), ("analysis.json", analysis), ("details.json", details)):
     with open(os.path.join(ROOT, "data", fn), "w") as f:
         json.dump(obj, f, separators=(",", ":"), ensure_ascii=False)
 print(f"{len(games)} unique ranked team games; {len(by_sess)} sessions; model on {model['n']} games")
