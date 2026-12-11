@@ -51,9 +51,9 @@ def summary_player(pid, name, civ, team, win, dur, skill):
           {"type": "Age", "icon": "icons/hud/age/age_display_persistent_2", "finished": [feudal], "constructed": [], "destroyed": []}]
     lms = LANDMARK.get(civ)
     if lms:
-        bo.append({"type": "Building", "icon": f"icons/races/{civ}/buildings/building_wonder_age1_{rng.choice(lms[0])}", "constructed": [feudal - 5], "finished": [], "destroyed": []})
+        bo.append({"type": "Building", "icon": f"icons/races/{civ}/buildings/building_wonder_age1_{rng.choice(lms[0])}", "constructed": [feudal], "finished": [], "destroyed": []})
         if castle:
-            bo.append({"type": "Building", "icon": f"icons/races/{civ}/buildings/building_wonder_age2_{rng.choice(lms[1])}", "constructed": [castle - 5], "finished": [], "destroyed": []})
+            bo.append({"type": "Building", "icon": f"icons/races/{civ}/buildings/building-_landmark_age2_{rng.choice(lms[1])}", "constructed": [castle], "finished": [], "destroyed": []})
     if castle:
         bo.append({"type": "Age", "icon": "icons/hud/age/age_display_persistent_3", "finished": [castle], "constructed": [], "destroyed": []})
     opening = OPEN.get(civ) or []

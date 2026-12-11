@@ -314,7 +314,7 @@ details.games{margin-top:14px}details.games summary{cursor:pointer;color:var(--m
 <div id="aBody">
 <div class="grid2" style="margin-top:0">
 <div class="panel"><h3 class="h3">Openings</h3><div class="scroll"><table><thead><tr><th>What you build first</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Feudal</th><th class="n">First army unit</th></tr></thead><tbody id="aOpen"></tbody></table></div><p class="note" id="aOpenNote"></p></div>
-<div class="panel"><h3 class="h3">Landmark picks</h3><div class="scroll"><table><thead><tr><th>Civ</th><th>Age</th><th>Landmark</th><th class="n">Games</th><th class="n">Win rate</th></tr></thead><tbody id="aLm"></tbody></table></div><p class="note">Landmarks picked in 5+ games.</p></div>
+<div class="panel"><h3 class="h3">Landmark picks</h3><div class="scroll"><table><thead><tr><th>Civ</th><th>Age</th><th>Landmark</th><th class="n">Games</th><th class="n">Win rate</th></tr></thead><tbody id="aLm"></tbody></table></div><p class="note">Landmarks built in 5+ games. Age is the age-up the landmark completed; extra means a second landmark built later.</p></div>
 <div class="panel"><h3 class="h3">Your army mix: wins vs losses</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
 <div class="panel"><h3 class="h3">Units you make</h3><div class="scroll"><table><thead><tr><th>Unit</th><th class="n">Per win</th><th class="n">Per loss</th><th class="n">Made in % of wins</th><th class="n">% of losses</th></tr></thead><tbody id="aUnits"></tbody></table></div><p class="note">Average units made per game, whole game.</p></div>
 </div>
@@ -697,7 +697,7 @@ function armies(){
   $('aLead').textContent=`${aP}'s ${o.n} games with a build order on AoE4World (${o.nW} wins, ${o.nL} losses).`+(good.length>1?` Best opening: ${openLabel(good[0][0]).toLowerCase()} (${f1(pct(good[0][2],good[0][1]))} over ${good[0][1]} games). Weakest: ${openLabel(good[good.length-1][0]).toLowerCase()} (${f1(pct(good[good.length-1][2],good[good.length-1][1]))} over ${good[good.length-1][1]}).`:'');
   $('aOpen').innerHTML=o.rows.map(([k,n,w,fe,fm])=>`<tr><td>${esc(openLabel(k))}</td><td class="n">${n}</td><td class="n">${f1(pct(w,n))}</td><td class="n">${mmss(fe)}</td><td class="n">${k==='boom'?'—':mmss(fm)}</td></tr>`).join('')+(o.other[0]?`<tr><td class="mute">Other openings</td><td class="n">${o.other[0]}</td><td class="n">${f1(pct(o.other[1],o.other[0]))}</td><td></td><td></td></tr>`:'');
   $('aOpenNote').textContent='Named after the one or two units made most by 10:00, in games with some army out by 8:00. Openings with fewer than 5 games are grouped as other.';
-  const AGE={1:'Feudal',2:'Castle',3:'Imperial'};
+  const AGE={0:'Extra',1:'Feudal',2:'Castle',3:'Imperial'};
   $('aLm').innerHTML=o.lm.map(([c,a,nm,n,w])=>`<tr><td>${esc(civ(c))}</td><td>${AGE[a]||a}</td><td>${esc(unitN(nm))}</td><td class="n">${n}</td><td class="n">${f1(pct(w,n))}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">None picked 5+ times.</td></tr>';
   const mx=o.mix;$('aMix').innerHTML=`<h4 class="h4" style="margin-top:4px">By 15 minutes</h4>${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}<h4 class="h4">Whole game</h4>${mixRow('Wins',mx.win)}${mixRow('Losses',mx.loss)}`;
   $('aMixNote').textContent=`Share of army units made, by class. The 15-minute rows use games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;

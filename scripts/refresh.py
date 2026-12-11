@@ -371,7 +371,7 @@ analysis["model"] = model
 # cached in data/game_metrics.json so later runs only fetch new games.
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
-CACHE_V = 4          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders)
+CACHE_V = 5          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages)
 DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
@@ -404,8 +404,13 @@ def unit_class(name):
     return "Other"
 
 
-def reduce_bo(p):
-    """Build order reduced to {unit: [made by 8 min, by 10, by 15, total, first time]} and landmarks [[age, name, time]]."""
+LANDMARK_RE = re.compile(r"building[-_]+(?:wonder|landmark)_(?:age\d_)?(.+)$")
+
+
+def reduce_bo(p, ages=()):
+    """Build order reduced to {unit: [made by 8 min, by 10, by 15, total, first time]} and landmarks [[age, name, time]].
+    Landmark icons don't name the age reliably, so a landmark finished within 20 s of an age-up is that age's
+    landmark (1 Feudal, 2 Castle, 3 Imperial); any other landmark gets age 0."""
     units, lms = {}, []
     for b in p.get("buildOrder") or []:
         icon = b.get("icon") or ""
@@ -421,11 +426,13 @@ def reduce_bo(p):
                 u[i] += sum(1 for x in ts if x <= lim)
             u[3] += len(ts)
             u[4] = ts[0] if u[4] is None else min(u[4], ts[0])
-        elif b.get("type") == "Building" and "building_wonder_age" in icon:
-            m = re.search(r"building_wonder_age(\d)_(.+)$", icon.rsplit("/", 1)[-1])
+        elif b.get("type") == "Building":
+            m = LANDMARK_RE.search(icon.rsplit("/", 1)[-1])
             ts = (b.get("constructed") or []) + (b.get("finished") or [])
             if m and ts:
-                lms.append([int(m.group(1)), CIV_SFX.sub("", m.group(2)), min(ts)])
+                t = min(ts)
+                age = next((i + 1 for i, a in enumerate(ages) if a is not None and abs(a - t) <= 20), 0)
+                lms.append([age, CIV_SFX.sub("", m.group(1)), t])
     return {"u": units, "lm": sorted(lms, key=lambda x: x[2])}
 
 
@@ -470,7 +477,7 @@ def reduce_player(p, dur):
     return {"m": [m[k] for k in M_KEYS], "civ": p.get("civilization"), "vd": hist if fin else None,
             "cv": [vils(60 * k) for k in range(CURVE_MIN + 1)],
             "cr": [total(rate, 60 * k) for k in range(CURVE_MIN + 1)],
-            "team": p.get("team"), "res": p.get("result"), "bo": reduce_bo(p)}
+            "team": p.get("team"), "res": p.get("result"), "bo": reduce_bo(p, (age("feudalAge"), age("castleAge"), age("imperialAge")))}
 
 
 fetched = 0
