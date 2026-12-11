@@ -996,6 +996,122 @@ for name in NAMES:
 details["openCivAll"] = oca
 details["marks"] = {str(t): [k for k, *_ in marks_for(t)] for t in WINDOWS}
 
+# ---------------------------------------------------------------- what drives wins (the "Moneyball" analysis)
+# Game-level model: each stat is our team minus the enemy team (per-player averages) at T minutes,
+# with the team MMR gap as a control so a stat only counts for what it adds beyond team strength.
+# Only games still going 2+ minutes after T, so the stat is measured before the game is decided.
+# Importance = rise in cross-validated log-loss when the stat is dropped; 95% CIs from a bootstrap.
+DRIVERS = [("trade", "Villager trade", "villagers"), ("vil", "Villager lead", "villagers"), ("gather", "Gather-rate lead", "per min"),
+           ("army", "Army lead", "military score"), ("feudal", "Feudal Age lead", "seconds")]
+
+
+def game_feats(x, t):
+    ours, theirs = team_split(x)
+    if not ours or not theirs:
+        return None
+    avg = lambda ps, f: (lambda v: None if not v or None in v else sum(v) / len(v))([f(p) for p in ps])
+    d = lambda f: (lambda a, b: None if a is None or b is None else a - b)(avg(ours, f), avg(theirs, f))
+    lost = lambda ps: (lambda v: None if None in v else sum(v))([vlost_by(p, t) for p in ps])
+    lo, lt = lost(ours), lost(theirs)
+    fe = d(lambda p: p["m"][IDX["feudal"]])
+    return {"trade": None if lo is None or lt is None else (lt - lo) / len(ours), "vil": d(lambda p: curve_at(p, "cv", t)),
+            "gather": d(lambda p: curve_at(p, "cr", t)), "army": d(lambda p: army_at(p, t)), "feudal": None if fe is None else -fe}
+
+
+def logit_fit(Xm, ym, lam=1.0):
+    w = np.zeros(Xm.shape[1])
+    pen = np.full(Xm.shape[1], lam)
+    pen[0] = 0
+    for _ in range(60):
+        p = 1 / (1 + np.exp(-Xm @ w))
+        g = Xm.T @ (ym - p) - pen * w
+        H = (Xm * (p * (1 - p))[:, None]).T @ Xm + np.diag(pen)
+        step = np.linalg.solve(H, g)
+        w += step
+        if np.max(np.abs(step)) < 1e-8:
+            break
+    return w
+
+
+def cv_loss(Xm, ym, reps=5):
+    tot, n = 0.0, len(ym)
+    for rep in range(reps):
+        idx = list(range(n))
+        random.Random(100 + rep).shuffle(idx)
+        for f in range(5):
+            te = idx[f::5]
+            tr = [i for i in idx if i not in set(te)]
+            w = logit_fit(Xm[tr], ym[tr])
+            p = np.clip(1 / (1 + np.exp(-Xm[te] @ w)), .01, .99)
+            tot -= float(np.sum(ym[te] * np.log(p) + (1 - ym[te]) * np.log(1 - p)))
+    return tot / (n * reps)
+
+
+def auc(p, ym):
+    pos, neg = p[ym == 1], p[ym == 0]
+    if not len(pos) or not len(neg):
+        return None
+    return float(np.mean([(a > b) + .5 * (a == b) for a in pos for b in neg]))
+
+
+drivers = {}
+feat_rows = []
+for t in (10, 15):
+    rows = []
+    for x in squad_rows:
+        r = x[0]
+        if (r["dur"] or 0) < t * 60 + 120 or not (r["tm"] and r["om"]):
+            continue
+        f = game_feats(x, t)
+        if f and None not in f.values():
+            rows.append((r, f))
+            feat_rows.append({"t": t, "id": r["id"], "map": r["map"], "win": r["win"], "mmr_gap": r["tm"] - r["om"], **f})
+    keys = [k for k, _, _ in DRIVERS]
+    if len(rows) < 60:
+        drivers[str(t)] = {"n": len(rows)}
+        continue
+    raw = np.array([[r["tm"] - r["om"]] + [f[k] for k in keys] for r, f in rows], dtype=float)
+    mu, sd = raw.mean(0), raw.std(0)
+    sd[sd == 0] = 1
+    Z = (raw - mu) / sd
+    yv = np.array([r["win"] for r, _ in rows], dtype=float)
+    X1 = np.hstack([np.ones((len(yv), 1)), Z])
+    full = cv_loss(X1, yv)
+    base = cv_loss(X1[:, :2], yv)                       # intercept + MMR gap only
+    w = logit_fit(X1, yv)
+    rng = np.random.default_rng(7)
+    boots = []
+    for _ in range(300):
+        bi = rng.integers(0, len(yv), len(yv))
+        boots.append(logit_fit(X1[bi], yv[bi]))
+    boots = np.array(boots)
+    feats = []
+    for j, (k, lab, unit) in enumerate(DRIVERS):
+        col = j + 2
+        keep = [c for c in range(X1.shape[1]) if c != col]
+        lo, hi = np.percentile(boots[:, col], [2.5, 97.5])
+        feats.append({"k": k, "label": lab, "unit": unit, "sd": round(float(sd[j + 1]), 1), "or": round(float(np.exp(w[col])), 2),
+                      "orLo": round(float(np.exp(lo)), 2), "orHi": round(float(np.exp(hi)), 2),
+                      "imp": round(cv_loss(X1[:, keep], yv) - full, 4),
+                      "alone": round(auc(Z[:, j + 1], yv) or 0, 3)})
+    p_full = 1 / (1 + np.exp(-X1 @ w))
+    wm = logit_fit(X1[:, :2], yv)
+    drivers[str(t)] = {"n": len(yv), "w": int(yv.sum()), "lossBase": round(base, 4), "lossFull": round(full, 4),
+                       "aucMmr": round(auc(X1[:, :2] @ wm, yv) or 0, 3), "aucFull": round(auc(p_full, yv) or 0, 3),
+                       "mmr": {"sd": round(float(sd[0]), 1), "or": round(float(np.exp(w[1])), 2),
+                               "orLo": round(float(np.exp(np.percentile(boots[:, 1], 2.5))), 2), "orHi": round(float(np.exp(np.percentile(boots[:, 1], 97.5))), 2)},
+                       "features": sorted(feats, key=lambda f: -f["imp"])}
+d10 = drivers.get("10", {}).get("features") or []
+top = [f["k"] for f in d10 if f["or"] > 1 and f["orLo"] > 1][:3]
+top += [f["k"] for f in d10 if f["k"] not in top and f["or"] > 1][:3 - len(top)]
+drivers["top"] = top
+details["drivers"] = drivers
+with open(os.path.join(ROOT, "data", "game_features.csv"), "w") as f_:
+    cols = ["t", "id", "map", "win", "mmr_gap"] + [k for k, _, _ in DRIVERS]
+    f_.write(",".join(cols) + "\n")
+    for row in feat_rows:
+        f_.write(",".join(str(round(row[c], 2)) if isinstance(row[c], float) else str(row[c]) for c in cols) + "\n")
+
 # ---------------------------------------------------------------- since your last session
 last = list(by_sess.values())[-1] if by_sess else []
 if last:
