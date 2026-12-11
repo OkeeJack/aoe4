@@ -111,7 +111,10 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 .filt label.lab,.filt legend{display:block;font-weight:600;font-size:14px;margin:0 0 6px;padding:0}
 .filt fieldset{border:0;margin:0;padding:0}
 .filt select{font:inherit;font-size:17px;min-height:46px;min-width:min(100%,260px);padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick select{font:inherit;font-size:15px;min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:0}
+.pick select:disabled{opacity:.45}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:99px;background:var(--bg);cursor:pointer;font-weight:500}
 .chip:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .chip input{width:18px;height:18px;accent-color:var(--ink);margin:0}
@@ -122,6 +125,7 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
 .pcol{border-top:4px solid;background:var(--bg);border-radius:0 0 8px 8px;padding:10px 12px 12px;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .pcol h4{margin:0 0 8px;font-size:16px}
+.csub{margin:-4px 0 8px;font-size:13px;color:var(--mute)}
 .pcol .row{grid-template-columns:minmax(0,8em) minmax(0,1fr) auto}
 .pcol .v{min-width:0}
 .bm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;margin:0}
@@ -133,14 +137,14 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 <section class="view wrap" id="v-insights" hidden>
 <form class="panel filt" id="inForm">
 <div><label class="lab" for="inMap">Map you're about to play</label><select id="inMap"></select></div>
-<fieldset><legend>Show players</legend><div class="chips" id="inPlayers"></div></fieldset>
+<fieldset><legend>Show players and the civ each is playing</legend><div class="chips" id="inPlayers"></div></fieldset>
 </form>
 <div id="inBody">
 <h2 style="font-size:clamp(28px,3.6vw,40px)" id="inTitle"></h2>
 <p class="lead" id="inLead"></p>
 <div class="ins">
-<div class="panel"><h3>Openings that win here</h3><p class="sub">Your most-played openings on this map, best win rate first (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inOpen"></div></div>
 <div class="panel"><h3>Best civs on this map</h3><p class="sub">Your top 3 civs here by win rate (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inCivs"></div></div>
+<div class="panel"><h3>Openings that win here</h3><p class="sub">Openings for the civ each player picked above, best win rate first (3+ games ahead of 1–2). Greyed under 5 games.</p><div class="cols" id="inOpen"></div></div>
 <div class="panel"><h3>Benchmarks from your wins</h3><p class="sub">Your median in wins on this map, and how often you win when you hit it or miss it. "opp" is the opponents' median.</p><div class="cols" id="inBench"></div></div>
 <div class="panel"><h3>Hit the marks: win rate by how many you hit</h3><p class="sub">Each game scored against the four benchmarks above. A mark you never reached (no Castle Age) counts as missed.</p><div class="cols" id="inMarks"></div></div>
 </div>
@@ -471,17 +475,19 @@ const diffOf=(p,k)=>{const r=D.players[p].diff.find(x=>x[0]===k);return r||[k,0,
 const MAPS_=DT&&DT.maps?Object.keys(DT.maps).sort((a,b)=>DT.maps[b].n-DT.maps[a].n):[];
 const MARKS=(DT&&DT.marks)||['feudal','castle','v10','r10'];
 const MARKLAB={feudal:'Feudal Age by',castle:'Castle Age by',v10:'Villagers at 10 min',r10:'Gather rate at 10 min'};
-$('inPlayers').innerHTML=P.map(p=>`<label class="chip"><input type="checkbox" value="${p}" checked><span class="dot" style="background:${COL[p]}"></span>${esc(p)}</label>`).join('');
+$('inPlayers').innerHTML=P.map(p=>`<div class="pick"><label class="chip"><input type="checkbox" value="${p}" checked><span class="dot" style="background:${COL[p]}"></span>${esc(p)}</label><select id="ic-${p.toLowerCase()}" aria-label="${esc(p)}'s civ">${D.players[p].civ.map(([c,n])=>`<option value="${c}">${esc(civ(c))} (${n})</option>`).join('')}</select></div>`).join('');
 const inBoxes=[...document.querySelectorAll('#inPlayers input')];
+const civSel=p=>$('ic-'+p.toLowerCase());
 $('inMap').innerHTML=MAPS_.map(m=>`<option>${esc(m)}</option>`).join('');
-try{const s=JSON.parse(localStorage.getItem('sq-ins')||'{}');if(s.map&&MAPS_.includes(s.map))$('inMap').value=s.map;if(Array.isArray(s.who)&&s.who.length)inBoxes.forEach(b=>b.checked=s.who.includes(b.value))}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('sq-ins')||'{}');if(s.map&&MAPS_.includes(s.map))$('inMap').value=s.map;if(Array.isArray(s.who)&&s.who.length)inBoxes.forEach(b=>b.checked=s.who.includes(b.value));Object.entries(s.civ||{}).forEach(([p,c])=>{const e=P.includes(p)&&civSel(p);if(e&&[...e.options].some(o=>o.value===c))e.value=c})}catch(e){}
 const bySample=(a,b)=>((a[1]<3)-(b[1]<3))||pct(b[2],b[1])-pct(a[2],a[1]);   // 3+ games first, then best win rate
 const col=(p,body)=>`<div class="pcol" style="border-top-color:${COL[p]}"><h4>${esc(p)}</h4>${body}</div>`;
 const srcNote=(src,n)=>src==='map'?'':`<p class="note" style="margin:4px 0 0">Only ${n} game${n===1?'':'s'} with a summary here, so this uses all maps.</p>`;
 function insights(){
  if(!MAPS_.length){$('inBody').innerHTML='<p class="empty">Matchup insights fill in after the nightly refresh.</p>';return}
  const map=$('inMap').value,who=inBoxes.filter(b=>b.checked).map(b=>b.value);
- try{localStorage.setItem('sq-ins',JSON.stringify({map,who}))}catch(e){}
+ const pc={};P.forEach(p=>{pc[p]=civSel(p).value;civSel(p).disabled=!who.includes(p)});
+ try{localStorage.setItem('sq-ins',JSON.stringify({map,who,civ:pc}))}catch(e){}
  const M_=DT.maps[map],ps=who.filter(p=>M_.players[p]);
  $('inTitle').textContent=map;
  if(!who.length){$('inLead').textContent='Pick at least one player.';['inBench','inMarks','inOpen','inCivs'].forEach(i=>$(i).innerHTML='');return}
@@ -493,8 +499,10 @@ function insights(){
    const h=b.hit,m=b.miss;return `<dt>${esc(MARKLAB[k])}<small>${h[0]?`Hit it: ${f1(pct(h[1],h[0]))} won (${h[0]})`:'Never hit'} · ${m[0]?`missed: ${f1(pct(m[1],m[0]))} (${m[0]})`:'never missed'}</small></dt><dd>${esc(fmtMet(k,b.v))}<small>opp ${esc(fmtMet(k,b.opp))}</small></dd>`}).join('')}</dl>${d.bsrc==='map'?'':`<p class="note" style="margin:4px 0 0">Fewer than 8 wins with a summary here, so these are from your wins on all maps.</p>`}`);
  $('inMarks').innerHTML=cols(d=>{const L={'0-1':'0–1 marks','2-3':'2–3 marks','4':'All 4 marks'};const g=l=>d.marks.find(x=>x[0]===l)||[l,0,0],hi=[g('2-3')[1]+g('4')[1],g('2-3')[2]+g('4')[2]],lo=g('0-1');
    return `${hi[0]>=5?`<p class="big2">${f1(pct(hi[1],hi[0]))}</p><p class="mute" style="margin:0 0 8px;font-size:14px">won when hitting 2 or more marks (${hi[0]} games)${lo[1]?`, vs ${f1(pct(lo[2],lo[1]))} with 0–1`:''}</p>`:'<p class="mute" style="font-size:14px">Fewer than 5 games with 2+ marks hit.</p>'}${d.marks.slice().reverse().map(([l,nn,ww])=>wrRow(L[l],ww,nn,l==='4'?'var(--ok)':l==='0-1'?'var(--bad)':'var(--mute)')).join('')}${srcNote(d.tsrc,d.nS)}`});
- $('inOpen').innerHTML=cols((d,p)=>{const o=d.open.slice(0,5).sort(bySample);return o.length?o.map(([k,nn,ww])=>wrRow(openLabel(k),ww,nn,COL[p])).join(''):'<p class="mute" style="font-size:14px">No build orders on this map yet.</p>'});
- $('inCivs').innerHTML=cols((d,p)=>{const c=d.civs.slice().sort(bySample).slice(0,3);return c.map(([cv,nn,ww])=>wrRow(civ(cv),ww,nn,COL[p])).join('')});
+ $('inOpen').innerHTML=cols((d,p)=>{const c=pc[p],here=(d.openCiv||{})[c]||[],nh=sum(here,r=>r[1]),all=((DT.openCivAll||{})[p]||{})[c]||[];
+   const useAll=nh<5&&all.length,src=useAll?all:here,o=src.slice().sort(bySample).slice(0,5);
+   return `<p class="csub">As ${esc(civ(c))}: ${useAll?`only ${nh} game${nh===1?'':'s'} with a build order here, so these are from all maps`:`${nh} game${nh===1?'':'s'} with a build order here`}</p>`+(o.length?o.map(([k,nn,ww])=>wrRow(openLabel(k),ww,nn,COL[p])).join(''):'<p class="mute" style="font-size:14px">No build orders for this civ yet.</p>')});
+ $('inCivs').innerHTML=cols((d,p)=>{const c=d.civs.slice().sort(bySample).slice(0,3);return c.map(([cv,nn,ww])=>wrRow(civ(cv)+(cv===pc[p]?' ✓':''),ww,nn,COL[p])).join('')});
 }
 $('inForm').addEventListener('change',insights);$('inForm').addEventListener('submit',e=>e.preventDefault());
 

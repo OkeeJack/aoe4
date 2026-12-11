@@ -899,18 +899,32 @@ for m in sorted({r["map"] for r in games if r["map"]}):
             bench, marks = bench_for(a_all, a_all)
             bsrc = "all"
         ops = defaultdict(lambda: [0, 0])
+        ops_civ = defaultdict(lambda: defaultdict(lambda: [0, 0]))
         for x in a_map:
             if x[1].get("bo"):
-                o = ops[opening(x[1]["bo"])]
-                o[0] += 1
-                o[1] += x[0]["win"]
+                lab = opening(x[1]["bo"])
+                for o in (ops[lab], ops_civ[x[1].get("civ")][lab]):
+                    o[0] += 1
+                    o[1] += x[0]["win"]
         entry["players"][name] = {
             "n": len(pg), "w": sum(r["win"] for r in pg), "nS": len(a_map),
             "civs": [[c, n, w] for c, n, w in agg(pg, lambda r: r["civ"])],
             "open": sorted([[k, n, w] for k, (n, w) in ops.items()], key=lambda r: -r[1]),
+            "openCiv": {c: sorted([[k, n, w] for k, (n, w) in v.items()], key=lambda r: -r[1]) for c, v in ops_civ.items() if c},
             "bench": bench, "bsrc": bsrc, "marks": marks, "tsrc": tsrc}
     maps_out[m] = entry
 details["maps"] = maps_out
+# openings by civ on all maps, the fallback when a civ has few games on the chosen map
+oca = {}
+for name in NAMES:
+    m_ = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    for x in summ[name]:
+        if x[1].get("bo") and x[1].get("civ"):
+            o = m_[x[1]["civ"]][opening(x[1]["bo"])]
+            o[0] += 1
+            o[1] += x[0]["win"]
+    oca[name] = {c: sorted([[k, n, w] for k, (n, w) in v.items()], key=lambda r: -r[1]) for c, v in m_.items()}
+details["openCivAll"] = oca
 details["marks"] = [k for k, _ in MARKS]
 
 # ---------------------------------------------------------------- since your last session
