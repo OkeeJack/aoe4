@@ -60,10 +60,9 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 <header class="top">
 <div class="wrap">
 <h1>AoE Moneyball</h1>
-<div class="roster" id="roster"></div>
 <nav class="tabs" id="tabs" aria-label="Main">
+<a href="#summary" data-g="summary">Summary</a>
 <a href="#before" data-g="before">Before Game</a>
-<a href="#review" data-g="review">Review</a>
 <a href="#squad" data-g="squad">Squad</a>
 <a href="#players" data-g="players">Players</a>
 </nav>
@@ -325,6 +324,7 @@ details.games{margin-top:14px}details.games summary{cursor:pointer;color:var(--m
 .mixb i.k0{color:#fff}
 </style>
 <section class="view wrap" id="v-last" hidden style="padding-bottom:0">
+<div class="roster" id="roster"></div>
 <div class="panel lastp">
 <div class="hd"><h2 id="lsHead">Since your last session</h2><span class="mute" id="lsWhen"></span></div>
 <div class="ls" id="lsBody">
@@ -669,7 +669,7 @@ function lastCard(){
  if(!F)fx='<p>Nothing stood out. Keep doing what you did.</p>';
  else if(F.type==='target')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} ${F.inLosses?'in the losses':'last session'}${F.n>1?` (median of ${F.n} games)`:''}, against a target of <b>${esc(fmtMet(F.k,F.ref))}</b>.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
  else if(F.type==='usual')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} last session vs ${esc(fmtMet(F.k,F.ref))} usually.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
- else{const [ty,lab,n,w,an,aw]=F.leak;fx=`<p><b>${esc(lkLabel(ty,lab))}.</b></p><p>${w}–${n-w} there last session, and ${f1(pct(aw,an))} over ${an} games overall: one of your leaks (Review › Leaks).</p>`}
+ else{const [ty,lab,n,w,an,aw]=F.leak;fx=`<p><b>${esc(lkLabel(ty,lab))}.</b></p><p>${w}–${n-w} there last session, and ${f1(pct(aw,an))} over ${an} games overall: one of your leaks (Summary › Leaks).</p>`}
  $('lsFix').innerHTML=fx;
  const gap=v=>v==null?'—':(v>0?'+':'')+Math.round(v);
  $('lsGames').innerHTML=L.games.map(g=>`<tr><td class="num">${esc(g.t)}</td><td>${esc(g.map)} <span class="mute">${g.size}v${g.size}</span></td><td>${esc(Object.entries(g.civ).map(([p,c])=>p+': '+civ(c)).join(', '))}</td><td>${esc(g.oc.map(civ).join(', '))}</td><td class="n">${gap(g.gap)}</td><td class="n">${g.dur?Math.round(g.dur/60)+' min':'—'}</td><td>${g.win?'<b class="up">Win</b>':'<b class="dn">Loss</b>'}</td></tr>`).join('');
@@ -892,20 +892,20 @@ function fill(D,A){
 }
 
 // ---------- routing: four tabs by when you use them, each with sections
-const GROUPS={before:[['insights','Matchup Insights']],review:[['detail','Game detail'],['leaks','Leaks'],['tilt','Tilt check']],
+const GROUPS={summary:[['detail','Game detail'],['leaks','Leaks'],['tilt','Tilt check']],before:[['insights','Matchup Insights']],
  squad:[['deep','Deep dive'],['armies','Openings and armies'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
-const OLDH={insights:'before',planner:'before',predictor:'before',detail:'review',leaks:'review',tilt:'review',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
+const OLDH={insights:'before',planner:'before',predictor:'before',detail:'summary',leaks:'summary',tilt:'summary',review:'summary',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
 const lastSub={};
 function route(){
- let [g,sub]=(location.hash||'#before').slice(1).toLowerCase().split('/');
- if(OLDH[g]){sub=g;g=OLDH[g]}                       // old single-page links (#leaks, #chew...) keep working
- if(!GROUPS[g])g='before';
+ let [g,sub]=(location.hash||'#summary').slice(1).toLowerCase().split('/');
+ if(g==='review')g='summary';else if(OLDH[g]){sub=g;g=OLDH[g]}                       // old single-page links (#leaks, #chew...) keep working
+ if(!GROUPS[g])g='summary';
  if(!GROUPS[g].some(x=>x[0]===sub))sub=lastSub[g]||GROUPS[g][0][0];
  document.querySelector('.subbar').hidden=GROUPS[g].length<2;
  lastSub[g]=sub;
  const isP=g==='players',v=isP?'player':sub;
  ['insights','overview','player','leaks','tilt','detail','deep','armies'].forEach(k=>$('v-'+k).hidden=k!==v);
- $('v-last').hidden=g!=='review';
+ $('v-last').hidden=g!=='summary';
  document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
  if(isP)player(SLUG[sub]);if(v==='overview')drawTl();if(v==='detail')detail();if(v==='deep')deep();if(v==='armies')armies();if(v==='insights')insights();
