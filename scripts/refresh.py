@@ -1166,7 +1166,7 @@ with open(os.path.join(ROOT, "data", "game_features.csv"), "w") as f_:
 # ---------------------------------------------------------------- last 10 games review
 # For each of the last 10 squad games: the three team marks (target = median in wins on that map,
 # or all maps when the map has too few), and per player each stat against their own median in wins.
-REV_KEYS = [("feudal", -1, 0), ("v10", 1, 600), ("r10", 1, 600), ("castle", -1, 0), ("m15", 1, 900), ("vl15", -1, 900), ("kd", 1, 0)]
+REV_KEYS = [("feudal", -1, 0), ("v10", 1, 600), ("r10", 1, 600), ("castle", -1, 0), ("m15", 1, 900), ("vl15", -1, 900)]   # first-15-minute stats you control; K/D left out, it mostly restates the result
 pstat = lambda me, k: vlost_by(me, 15) if k == "vl15" else me["m"][IDX[k]]
 rev_ref = {}
 for name in NAMES:

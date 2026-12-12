@@ -435,17 +435,6 @@ table.g3{max-width:640px}
 <div class="panel sec"><h3 class="h3">How each enemy civ beats you</h3><p class="note" style="margin:0 0 8px">Your players' median gather rate at 10 minutes and unit kills per loss, against the enemy players on that civ in the same games. Green: you're ahead; red: they are.</p><div class="scroll"><table class="sq-mu"><thead><tr><th>Enemy civ</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Gather @10: you vs them</th><th class="n">K/D: you vs them</th><th>Read</th></tr></thead><tbody id="qMu"></tbody></table></div></div>
 </section>
 
-<section class="view wrap" id="v-leaks" hidden>
-<h2 style="font-size:clamp(26px,3.4vw,36px)" id="lkHead"></h2>
-<p class="lead">Each row is a situation where you win less (or more) than your normal <b id="lkBase"></b>, and roughly how many wins that has cost or earned. <b>Clear</b> means unlikely to be chance; <b>Possible</b> is worth testing; <b>Noise-level</b> could easily be luck. All ranked team games since <span id="lkSince"></span>.</p>
-<div class="kpis" id="lkKpis"></div>
-<div class="filters"><label for="lkType">Show</label><select id="lkType"><option value="">All types</option><option>Map</option><option>Civ</option><option>Enemy civ</option><option>Team comp</option><option>Lineup</option><option>Game length</option></select><label class="chk" style="min-height:40px"><input type="checkbox" id="lkNoise">Hide noise-level</label></div>
-<div class="grid2" style="margin-top:0">
-<div class="panel"><h3 class="h3">Costing you wins</h3><div class="scroll"><table><thead><tr><th>Situation</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Wins lost</th><th>Signal</th></tr></thead><tbody id="lkBad"></tbody></table></div></div>
-<div class="panel"><h3 class="h3">Carrying you</h3><div class="scroll"><table><thead><tr><th>Situation</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Wins gained</th><th>Signal</th></tr></thead><tbody id="lkGood"></tbody></table></div></div>
-</div>
-<div class="panel sec"><h3 class="h3">What to change</h3><ul class="tips" id="lkTips"></ul></div>
-</section>
 
 </main>
 
@@ -610,13 +599,6 @@ function player(p){
 // ---------- leaks
 const conf=z=>Math.abs(z)>=2?['real','Clear']:Math.abs(z)>=1?['maybe','Possible']:['noise','Noise-level'];
 const lkLabel=(type,l)=>{if(type==='Civ'){const[p,c]=l.split('|');return p+' on '+civ(c)}if(type==='Enemy civ')return 'Against '+civ(l);if(type==='Map')return 'On '+l;if(type==='Team comp')return 'Comp: '+l;return l};
-function leaks(){const ty=$('lkType').value,hide=$('lkNoise').checked;
- const rows=A.leaks.filter(r=>(!ty||r[0]===ty)&&(!hide||Math.abs(r[6])>=1));
- const tr=r=>{const[c,lab]=conf(r[6]);return `<tr><td>${esc(lkLabel(r[0],r[1]))}<br><small class="mute">${esc(r[0])}</small></td><td class="n">${r[2]}</td><td class="n">${f1(pct(r[3],r[2]))}</td><td class="n">${Math.abs(r[5]).toFixed(1)}</td><td><span class="badge ${c}">${lab}</span></td></tr>`};
- const bad=rows.filter(r=>r[5]>0),good=rows.filter(r=>r[5]<0).sort((a,b)=>a[5]-b[5]);
- $('lkBad').innerHTML=bad.map(tr).join('')||'<tr><td colspan="5" class="mute">Nothing in this view.</td></tr>';
- $('lkGood').innerHTML=good.map(tr).join('')||'<tr><td colspan="5" class="mute">Nothing in this view.</td></tr>';}
-$('lkType').addEventListener('change',leaks);$('lkNoise').addEventListener('change',leaks);leaks();
 
 // ---------- tilt
 const base=pct(A.base[1],A.base[0]);
@@ -633,7 +615,7 @@ function recent(){
  $('rLead').innerHTML=`<b>${w}–${G.length-w}</b> over your last ${G.length} games. ${scored.length?`You hit all three team marks in <b>${allHit.length}</b> of ${scored.length} games with a summary${allHit.length?` and won ${allHit.filter(g=>g.win).length} of them`:''}.`:''}`;
  // patterns: per player, the misses that repeat in losses and the strengths that repeat in wins
  $('rPat').innerHTML=P.filter(p=>G.some(g=>g.players[p])).map(p=>col(p,(()=>{const mine=G.filter(g=>g.players[p]),L=mine.filter(g=>!g.win),W=mine.filter(g=>g.win);
-   const count=(gs,sign)=>{const c={};gs.forEach(g=>g.players[p].stats.forEach(([k,v,ref,z])=>{if(sign*z>=.3)c[k]=(c[k]||0)+1}));return Object.entries(c).sort((a,b)=>b[1]-a[1])};
+   const count=(gs,sign)=>{const c={};gs.forEach(g=>g.players[p].stats.filter(x=>x[0]!=='kd').forEach(([k,v,ref,z])=>{if(sign*z>=.3)c[k]=(c[k]||0)+1}));return Object.entries(c).sort((a,b)=>b[1]-a[1])};
    const bad=count(L,-1)[0],good=count(W,1)[0];
    return `<p class="mute" style="margin:0 0 8px;font-size:13px">${mine.length} of the 10 games · ${W.length}–${L.length}</p>`+
     (bad&&bad[1]>=2?`<p class="pw dn2"><b>Keeps going wrong:</b> ${esc(MET[bad[0]][0].toLowerCase())} below your wins in ${bad[1]} of ${L.length} losses. ${esc(TIP[bad[0]]||'')}</p>`:L.length?'<p class="pw">No miss repeats across the losses.</p>':'')+
@@ -642,7 +624,7 @@ function recent(){
   const marks=T?TK.map(k=>{const [v,tg,h]=T[k]||[];return `<span class="mk3c ${h?'hit':'miss'}" title="${esc(`${R3L[k]||k} at ${t} min: ${s3(k,v)} vs target ${s3(k,tg)}`)}">${h?'✓':'✗'} ${esc(R3L[k]||k)}</span>`}).join(''):'<span class="mute">No summary</span>';
   const body=!g.sum?'<p class="mute">AoE4World has no summary for this game, so there are no stats to review.</p>':
    `<table class="mk g3"><thead><tr><th>Team marks</th>${['10','15'].filter(x=>g.three[x]).map(x=>`<th>${x} min</th>`).join('')}</tr></thead><tbody>${TK.map(k=>`<tr><td>${esc(DT.threeLabels[k])}</td>${['10','15'].filter(x=>g.three[x]).map(x=>{const [v,tg,h]=g.three[x][k]||[];return `<td><b class="${h?'up':'dn'}">${s3(k,v)}</b> <small class="mute">target ${s3(k,tg)}</small></td>`}).join('')}</tr>`).join('')}</tbody></table>`+
-   `<div class="cols" style="margin-top:12px">${Object.entries(g.players).map(([p,d])=>{const st=d.stats.slice(),right=st.filter(s=>s[3]>=.3).sort((a,b)=>b[3]-a[3]).slice(0,3),wrong=st.filter(s=>s[3]<=-.3).sort((a,b)=>a[3]-b[3]).slice(0,3);
+   `<div class="cols" style="margin-top:12px">${Object.entries(g.players).map(([p,d])=>{const st=d.stats.filter(x=>x[0]!=='kd'),right=st.filter(s=>s[3]>=.3).sort((a,b)=>b[3]-a[3]).slice(0,3),wrong=st.filter(s=>s[3]<=-.3).sort((a,b)=>a[3]-b[3]).slice(0,3);
      return col(p,`<p class="mute" style="margin:-4px 0 8px;font-size:13px">${esc(civ(d.civ))}${d.open?' · '+esc(openLabel(d.open)):''}</p><p class="rw up2"><b>Went right</b></p>${right.length?`<ul class="rl">${right.map(([k,v,ref])=>`<li>${statTxt(k,v,ref)}</li>`).join('')}</ul>`:'<p class="mute rl0">Nothing above your usual wins.</p>'}<p class="rw dn2"><b>Went wrong</b></p>${wrong.length?`<ul class="rl">${wrong.map(([k,v,ref])=>`<li>${statTxt(k,v,ref)}</li>`).join('')}</ul>`:'<p class="mute rl0">Nothing below your usual wins.</p>'}`)}).join('')}</div>`;
   return `<details class="panel gcard"${i===0?' open':''}><summary><span class="res ${g.win?'w':'l'}">${g.win?'W':'L'}</span><span class="gm"><b>${esc(g.map)}</b> <span class="mute">${g.size}v${g.size} · ${g.dur?Math.round(g.dur/60)+' min':'—'} · ${esc(dayTxt(g.date,g.t))}${g.gap!=null?` · MMR ${g.gap>0?'+':''}${Math.round(g.gap)}`:''}</span><br><small>${esc(Object.entries(g.civ).map(([p,c])=>p+': '+civ(c)).join(' · '))} <span class="mute">vs ${esc(g.oc.map(civ).join(', '))}</span></small></span><span class="mk3s">${marks}</span></summary>${body}</details>`}).join('');
 }
@@ -680,7 +662,7 @@ function lastCard(){
  if(!F)fx='<p>Nothing stood out. Keep doing what you did.</p>';
  else if(F.type==='target')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} ${F.inLosses?'in the losses':'last session'}${F.n>1?` (median of ${F.n} games)`:''}, against a target of <b>${esc(fmtMet(F.k,F.ref))}</b>.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
  else if(F.type==='usual')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} last session vs ${esc(fmtMet(F.k,F.ref))} usually.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
- else{const [ty,lab,n,w,an,aw]=F.leak;fx=`<p><b>${esc(lkLabel(ty,lab))}.</b></p><p>${w}–${n-w} there last session, and ${f1(pct(aw,an))} over ${an} games overall: one of your leaks (Summary › Leaks).</p>`}
+ else{const [ty,lab,n,w,an,aw]=F.leak;fx=`<p><b>${esc(lkLabel(ty,lab))}.</b></p><p>${w}–${n-w} there last session, and ${f1(pct(aw,an))} over ${an} games overall: one of your weakest spots.</p>`}
  $('lsFix').innerHTML=fx;
  const gap=v=>v==null?'—':(v>0?'+':'')+Math.round(v);
  $('lsGames').innerHTML=L.games.map(g=>`<tr><td class="num">${esc(g.t)}</td><td>${esc(g.map)} <span class="mute">${g.size}v${g.size}</span></td><td>${esc(Object.entries(g.civ).map(([p,c])=>p+': '+civ(c)).join(', '))}</td><td>${esc(g.oc.map(civ).join(', '))}</td><td class="n">${gap(g.gap)}</td><td class="n">${g.dur?Math.round(g.dur/60)+' min':'—'}</td><td>${g.win?'<b class="up">Win</b>':'<b class="dn">Loss</b>'}</td></tr>`).join('');
@@ -823,30 +805,11 @@ function fill(D,A){
  $('pulled').textContent=D.pulled_at;
  const agg=(k)=>{let n=0,w=0;['chew','Rosemite','jMulla'].forEach(p=>{const r=D.players[p].diff.find(x=>x[0]===k);if(r){n+=r[1];w+=r[2]}});return f1(pct(w,n))};
 
- // leaks
- const L=A.leaks,base=pct(A.base[1],A.base[0]);$('lkBase').textContent=f1(base);$('lkSince').textContent=fmtDY(P.map(p=>D.players[p].first).sort()[0]);
- const clearBad=L.filter(r=>r[5]>0&&r[6]<=-2),clearGood=L.filter(r=>r[5]<0&&r[6]>=2);
- const nm=r=>r[0]==='Map'?r[1]:r[0]==='Enemy civ'?'Facing '+civ(r[1]):lkLabel(r[0],r[1]);
- $('lkHead').textContent=clearBad.length?`${clearBad.map(nm).join(' and ')} ${clearBad.length>1?'are the clear leaks':'is the one clear leak'}. The rest are hints.`:'Nothing clears the bar for a real leak yet. These are hints.';
- const bad=L.filter(r=>r[5]>0).sort((a,b)=>b[5]-a[5]),good=L.filter(r=>r[5]<0).sort((a,b)=>a[5]-b[5]);
- const k=[];if(bad[0])k.push([`−${bad[0][5].toFixed(1)}`,`wins lost ${lkLabel(bad[0][0],bad[0][1]).replace(/^On /,'on ').replace(/^Against /,'against ')}, ${bad[0][2]} games (${f1(pct(bad[0][3],bad[0][2]))})`]);
- if(good[0])k.push([`+${(-good[0][5]).toFixed(1)}`,`wins gained ${lkLabel(good[0][0],good[0][1]).replace(/^On /,'on ').replace(/^Against /,'against ')}, ${good[0][2]} games (${f1(pct(good[0][3],good[0][2]))})`]);
- if(bad[1])k.push([`−${bad[1][5].toFixed(1)}`,`wins lost ${lkLabel(bad[1][0],bad[1][1]).replace(/^On /,'on ').replace(/^Against /,'against ')}, ${bad[1][2]} games (${f1(pct(bad[1][3],bad[1][2]))})`]);
- $('lkKpis').innerHTML=k.map(([a,b])=>`<div class="kpi"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
- const tips=[];
- const badMaps=bad.filter(r=>r[0]==='Map'&&r[6]<=-1&&r[2]>=12);
- if(badMaps.length)tips.push(`<b>Veto ${esc(badMaps[0][1])}.</b> ${badMaps[0][3]} wins in ${badMaps[0][2]} games (${f1(pct(badMaps[0][3],badMaps[0][2]))}).${badMaps.length>1?' Next in line: '+esc(badMaps.slice(1,3).map(r=>r[1]).join(' and '))+'.':''}`);
- P.forEach(p=>{const cs=D.players[p].civ.filter(c=>c[1]>=20);if(cs.length<2)return;const most=cs[0];const best=cs.filter(c=>c[1]>=40).sort((a,b)=>pct(b[2],b[1])-pct(a[2],a[1]))[0]||most;
-  if(best[0]!==most[0]&&pct(best[2],best[1])-pct(most[2],most[1])>=5)tips.push(`<b>${esc(p)}: lean on ${esc(civ(best[0]))} over ${esc(civ(most[0]))}.</b> ${f1(pct(best[2],best[1]))} over ${best[1]} games versus ${f1(pct(most[2],most[1]))} over ${most[1]}. Not proven, but cheap to test.`);
-  const weak=cs.filter(c=>c!==most&&pct(most[2],most[1])-pct(c[2],c[1])>=3&&c[1]>=30);weak.forEach(c=>tips.push(`<b>${esc(p)}: stay on ${esc(civ(most[0]))} rather than ${esc(civ(c[0]))}.</b> ${f1(pct(most[2],most[1]))} versus ${f1(pct(c[2],c[1]))} over ${c[1]} games.`))});
- const en=L.filter(r=>r[0]==='Enemy civ'&&r[5]>0&&r[2]>=40).sort((a,b)=>pct(a[3],a[2])-pct(b[3],b[2])).slice(0,2);
- if(en.length)tips.push(`<b>Have a plan for ${esc(en.map(r=>civ(r[1])).join(' and '))}.</b> Your worst common enemy civs (${esc(en.map(r=>f1(pct(r[3],r[2]))).join(' and '))}). Agree on a response before you queue.`);
- $('lkTips').innerHTML=tips.map(x=>`<li>${x}</li>`).join('')||'<li>No clear changes yet.</li>';
 
 }
 
 // ---------- routing: four tabs by when you use them, each with sections
-const GROUPS={summary:[['recent','Last 10 games'],['leaks','Leaks']],before:[['insights','Matchup Insights']],
+const GROUPS={summary:[['recent','Last 10 games']],before:[['insights','Matchup Insights']],
  squad:[['deep','Deep dive'],['armies','Openings and armies'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
 const OLDH={insights:'before',planner:'before',predictor:'before',recent:'summary',detail:'summary',leaks:'summary',tilt:'summary',review:'summary',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
 const lastSub={};
@@ -859,7 +822,7 @@ function route(){
  document.querySelector('.subbar').hidden=GROUPS[g].length<2;
  lastSub[g]=sub;
  const isP=g==='players',v=isP?'player':sub;
- ['insights','overview','player','leaks','recent','deep','armies'].forEach(k=>$('v-'+k).hidden=k!==v);
+ ['insights','overview','player','recent','deep','armies'].forEach(k=>$('v-'+k).hidden=k!==v);
  $('v-last').hidden=g!=='summary';
  document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
