@@ -776,8 +776,7 @@ for name in NAMES:
                   "win": mw, "loss": ml, "opp": med([o for _, o in vs]), "squad": med(others), "iqr": round(iqr, 1),
                   "beat": round(100 * beat / nb, 1) if nb else None, "beatN": nb, "beatZ": round(bz, 2),
                   "imp": None if imp is None else round(imp, 3), "impZ": None if imp is None or not ise else round(imp / ise, 2),
-                  "atW": [len(at), sum(at)], "belowW": [len(below), sum(below)], "bins": bins, "cls": cls,
-                  "_s": [[r["local"].strftime("%Y-%m-%d"), r["win"], v] for r, v, _ in rs]}
+                  "atW": [len(at), sum(at)], "belowW": [len(below), sum(below)], "bins": bins, "cls": cls}
     # chart the stats that predict wins most (one per family; APM left out, it isn't a thing to practise)
     ranked = sorted([k for k in out if k != "apm" and out[k]["impZ"] is not None], key=lambda k: -out[k]["impZ"])
     keys, fams = [], set()
@@ -844,10 +843,6 @@ for name in NAMES:
             t["why"] = {"cls": st_["cls"], "beat": st_["beat"], "beatN": st_["beatN"], "impZ": st_["impZ"], "atW": st_["atW"], "belowW": st_["belowW"]}
         if not t.get("hit") and t["k"] in sc["stats"] and t["k"] not in sc["charts"] and len(sc["charts"]) < SC_CHARTS:
             sc["charts"].append(t["k"])
-    for k, st_ in sc["stats"].items():
-        s_ = st_.pop("_s")
-        if k in sc["charts"]:
-            st_["series"] = s_
 details["scout"] = {"z": SC_Z, "min": SC_MIN, "players": scout}
 details["recentN"] = RECENT
 

@@ -256,7 +256,6 @@ td.lo{color:var(--mute)}
 </div>
 <p class="note" id="pvSwNote"></p>
 <div class="panel sec"><h3 class="h3">The three stats that matter most</h3><p class="lead" id="pvTopLead"></p><div class="grid3" id="pvTop"></div><p class="note" id="pvTblNote"></p></div>
-<div class="panel sec"><h3 class="h3">What wins for you, over time</h3><p class="lead" id="pvWinLead"></p><div id="pvWin"></div></div>
 <div class="panel sec"><h3 class="h3">Working on</h3><div class="fcs" id="pvFocus"></div></div>
 <div class="grid3 sec">
 <div class="panel"><h3 class="h3">Civs played</h3><div id="pvCiv"></div></div>
@@ -270,14 +269,6 @@ td.lo{color:var(--mute)}
 .sw b{display:block}.sw p{margin:2px 0 0;font-size:14px;color:var(--mute)}
 .sc-t td.n,.sc-t th.n{text-align:right}
 .sc-t tr.up td:first-child{box-shadow:inset 3px 0 var(--ok)}.sc-t tr.dn td:first-child{box-shadow:inset 3px 0 var(--bad)}
-.wc{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
-.wc:first-child{border-top:0;margin-top:0;padding-top:0}
-.wc h4{font-size:16px;margin:0 0 2px}
-.wc .wsub{margin:0 0 10px;font-size:14px;color:var(--mute)}
-.wc .fig{height:230px}
-.wc .grid2{margin-top:10px}
-.wc .fig.sm{height:170px}
-.wc h5{font-size:13px;font-weight:600;margin:0 0 4px;color:var(--ink)}
 .lg{display:inline-flex;align-items:center;gap:6px}
 .lg i{display:inline-block;width:9px;height:9px;border-radius:50%}
 .lg i.ln{width:16px;height:2px;border-radius:1px}
@@ -638,7 +629,6 @@ function player(p){
  $('pvWk').innerHTML=nS?(wk.length?wk.slice(0,4).map(([k,st])=>swItem(k,st,'dn')).join(''):`<p class="mute" style="margin:0 0 12px">No early stat loses to the enemy team often enough to rule out chance.</p>`+(gap[0]?`<p class="mute" style="margin:0 0 6px;font-size:13px">Biggest gap to your level in wins:</p>`+(([k,st])=>{const [ra,rb]=atRate(st);return `<div class="sw dn"><b>${esc(MET[k][0])}</b><p>${esc(fmtMet(k,st.now))} over your last ${DT.recentN||20} games; ${esc(fmtMet(k,st.win))} in wins. You win ${ra.toFixed(0)}% at ${esc(lvlTxt(k,st))}, ${rb.toFixed(0)}% below.</p></div>`})(gap[0]):'')):'';
  $('pvSwNote').textContent=nS?`Strength or weakness: how often you beat the enemy team's median in the same game (same lobby, so similar rating), when that's far enough from 50% not to be chance. Related stats (gather rate at 10 and 15 min, say) are shown once.`:'';
  drawTop(p);
- drawWin(p);
  $('pvFocus').innerHTML=focusCards(p);
  const maxG=Math.max(...d.civ.map(x=>x[1]));
  $('pvCiv').innerHTML=d.civ.filter(x=>x[1]>=3).map(([cv,n,w])=>`<div class="row"><span>${esc(civ(cv))}</span><span class="bar"><i style="width:${(100*n/maxG).toFixed(1)}%;background:${c}"></i></span><span class="v">${n} <small>games ·</small> ${f1(pct(w,n))}</span></div>`).join('')+'<p class="note">Bar: games played. None of these win rates is clearly different from your usual unless it shows under Matchups that stand out.</p>';
@@ -670,75 +660,7 @@ function dotChart(el,k,st,c){
   g+=`<text x="${x(v)+10}" y="${y+4}"${kind===1?' style="fill:var(--ink);font-weight:600"':''}>${esc(fmtMet(k,v))}</text>`});
  el.innerHTML=`<svg role="img" aria-label="${esc(MET[k][0])}: ${R.map(r=>r[0]+' '+fmtMet(k,r[1])).join(', ')}">${g}</svg>`;
 }
-// ---------- what wins for you: trend, win rate by range, weekly share at your win level
-const rollMed=(v,w)=>v.map((_,i)=>{const s=v.slice(Math.max(0,i-w+1),i+1).slice().sort((a,b)=>a-b);return i+1<Math.min(w,8)?null:s.length%2?s[(s.length-1)/2]:(s[s.length/2-1]+s[s.length/2])/2});
-const ROLL=15;
-function drawWin(p){
- const SC=scOf(p),keys=(SC.charts||[]).filter(k=>SC.stats[k]&&SC.stats[k].series),F=((DT&&DT.focus)||{})[p]||[];
- if(!keys.length){$('pvWinLead').textContent='Fills in once there are 30+ games with a summary.';$('pvWin').innerHTML='';return}
- $('pvWinLead').innerHTML=`The stats that predict your wins most once rating gap is accounted for${F.some(t=>!t.hit&&keys.includes(t.k))?', plus anything you’re working on':''}. Higher on the chart is always better.`;
- $('pvWin').innerHTML=keys.map((k,i)=>{const st=SC.stats[k],[ra,rb]=atRate(st),tg=F.find(t=>!t.hit&&t.k===k);
-  return `<div class="wc"><h4>${esc(MET[k][0])}</h4><p class="wsub">You win <b>${ra.toFixed(0)}%</b> of games at ${esc(lvlTxt(k,st))} (your median in wins) and <b>${rb.toFixed(0)}%</b> below. Last ${DT.recentN||20} games: ${esc(fmtMet(k,st.now))}.</p>
-  <div class="legend"><span class="lg"><i style="background:var(--ok)"></i>Won</span><span class="lg"><i style="background:var(--bad)"></i>Lost</span><span class="lg"><i class="ln" style="background:var(--ink)"></i>${ROLL}-game median</span><span class="lg"><i class="bd"></i>Your level in wins</span>${tg?'<span class="lg"><i class="tg"></i>Target</span>':''}</div>
-  <div class="fig" id="wt${i}"></div>
-  <div class="grid2"><div><h5>Win rate by range</h5><div class="fig sm" id="wb${i}"></div></div><div><h5>Games at your level in wins, by week</h5><div class="fig sm" id="ww${i}"></div></div></div></div>`}).join('');
- keys.forEach((k,i)=>{const st=SC.stats[k],tg=F.find(t=>!t.hit&&t.k===k);trendChart($('wt'+i),k,st,COL[p],tg?tg.target:null);binChart($('wb'+i),k,st);weekChart($('ww'+i),k,st)});
-}
-function hoverTip(el,n,xOf,html,M,W,H){
- const tt=el.querySelector('.tt'),gd=el.querySelector('.gd'),hit=el.querySelector('.hit');
- hit.addEventListener('pointermove',e=>{const bx=el.getBoundingClientRect(),px=e.clientX-bx.left;let i=0,bd=1e9;for(let j=0;j<n;j++){const dd=Math.abs(xOf(j)-px);if(dd<bd){bd=dd;i=j}}
-  if(gd){gd.setAttribute('x1',xOf(i));gd.setAttribute('x2',xOf(i));gd.setAttribute('visibility','visible')}
-  tt.innerHTML=html(i);tt.hidden=false;tt.style.left=Math.max(0,Math.min(xOf(i)+12,W-190))+'px';tt.style.top='4px'});
- hit.addEventListener('pointerleave',()=>{tt.hidden=true;if(gd)gd.setAttribute('visibility','hidden')});
-}
-function trendChart(el,k,st,c,target){
- const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:58,r:14,t:10,b:26};
- const S=st.series,n=S.length,vals=S.map(x=>x[2]),d=st.dir,rm=rollMed(vals,ROLL);
- const so=vals.slice().sort((a,b)=>a-b);let lo=so[Math.floor(n*.02)],hi=so[Math.ceil(n*.98)-1];[st.win,target].forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}});
- const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
- const x=i=>M.l+(n<2?.5:i/(n-1))*(W-M.l-M.r),y=v=>{const t=(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo);return d>0?H-M.b-t*(H-M.t-M.b):M.t+t*(H-M.t-M.b)};
- let g='';
- const yb=y(st.win);g+=`<rect x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${Math.max(0,yb-M.t).toFixed(1)}" fill="color-mix(in srgb,var(--ok) 12%,transparent)"/><line x1="${M.l}" x2="${W-M.r}" y1="${yb}" y2="${yb}" stroke="var(--ok)" stroke-opacity=".5"/>`;
- const tk=[0,.5,1].map(t=>lo+pad+t*(hi-lo-2*pad));tk.forEach(v=>g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-8}" y="${y(v)+4}" text-anchor="end">${esc(fmtMet(k,v))}</text>`);
- const nt=W<520?3:5;for(let j=0;j<nt;j++){const i=Math.round(j*(n-1)/(nt-1));const [yy,mm]=S[i][0].split('-').map(Number);g+=`<text x="${x(i)}" y="${H-6}" text-anchor="${j===0?'start':j===nt-1?'end':'middle'}">${MON[mm-1]} ’${String(yy).slice(2)}</text>`}
- g+=S.map((s,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(s[2]).toFixed(1)}" r="3.5" fill="${s[1]?'var(--ok)':'var(--bad)'}" fill-opacity=".45"/>`).join('');
- if(target!=null)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(target)}" y2="${y(target)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-M.r}" y="${y(target)-5}" text-anchor="end" style="fill:var(--ink)">Target ${esc(fmtMet(k,target))}</text>`;
- let pth='',pen=false;rm.forEach((v,i)=>{if(v==null){pen=false;return}pth+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});
- g+=`<path d="${pth}" fill="none" stroke="var(--panel)" stroke-width="5"/><path d="${pth}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
- g+=`<line class="gd" y1="${M.t}" y2="${H-M.b}" stroke="var(--mute)" visibility="hidden"/><rect class="hit" x="${M.l}" y="0" width="${W-M.l-M.r}" height="${H}" fill="transparent"/>`;
- el.innerHTML=`<svg role="img" aria-label="${esc(MET[k][0])} in each game over time, won and lost games, with the ${ROLL}-game median">${g}</svg><div class="tt" hidden></div>`;
- hoverTip(el,n,x,i=>`<b>${esc(fmtDY(S[i][0]))}</b> · ${S[i][1]?'Won':'Lost'}<div>${esc(MET[k][0])}: ${esc(fmtMet(k,S[i][2]))}</div><div>${ROLL}-game median: ${rm[i]==null?'—':esc(fmtMet(k,rm[i]))}</div>`,M,W,H);
-}
-function binChart(el,k,st){
- const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:36,r:6,t:18,b:34};
- const B=st.bins||[];if(B.length<2){el.innerHTML='<p class="empty">Not enough games yet.</p>';return}
- const n=B.length,bw=(W-M.l-M.r)/n,y=v=>H-M.b-v/100*(H-M.t-M.b);let g='';
- [0,50,100].forEach(v=>g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"${v===50?' stroke-dasharray="4 4" stroke="var(--mute)"':''}/><text x="${M.l-6}" y="${y(v)+4}" text-anchor="end">${v}%</text>`);
- const short=v=>{const t=fmtMet(k,v);return t.replace('/min','')};
- B.forEach(([a0,b0,nn,w],i)=>{const a=Math.min(a0,b0),b=Math.max(a0,b0);const r=pct(w,nn),bx=M.l+bw*i+Math.min(6,bw*.12),wd=bw-2*Math.min(6,bw*.12),top=y(r),h=H-M.b-top,rr=Math.min(4,wd/2,h);
-  g+=`<path d="M${bx},${H-M.b}V${top+rr}Q${bx},${top} ${bx+rr},${top}H${bx+wd-rr}Q${bx+wd},${top} ${bx+wd},${top+rr}V${H-M.b}Z" fill="${r>=50?'var(--ok)':'var(--bad)'}" fill-opacity=".75"/>`;
-  g+=`<text x="${bx+wd/2}" y="${top-5}" text-anchor="middle" style="fill:var(--ink)">${r.toFixed(0)}%</text><text x="${bx+wd/2}" y="${H-M.b+15}" text-anchor="middle">${esc(short(a))}${a!==b?'–':''}</text><text x="${bx+wd/2}" y="${H-M.b+29}" text-anchor="middle">${a!==b?esc(short(b)):''}</text>`});
- g+=`<rect class="hit" x="${M.l}" y="0" width="${W-M.l-M.r}" height="${H}" fill="transparent"/>`;
- el.innerHTML=`<svg role="img" aria-label="Win rate by range of ${esc(MET[k][0].toLowerCase())}, worst fifth of games to best">${g}</svg><div class="tt" hidden></div>`;
- hoverTip(el,n,i=>M.l+bw*(i+.5),i=>{const [a0,b0,nn,w]=B[i],a=Math.min(a0,b0),b=Math.max(a0,b0);return `<b>${esc(fmtMet(k,a))} to ${esc(fmtMet(k,b))}</b><div>${w}–${nn-w} in ${nn} games, ${pct(w,nn).toFixed(0)}% won</div>`},M,W,H);
-}
-function weekChart(el,k,st){
- const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:36,r:6,t:18,b:22};
- const wk={};st.series.forEach(([ds,win,v])=>{const [yy,mm,dd]=ds.split('-').map(Number),dt=new Date(Date.UTC(yy,mm-1,dd));dt.setUTCDate(dt.getUTCDate()-((dt.getUTCDay()+6)%7));const key=dt.toISOString().slice(0,10);
-  (wk[key]=wk[key]||{n:0,at:0,w:0});wk[key].n++;wk[key].w+=win;if((v-st.win)*st.dir>=0)wk[key].at++});
- const R=Object.entries(wk).filter(([,o])=>o.n>=3).sort((a,b)=>a[0]<b[0]?-1:1).slice(-12);
- if(R.length<2){el.innerHTML='<p class="empty">Needs a few weeks with 3+ games.</p>';return}
- const n=R.length,bw=(W-M.l-M.r)/n,y=v=>H-M.b-v/100*(H-M.t-M.b);let g='';
- [0,50,100].forEach(v=>g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-6}" y="${y(v)+4}" text-anchor="end">${v}%</text>`);
- const every=Math.ceil(n/(W<420?4:6));
- R.forEach(([ds,o],i)=>{const r=pct(o.at,o.n),gap=Math.min(4,bw*.15),bx=M.l+bw*i+gap,wd=bw-2*gap,top=y(Math.max(r,1)),h=H-M.b-top,rr=Math.min(4,wd/2,h);
-  g+=`<path d="M${bx},${H-M.b}V${top+rr}Q${bx},${top} ${bx+rr},${top}H${bx+wd-rr}Q${bx+wd},${top} ${bx+wd},${top+rr}V${H-M.b}Z" fill="var(--ink)" fill-opacity=".55"/>`;
-  if((n-1-i)%every===0){const [,mm,dd]=ds.split('-').map(Number);g+=`<text x="${bx+wd/2}" y="${H-6}" text-anchor="middle">${MON[mm-1]} ${dd}</text>`}});
- g+=`<rect class="hit" x="${M.l}" y="0" width="${W-M.l-M.r}" height="${H}" fill="transparent"/>`;
- el.innerHTML=`<svg role="img" aria-label="Share of games each week at or better than your level in wins for ${esc(MET[k][0].toLowerCase())}">${g}</svg><div class="tt" hidden></div>`;
- hoverTip(el,n,i=>M.l+bw*(i+.5),i=>{const [ds,o]=R[i];return `<b>Week of ${esc(fmtDY(ds))}</b><div>${o.at} of ${o.n} games at ${esc(lvlTxt(k,st))}</div><div>Record ${o.w}–${o.n-o.w}</div>`},M,W,H);
-}
-let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(!$('v-player').hidden){const h=(location.hash.split('/')[1]||'').toLowerCase();if(SLUG[h]){drawWin(SLUG[h]);drawTop(SLUG[h])}}},150)});
+let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(!$('v-player').hidden){const h=(location.hash.split('/')[1]||'').toLowerCase();if(SLUG[h])drawTop(SLUG[h])}},150)});
 
 // ---------- leaks
 const conf=z=>Math.abs(z)>=2?['real','Clear']:Math.abs(z)>=1?['maybe','Possible']:['noise','Noise-level'];
