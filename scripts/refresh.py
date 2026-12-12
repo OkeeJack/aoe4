@@ -681,7 +681,7 @@ def quarter(d):
     return f"{d.year} Q{(d.month - 1) // 3 + 1}"
 
 
-OT_KEYS = ["r10", "r15", "v10", "v15", "m15", "feudal", "castle", "imperial", "kills", "kd", "vlost"]
+OT_KEYS = ["r15", "v15", "kills", "vlost", "kd", "feudal"]
 OT_FROM = 2024   # quarters before this year are left out of the head to head charts
 qrows = defaultdict(lambda: defaultdict(list))
 for r in games:
@@ -695,7 +695,7 @@ for r in games:
 qs = sorted((q for q in qrows if int(q[:4]) >= OT_FROM), key=lambda q: (int(q[:4]), int(q[-1])))
 
 
-def qmed(rows, k):   # median of the games that have this stat (Imperial is only reached in some), 5+ needed
+def qmed(rows, k):   # median of the games that have this stat, 5+ needed
     v = [m[M_KEYS.index(k)] for m in rows if m[M_KEYS.index(k)] is not None]
     return med(v) if len(v) >= 5 else None
 
