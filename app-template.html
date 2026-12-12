@@ -224,7 +224,7 @@ td.lo{color:var(--mute)}
 </div>
 <div class="panel sec">
 <h2 style="font-size:22px;margin-bottom:4px">Win rate by map</h2>
-<p class="note" style="margin:0 0 8px">Green above 50%, red below; grey under 5 games. Number after the rate is games played.</p>
+<p class="note" style="margin:0 0 8px">Sorted best to worst by your combined win rate. Green above 50%, red below; grey under 5 games. Number after the rate is games played.</p>
 <div class="scroll"><table><thead><tr><th>Map</th><th>chew</th><th>Rosemite</th><th>jMulla</th></tr></thead><tbody id="mapHeat"></tbody></table></div>
 </div>
 </section>
@@ -576,7 +576,8 @@ $('inForm').addEventListener('change',insights);$('inForm').addEventListener('su
 // ---------- overview
 const luLabel=k=>{const m=k.split('+');if(m.length===P.length)return 'All three';if(m.length===1)return m[0]+' without the squad';return P.filter(p=>m.includes(p)).join(' + ')};
 const heatBg=r=>{const a=Math.round(10+Math.min(1,Math.abs(r-50)/20)*55);return `color-mix(in srgb,${r>=50?'var(--ok)':'var(--bad)'} ${a}%,transparent)`};
-$('mapHeat').innerHTML=allMaps.filter(m=>sum(['chew','Rosemite','jMulla'],p=>{const r=D.players[p].map.find(x=>x[0]===m);return r?r[1]:0})>=25).map(m=>`<tr><td>${esc(m)}</td>${P.map(p=>{const r=D.players[p].map.find(x=>x[0]===m);if(!r)return '<td class="c lo">·</td>';const v=pct(r[2],r[1]);return r[1]<5?`<td class="c lo">${v.toFixed(0)}% <small>${r[1]}</small></td>`:`<td class="c" style="background:${heatBg(v)}">${v.toFixed(0)}% <small>${r[1]}</small></td>`}).join('')}</tr>`).join('');
+const mapWr=m=>{const rs=P.map(p=>D.players[p].map.find(x=>x[0]===m)).filter(Boolean);return pct(sum(rs,r=>r[2]),sum(rs,r=>r[1]))};   // all three players' games on the map pooled
+$('mapHeat').innerHTML=allMaps.filter(m=>sum(['chew','Rosemite','jMulla'],p=>{const r=D.players[p].map.find(x=>x[0]===m);return r?r[1]:0})>=25).sort((a,b)=>mapWr(b)-mapWr(a)).map(m=>`<tr><td>${esc(m)}</td>${P.map(p=>{const r=D.players[p].map.find(x=>x[0]===m);if(!r)return '<td class="c lo">·</td>';const v=pct(r[2],r[1]);return r[1]<5?`<td class="c lo">${v.toFixed(0)}% <small>${r[1]}</small></td>`:`<td class="c" style="background:${heatBg(v)}">${v.toFixed(0)}% <small>${r[1]}</small></td>`}).join('')}</tr>`).join('');
 
 let mode='3v3';
 document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTl();drawLen()}));
