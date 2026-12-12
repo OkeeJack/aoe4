@@ -438,10 +438,12 @@ table.g3{max-width:640px}
 <section class="view wrap" id="v-deep" hidden>
 <h2 style="font-size:clamp(26px,3.4vw,36px)" id="qHead">Squad deep dive</h2>
 <p class="lead" id="qLead"></p>
-<div class="grid2" style="margin-top:0">
-<div class="panel"><h3 class="h3">Team economy in wins</h3><div class="legend"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div><div class="fig2" id="qEconW"></div></div>
-<div class="panel"><h3 class="h3">Team economy in losses</h3><div class="legend"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div><div class="fig2" id="qEconL"></div></div>
-</div>
+<div class="panel"><div class="hd"><h3 class="h3" style="margin:0">Gather rate by resource</h3><div class="legend" style="margin:0"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div></div>
+<div class="grid3" style="margin-top:12px">
+<div><h4 class="h4" style="margin:0 0 4px">Food</h4><div class="fig2" id="qResFood"></div></div>
+<div><h4 class="h4" style="margin:0 0 4px">Wood</h4><div class="fig2" id="qResWood"></div></div>
+<div><h4 class="h4" style="margin:0 0 4px">Gold</h4><div class="fig2" id="qResGold"></div></div>
+</div><p class="note" id="qResNote"></p></div>
 <div class="panel sec"><h3 class="h3">Share of the team's gathering at 15 minutes</h3><div class="scroll"><table><thead><tr><th>Player</th><th class="n">In wins</th><th class="n">In losses</th><th class="n">Change</th></tr></thead><tbody id="qShare"></tbody></table></div></div>
 <div class="panel sec" id="h2h"><div class="hd"><h3 class="h3" style="margin:0">Head to head over time</h3><div class="legend" style="margin:0"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div></div>
 <p class="note" style="margin:0 0 12px">Each point is a player's median for that quarter (5+ games with a summary). Hover for values.</p>
@@ -802,7 +804,7 @@ function lineChart(el,series,yFmt){
  const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:46,r:12,t:10,b:28};
  const all=series.flatMap(s=>s.v.filter(x=>x!=null));if(!all.length){el.innerHTML='<p class="empty">Not enough games yet.</p>';return}
  const n=Math.max(...series.map(s=>s.v.length))-1,y1=Math.max(...all)*1.05,x=i=>M.l+i/n*(W-M.l-M.r),y=v=>H-M.b-v/y1*(H-M.t-M.b);
- let g='';const step=y1>1500?500:y1>600?200:y1>120?50:10;
+ let g='';const step=[10,20,25,50,100,200,250,500,1000,2000].find(st=>st>=y1/6)||5000;
  for(let v=0;v<=y1;v+=step)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
  for(let i=0;i<=n;i+=W<520?10:5)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${i} min</text>`;
  series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.dash?2:2.5}"${s.dash?' stroke-dasharray="5 4"':''}/>`});
@@ -884,8 +886,8 @@ function deep(){
  h2h();
  if(!DT||!DT.econ){$('qLead').textContent='These views fill in after the nightly refresh has collected game summaries.';return}
  const e=DT.econ;$('qLead').textContent=`Based on ${e.n} games where all three of you played and AoE4World has a summary (${e.nW} wins, ${e.n-e.nW} losses), plus every summarized game for the enemy-civ table.`;
- const ser=lab=>P.map(p=>({name:p,c:COL[p],v:e[lab][p]}));
- lineChart($('qEconW'),ser('win'),v=>Math.round(v)+'/min');lineChart($('qEconL'),ser('loss'),v=>Math.round(v)+'/min');
+ [['food','Food'],['wood','Wood'],['gold','Gold']].forEach(([r,lab])=>{const el=$('qRes'+lab);if(!e.nRes||!e.res){el.innerHTML='<p class="empty">Fills in as the nightly refresh re-fetches game summaries.</p>';return}lineChart(el,P.map(p=>({name:p,c:COL[p],v:e.res[r][p]})),v=>Math.round(v)+'/min')});
+ $('qResNote').textContent=e.nRes?`Median gather rate per minute, wins and losses together, over ${e.nRes} game${e.nRes>1?'s':''}${e.nRes<e.n?` (of ${e.n}; the rest are still being re-fetched with the per-resource breakdown)`:''}. Stone left out.`:'';
  $('qShare').innerHTML=P.map(p=>{const a=e.winShare15[p],b=e.lossShare15[p];const dd=a!=null&&b!=null?b-a:null;return `<tr><td><span class="dot" style="background:${COL[p]}"></span> ${esc(p)}</td><td class="n">${a==null?'—':a.toFixed(1)+'%'}</td><td class="n">${b==null?'—':b.toFixed(1)+'%'}</td><td class="n ${dd==null?'':dd<-1?'dn':dd>1?'up':''}">${dd==null?'—':(dd>0?'+':'')+dd.toFixed(1)+' pts'}</td></tr>`}).join('');
  const heat=(v,s,dz)=>v==null||Math.abs(v)<(dz||0)?'':`background:color-mix(in srgb,${v>=0?'var(--ok)':'var(--bad)'} ${Math.round(8+Math.min(1,Math.abs(v)/s)*50)}%,transparent)`;
 }

@@ -372,7 +372,8 @@ analysis["model"] = model
 # cached in data/game_metrics.json so later runs only fetch new games.
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
-CACHE_V = 7          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings)
+RES_KEYS = ("food", "wood", "gold")
+CACHE_V = 8          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings, v8: squad per-resource gather curves)
 DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
@@ -498,11 +499,14 @@ def reduce_player(p, dur, full=False):
     hist = [0] * (DEATH_MIN + 1)
     for x in des:
         hist[min(DEATH_MIN, int(x // 60))] += 1
-    return {"m": [m[k] for k in M_KEYS], "civ": p.get("civilization"), "vd": hist if fin else None,
+    out = {"m": [m[k] for k in M_KEYS], "civ": p.get("civilization"), "vd": hist if fin else None,
             "cv": [vils(60 * k) for k in range(CURVE_MIN + 1)],
             "cr": [total(rate, 60 * k) for k in range(CURVE_MIN + 1)],
             "cm": [at("military", 60 * k) for k in range(CURVE_MIN + 1)],
             "team": p.get("team"), "res": p.get("result"), "bo": reduce_bo(p, (age("feudalAge"), age("castleAge"), age("imperialAge")), full)}
+    if full:   # squad players only: gather rate per resource (stone left out), for the squad deep dive
+        out["rr"] = {r: [at(r + "PerMin", 60 * k) for k in range(CURVE_MIN + 1)] for r in RES_KEYS}
+    return out
 
 
 SQUAD_IDS = {str(i) for i in BY_ID}
@@ -634,6 +638,10 @@ for lab, sub in (("win", [x for x in trio_rows if x[0]]), ("loss", [x for x in t
             if all(v is not None for v in tot) and sum(tot) > 0:
                 shares.append(pp[n]["cr"][15] / sum(tot) * 100)
         econ[lab + "Share15"][n] = med(shares)
+# per-resource gather curves, wins and losses together (only games re-fetched since the curves were added)
+res_rows = [pp for _, pp in trio_rows if all("rr" in pp[n] for n in NAMES)]
+econ["nRes"] = len(res_rows)
+econ["res"] = {r: {n: [med([pp[n]["rr"][r][m] for pp in res_rows]) for m in range(CURVE_MIN + 1)] for n in NAMES} for r in RES_KEYS}
 details["econ"] = econ
 # 4. matchup by enemy civ: squad player-games pooled, with the enemy civ's own numbers
 mu = defaultdict(lambda: {"games": {}, "r10": [], "kd": [], "er10": [], "ekd": []})
