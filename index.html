@@ -162,6 +162,7 @@ details.more[open]>summary h3::before{content:'▾ '}details.more[open]>summary{
 details.more>summary span{font-size:14px}
 table.mk3{max-width:620px}table.mk3 th,table.mk3 td{text-align:center}table.mk3 th:first-child,table.mk3 td:first-child{text-align:left}
 .why{margin-top:10px;color:var(--ink)}.why summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}.why p{font-size:14px;color:var(--mute);max-width:80ch}.why table{max-width:760px;margin:8px 0}.why tr.pick td{font-weight:600}
+.pfl{margin:0;padding-left:18px}.pfl li{margin:4px 0}
 .big2{font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:36px;line-height:1;margin:0;font-variant-numeric:tabular-nums}
 </style>
 <section class="view wrap" id="v-insights" hidden>
@@ -454,11 +455,22 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const pct=(w,n)=>n?100*w/n:0;
 const f1=x=>x.toFixed(1)+'%';
 const $=id=>document.getElementById(id);
-const NOTES={
- chew:{tag:'French specialist · flank pressure',read:['Plays French in the large majority of games. His record in games that end before 15 minutes is far better than in longer ones, which points to early knight pressure.','To beat him: wall and spear up on his side, get past 15 minutes, and steer toward his weakest maps (below).']},
- Rosemite:{tag:'Economy seat · shortest games',read:['Mostly Zhu Xi\'s Legacy and Chinese, with Mongols as a raiding option. His games are the squad\'s shortest, and he fades in games past 30 minutes.','To beat him: don\'t take early fights. Raid the boom and stretch the game long.']},
- jMulla:{tag:'English anchor · most games',read:['The squad\'s anchor: in almost every squad game, mostly on English. He is the steadiest of the three in long games, which fits longbows and towers.','To beat him: bring heavy armour (Order of the Dragon, knights) instead of trading at range, and push for his weakest maps (below).']}
-};
+// player profile: every line computed from the data, so it can't go stale
+function profile(p){
+ const d=D.players[p],tot=d.total[0],sh=x=>Math.round(100*x[1]/tot),wr=x=>f1(pct(x[2],x[1]));
+ const cv=d.civ,main=cv[0],next=cv[1];
+ const tag=`${civ(main[0])} ${sh(main)}% · ${tot} games`;
+ const L=[];
+ L.push(`<b>Main civ:</b> ${esc(civ(main[0]))} in ${sh(main)}% of games, ${wr(main)} won${next?`; next ${esc(civ(next[0]))} in ${sh(next)}%, ${wr(next)} won`:''}.`);
+ const ms=d.map.filter(x=>x[1]>=8).map(([m,n,w])=>({m,n,w,r:pct(w,n)})).sort((a,b)=>b.r-a.r);
+ if(ms.length>=2){const b=ms[0],w=ms[ms.length-1];L.push(`<b>Best map:</b> ${esc(b.m)}, ${f1(b.r)} over ${b.n} games. <b>Worst:</b> ${esc(w.m)}, ${f1(w.r)} over ${w.n}.`)}
+ const e=lenOf(p,'<15'),m=lenOf(p,'15-30'),l=lenOf(p,'>30');
+ if(e[1]&&l[1]){const de=pct(e[2],e[1]),dl=pct(l[2],l[1]),diff=de-dl;
+  L.push(`<b>Early vs late:</b> ${f1(de)} won in games under 15 min (${e[1]} games), ${f1(pct(m[2],m[1]))} at 15–30 min, ${f1(dl)} over 30 min (${l[1]}). ${Math.abs(diff)<5?'About the same however long the game runs.':diff>0?'Stronger when games end early.':'Stronger in long games.'}`)}
+ const F=((DT&&DT.focus)||{})[p]||[],act=F.filter(t=>!t.hit),hit=F.filter(t=>t.hit);
+ L.push(act.length?`<b>Working on:</b> ${act.map(t=>`${esc(MET[t.k][0].toLowerCase())}, ${esc(fmtMet(t.k,t.now))} now against a target of ${esc(fmtMet(t.k,t.target))}`).join('; ')}.${hit.length?` Already hit: ${hit.map(t=>esc(MET[t.k][0].toLowerCase())).join(', ')}.`:''}`:'<b>Working on:</b> no tracked target yet.');
+ return {tag,lines:L};
+}
 const row=(label,w,n,color,mode)=>{const r=pct(w,n);const lo=n<5;const width=mode==='games'?w:r;return `<div class="row"${lo?' style="opacity:.55"':''}><span>${esc(label)}</span><span class="bar"><i style="width:${Math.max(0,Math.min(100,width)).toFixed(1)}%;background:${color}"></i>${mode==='games'?'':'<u></u>'}</span><span class="v">${mode==='games'?`${n} <small>games ·</small> ${f1(pct(w2(label),n))}`:`${f1(r)} <small>· ${n}</small>`}</span></div>`;};
 let w2=()=>0;
 const wrRow=(label,w,n,color)=>{const r=pct(w,n),lo=n<5;return `<div class="row"${lo?' style="opacity:.55"':''}><span>${esc(label)}</span><span class="bar"><i style="width:${r.toFixed(1)}%;background:${color}"></i><u></u></span><span class="v">${f1(r)} <small>· ${n} games</small></span></div>`;};
@@ -577,11 +589,11 @@ const LEN={'<15':'Under 15 min','15-30':'15 to 30 min','>30':'Over 30 min'};
 const DIF=[['opp -50+','50+ weaker'],['opp -15..-50','15–50 weaker'],['even','Even'],['opp +15..50','15–50 stronger'],['opp +50+','50+ stronger']];
 function player(p){
  const d=D.players[p],pr=D.profiles[p],c=COL[p];
- $('pvHead').style.borderTopColor=c;$('pvName').textContent=p;$('pvTag').textContent=NOTES[p].tag;
+ $('pvHead').style.borderTopColor=c;$('pvName').textContent=p;const pf=profile(p);$('pvTag').textContent=pf.tag;
  $('pvLink').href='https://aoe4world.com/players/'+pr.id;
  const r=pr.ratings;const st=[[r['3v3']?r['3v3'][0]:'—','3v3 rating'],[r['3v3']?r['3v3'][1]:'—','Peak 3v3'],[r['2v2']?r['2v2'][0]:'—','2v2 rating'],[r['4v4']?r['4v4'][0]:'—','4v4 rating'],[d.total[0],'Ranked team games'],[f1(pct(d.total[1],d.total[0])),'Win rate'],[f1(pct(d.last20[1],d.last20[0])),'Last 20 games'],[(d.avgDur/60).toFixed(1)+' min','Avg game']];
  $('pvStats').innerHTML=st.map(([v,l])=>`<div class="stat" style="border-left-color:${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
- $('pvRead').innerHTML=NOTES[p].read.map(t=>`<p>${esc(t)}</p>`).join('');
+ $('pvRead').innerHTML=`<ul class="pfl">${pf.lines.map(t=>`<li>${t}</li>`).join('')}</ul>`;
  $('pvFocus').innerHTML=focusCards(p);
  const maxG=Math.max(...d.civ.map(x=>x[1]));
  $('pvCiv').innerHTML=d.civ.filter(x=>x[1]>=3).map(([cv,n,w])=>`<div class="row"><span>${esc(civ(cv))}</span><span class="bar"><i style="width:${(100*n/maxG).toFixed(1)}%;background:${c}"></i></span><span class="v">${n} <small>games ·</small> ${f1(pct(w,n))}</span></div>`).join('');
