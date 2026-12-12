@@ -1,11 +1,12 @@
 """Turn an AoE4 replay into one standalone play-by-play page (map playback, key moments, charts, build orders).
 
 Usage: replay_report.py [replay.rec] [-o out.html]     default: newest replay in ~/aoe4-replays
+       replay_report.py --all                        a page for every replay there, and an index
 
 A replay holds the players' orders, not unit positions or fight results. Army, villager and gather-rate numbers come
 from the AoE4World summary already stored in data/, and only when this game is in there.
 """
-import json, math, sys
+import html, json, math, sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -43,8 +44,19 @@ def ground(cam):
     return (cam.eye[0] + fx * k, cam.eye[2] + fz * k) if 0 < k < 400 else None
 
 
-def find_summary(rep):
-    """Stored stats for this game: matched on start time (from the replay) and civs. None when it isn't stored."""
+def find_summary(rep, path):
+    """Stored stats for this game: by the game id ending the file name (fetch_replays.py puts it there), else matched
+    on start time and civs among the last 10 games. None when it isn't stored."""
+    gid = path.stem.rsplit("_", 1)[-1]
+    if gid.isdigit() and len(gid) >= 7:
+        try:
+            recent = {str(g["id"]): g for g in json.loads((ROOT / "data/details.json").read_text())["recent"]}
+            m = json.loads((ROOT / "data/game_metrics.json").read_text()).get(gid) or {}
+        except (OSError, ValueError, KeyError):
+            return None, None
+        ids = {str(p["id"]) for p in json.loads((ROOT / "config.json").read_text())["players"]}
+        res = next((p.get("res") for pid, p in (m.get("p") or {}).items() if pid in ids), None)
+        return recent.get(gid) or {"id": int(gid), "win": None if res is None else int(res == "win")}, m if m.get("p") else None
     try:
         when = datetime.strptime(rep.date.replace(" ", " ").strip(), "%m/%d/%Y %I:%M %p")
         recent = json.loads((ROOT / "data/details.json").read_text())["recent"]
@@ -96,7 +108,7 @@ def fights(orders, players):
 def build(path):
     rep = recfile.load(path)
     dur = rep.duration_seconds
-    game, summ = find_summary(rep)
+    game, summ = find_summary(rep, path)
     by_civ = defaultdict(list)
     for pid, p in ((summ or {}).get("p") or {}).items():
         by_civ[(p["civ"])].append(p)
@@ -283,8 +295,38 @@ def build(path):
             "build": rep.version, "yaw": round(math.atan2(look[0], look[1]), 3)}, unknown      # yaw: the way players look, drawn as up
 
 
+def build_all():
+    """A page for every replay in REPLAYS, and index.html listing them."""
+    tpl, rows, bad = (ROOT / "replay-template.html").read_text(), [], 0
+    for path in sorted(REPLAYS.glob("*.rec"), reverse=True):
+        try:
+            d, _ = build(path)
+        except Exception as e:
+            bad += 1
+            print(f"{path.name}: {type(e).__name__}: {e}")
+            continue
+        path.with_suffix(".html").write_text(tpl.replace("/*DATA*/null", json.dumps(d, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c")))
+        side = [", ".join(f"{html.escape(p['name'])} ({p['civ']})" for p in d["players"] if p["ours"] == o) for o in (True, False)]
+        viewer = Path.home() / "aoe4-replay-viewer/viewer"
+        battle = (f'<a href="file://{viewer}/index.html#{path.stem}">Battle viewer</a>'
+                  if (viewer / "data" / f"{path.stem}.js").exists() else "")
+        win = "" if d["win"] is None else "Won" if d["win"] else "Lost"
+        rows.append(f'<tr><td>{path.stem[:10]}<td><a href="{path.stem}.html">{html.escape(d["map"])}</a><td>{win}<td>{clock(d["dur"])}'
+                    f'<td>{side[0]}<td>{side[1]}<td>{"Yes" if any(p.get("curve") for p in d["players"]) else ""}<td>{battle}')
+    style = ("body{font:15px/1.5 system-ui;margin:24px;color-scheme:light dark}table{border-collapse:collapse}"
+             "td,th{text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid #8884;vertical-align:top}input{font:inherit;padding:6px 10px;width:280px}")
+    (REPLAYS / "index.html").write_text(
+        f'<!DOCTYPE html><meta charset="utf-8"><title>Past games</title><style>{style}</style><h1>{len(rows)} past games</h1>'
+        '<p><input placeholder="Filter by map, player or civ" aria-label="Filter" oninput="for(const r of document.querySelectorAll(\'tbody tr\'))'
+        'r.hidden=!r.textContent.toLowerCase().includes(this.value.toLowerCase())"></p>'
+        "<table><thead><tr><th>Date<th>Map<th>Result<th>Length<th>Your team<th>Opponents<th>Charts<th></thead><tbody>" + "\n".join(rows) + "</table>")
+    print(f"{len(rows)} pages, {bad} failed, index at {REPLAYS / 'index.html'}")
+
+
 def main():
     args = sys.argv[1:]
+    if args == ["--all"]:
+        return build_all()
     out = None
     if "-o" in args:
         i = args.index("-o")
@@ -294,6 +336,9 @@ def main():
     if not path:
         sys.exit(f"no replays in {REPLAYS}")
     data, unknown = build(path)
+    if out and out.suffix == ".data":
+        out.write_text(json.dumps(data))
+        return
     out = out or path.with_suffix(".html")
     blob = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c")
     out.write_text((ROOT / "replay-template.html").read_text().replace("/*DATA*/null", blob))

@@ -1,2 +1,9 @@
 __pycache__/
 *.pyc
+
+*.rec
+*.rlog
+*.mp4
+*.mkv
+*.wav
+*_chat.json

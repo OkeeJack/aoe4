@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AoE4 Wrapped</title>
+<style>
+/*FONTS*/
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%}
+body{font:500 18px/1.45 Inter,system-ui,sans-serif;background:var(--f);color:var(--i);overflow:hidden;transition:background-color .3s}
+.azure{--f:#143a8c;--g:#0f2f75;--i:#fff8e6;--a:#f6c544;--ai:#1b1a12}.gules{--f:#a51c24;--g:#8b141c;--i:#fff5ea;--a:#ffe2bd;--ai:#4d0a0f}
+.vert{--f:#0d5a48;--g:#094a3b;--i:#f5f7ea;--a:#f7aebd;--ai:#32101a}.or{--f:#f0c344;--g:#e5b52f;--i:#1d180a;--a:#5b2a86;--ai:#fff}.sable{--f:#1d1b1a;--g:#282523;--i:#f6efe2;--a:#f0c344;--ai:#1d180a}
+h1,h2,.n{font-family:"Schibsted Grotesk",Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-.035em;line-height:.98;margin:0;text-wrap:balance}
+#field{position:fixed;inset:0;width:100%;height:100%;z-index:-1}#field path{fill:var(--g)}
+#bars{position:fixed;top:0;left:0;right:0;display:flex;gap:4px;padding:12px max(16px,2vw);z-index:3}#bars button{flex:1;height:20px;padding:8px 0;border:0;background:none;cursor:pointer}#bars button::before{content:"";display:block;height:4px;border-radius:2px;background:var(--i);opacity:.3}#bars button.on::before{opacity:1}
+#nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(16px,3vw);z-index:3}
+.b{font:600 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:22px;border:2px solid var(--i);background:var(--f);color:var(--i);cursor:pointer}.b.p{background:var(--a);color:var(--ai);border-color:var(--a)}.b[disabled]{visibility:hidden}:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+main{height:100%;overflow:auto;padding:60px max(5vw,20px) 92px;display:grid;align-content:safe center}
+.s{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px max(5vw,32px);align-items:center;max-width:1320px;width:100%;margin:auto}.s.one{grid-template-columns:minmax(0,1fr)}
+h1{font-size:clamp(64px,15vw,230px)}h2{font-size:clamp(34px,5vw,72px)}.n{font-size:min(210px,calc(62vw/max(var(--l),3)));color:var(--a)}
+p{margin:18px 0 0;max-width:46ch;font-size:clamp(18px,1.6vw,23px)}.src{font-size:14px;margin-top:22px}
+.r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;margin:0 0 15px;font-size:19px}.r b{font-variant-numeric:tabular-nums;font-weight:700}.r i{grid-column:1/-1;height:14px;background:var(--g);border-radius:0 4px 4px 0;overflow:hidden}.r i::before{content:"";display:block;height:100%;width:var(--w);background:var(--a);border-radius:0 4px 4px 0;animation:grow .7s cubic-bezier(.2,.8,.2,1)}.r.dim i::before{background:var(--i);opacity:.55}
+@keyframes grow{from{width:0}}.s>*{animation:in .4s ease-out}@keyframes in{from{transform:translateY(14px);opacity:0}}@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+.m{padding:18px 0;border-top:2px solid var(--i)}.m strong{display:block;font:800 clamp(26px,2.8vw,40px)/1.05 "Schibsted Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.025em;color:var(--a)}.m span{display:block;margin-top:5px}.m video{width:100%;border-radius:8px;margin-top:12px;display:block}
+blockquote{margin:0 0 30px}blockquote p{font:800 clamp(28px,4.2vw,62px)/1.04 "Schibsted Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.03em;max-width:none;margin:0;overflow-wrap:anywhere}blockquote footer{margin-top:8px;font-size:16px}
+.log{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 20px;align-items:baseline;margin:0}.log dt{font-variant-numeric:tabular-nums;font-size:16px}.log dd{margin:0;font:800 clamp(24px,3.3vw,46px)/1.08 "Schibsted Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.025em;overflow-wrap:anywhere}.log.long dd{font-size:clamp(20px,2.3vw,32px)}.log .end,.log.long .end{font:600 18px/1.4 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--a)}
+.said{display:block;margin-top:6px;font-weight:700}
+.all{columns:2 420px;column-gap:56px;margin-top:34px}.all section{break-inside:avoid;margin:0 0 26px;padding-top:12px;border-top:2px solid var(--i)}.all h3{margin:0 0 6px;font-size:15px;font-weight:600}.all p{margin:3px 0;font-size:19px;max-width:none}.all b{font-weight:700}
+svg text{fill:var(--i);font:500 14px Inter,system-ui,sans-serif}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:36px}.pick a{display:flex;flex-direction:column;justify-content:space-between;min-height:190px;padding:20px;border-radius:12px;background:var(--f);color:var(--i);text-decoration:none}.pick a b{font:800 34px/1 "Schibsted Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.03em}.pick a:hover{background:var(--g)}
+canvas{outline:2px solid var(--i);width:min(100%,400px,calc((100vh - 170px)*.8));border-radius:12px;display:block;margin:0 auto}
+@media(max-width:820px){.s{grid-template-columns:minmax(0,1fr);gap:26px}main{align-content:start;padding-top:56px}h1{font-size:21vw}.n{font-size:min(160px,calc(130vw/max(var(--l),3)))}}
+/*PLUS_STYLE*/
+</style></head><body class="sable">
+<svg id="field" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path/></svg><div id="bars"></div><main id="main" tabindex="-1" aria-live="polite"></main>
+<div id="nav"><button class="b" id="back">Back</button><button class="b" id="home">Everyone</button><button class="b p" id="next">Next</button></div>
+<script>
+const D=/*DATA*/null,C=D.copy,P=D.people,$=s=>document.querySelector(s),Y=D.year;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),N=n=>Math.round(n).toLocaleString('en-US'),pc=([g,w])=>Math.round(100*w/g)+'%',clk=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const civ=c=>({knights_templar:'Knights Templar',zhu_xis_legacy:"Zhu Xi's Legacy",jeanne_darc:"Jeanne d'Arc"}[c]||c.split('_').map(w=>['of','the'].includes(w)?w:w[0].toUpperCase()+w.slice(1)).join(' ')),plural=u=>/(ese|Nu|men|ry|Bees)$/.test(u)?u:/man$/.test(u)?u.replace(/man$/,'men'):u==='Man-at-Arms'?'Men-at-Arms':u.endsWith('y')?u.slice(0,-1)+'ies':u+'s',join=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+// divisions and charges of a heraldic shield, one per slide
+const F=['M80 0H160V100H80Z','M0 0H45L160 72V100H115L0 28Z','M0 100V72L80 22L160 72V100L80 50Z','M0 14H160V28H0ZM0 43H160V57H0ZM0 72H160V86H0Z','M0 0H80V50H0ZM80 50H160V100H80Z','M0 0H34L80 34L126 0H160V16L104 50L160 84V100H126L80 66L34 100H0V84L56 50L0 16Z','M20 0L40 50L60 0ZM60 0L80 50L100 0ZM100 0L120 50L140 0ZM0 100L20 50L40 100ZM40 100L60 50L80 100ZM80 100L100 50L120 100ZM120 100L140 50L160 100Z','M80 50L0 0H80ZM80 50L160 0V50ZM80 50L160 100H80ZM80 50L0 100V50Z','M0 0H27V100H0ZM53 0H80V100H53ZM107 0H133V100H107Z'];
+const row=(l,v,w,dim)=>`<div class="r${dim?' dim':''}"><span>${esc(l)}</span><b>${v}</b><i style="--w:${w}%"></i></div>`;
+const bars=(rows,max)=>rows.map(r=>row(r[0],r[1],100*r[2]/(max||Math.max(...rows.map(x=>x[2]))),r[3])).join('');
+const S=(a,b)=>`<div class="s${b?'':' one'}"><div>${a}</div>${b?`<div>${b}</div>`:''}</div>`;
+const src=t=>`<p class="src">${t}</p>`,clip=(p,k)=>D.clips[p.name+'_'+k]?`<video src="${D.clips[p.name+'_'+k]}" controls muted loop playsinline preload="metadata"></video>`:'';
+const said=g=>g.said?.length?`<span class="said">You typed ${esc(join(g.said.slice(-2).map(x=>`“${x[1]}”`)))}.</span>`:'';
+const M=(p,k,h,t,g)=>`<div class="m"><strong>${h}</strong><span>${t}</span>${g?said(g):''}${clip(p,k)}</div>`;
+const at=g=>`${esc(g.map)}, ${g.date}`,withs=g=>g.with.length?' with '+esc(join(g.with)):'';
+const big=x=>`<div class="n" style="--l:${String(x).length}">${x}</div>`;const DAY=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],vs=(p,f,fmt)=>bars(P.map(q=>[q.name,fmt(f(q)),f(q),q!==p]).sort((a,b)=>b[2]-a[2]));
+
+/*PLUS_SCRIPT*/
+function slides(p){const c=C[p.name],r=p.replay,d=p.detail,[g,w]=p.games,o=[];
+ o.push(S(`${D.matches?`<div class="kicker">${esc(c.title)} · ${esc(civ(p.civ[0][0]))}</div>`:''}<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1><p>Your ${Y} in ranked team games. ${N(g)} battles, ${w} wins.</p>`));
+ const day=p.dow.slice().sort((a,b)=>b[1]-a[1])[0];
+ o.push(S(`${big(Math.round(p.hours))}<h2>hours at war</h2><p>Spread over ${p.days} days. Your longest sitting was ${p.session.date}: ${p.session.n} games in ${p.session.hours} hours, and you won ${p.session.wins}.</p>`,`<p style="margin:0 0 18px">${DAY[day[0]]} was your day, with ${day[1]} of your ${g} games.</p>`+bars(p.dow.map(x=>[DAY[x[0]],x[1],x[1],x!==day&&x[0]!==day[0]]))));
+ const cv=p.civ,top=cv[0];
+ o.push(S(`<h2>${esc(civ(top[0]))}${top[1]/g>.9?', almost every time':top[1]/g>.6?', mostly':', first among many'}</h2><p>You played ${top[1]} of ${g} games as ${esc(civ(top[0]))} and won ${pc([top[1],top[2]])} of them.${cv.length>2?` You tried ${cv.length} civs in all.`:''}</p>`,bars(cv.slice(0,6).map((x,i)=>[civ(x[0]),`${x[1]} played, ${x[2]} won`,x[1],i>0]))));
+ const u=r.units;
+ if(u.length) o.push(S(`${big(N(r.army))}<h2>soldiers ordered</h2><p>The ${esc(u[0][0])} was your favorite: ${N(u[0][1])} of them, about ${Math.round(u[0][1]/r.games)} a game.</p>${src(`From ${r.games} saved replays. Counts orders, so a few were cancelled.`)}`,bars(u.slice(0,7).map((x,i)=>[plural(x[0]),N(x[1]),x[1],i>0]))));
+ const lv=d.lead?.v10,v=d.med.v10;
+ if(r.games&&lv) o.push(S(`${big(N(r.villagers))}<h2>villagers ordered</h2><p>Across ${r.games} replays. You had a median of ${v[0]} at 10 minutes, and the most of anyone in the lobby in ${lv[1]} of ${lv[0]} games. You lost ${N(d.vlost)} of them in the ${d.games} games with full stats.</p>`,`<p style="margin:0 0 18px">Median villagers at 10 minutes</p>`+vs(p,q=>q.detail.med.v10[0],N)));
+ if(r.busy) o.push(S(`${big(N(r.orders))}<h2>orders given</h2><p>That is ${Math.round(r.perMin)} a minute, every minute. Your busiest was ${at(r.busy)}: ${r.busy.n} orders in 60 seconds.</p>${src(`From ${r.games} saved replays. An order is a command a unit or building received, so this is lower than APM.`)}`,`<p style="margin:0 0 18px">Median actions per minute</p>`+vs(p,q=>q.detail.med.apm[0],N)));
+ const ms=p.mates.filter(x=>x[1]>=10),bm=ms.slice().sort((a,b)=>b[2]/b[1]-a[2]/a[1])[0];
+ if(bm) o.push(S(`<h2>${esc(ms[0][0])} was next to you ${ms[0][1]} times</h2><p>${bm===ms[0]?'You also won the most together':bm[2]/bm[1]-ms[0][2]/ms[0][1]<.02?`Your win rate was about the same with ${esc(bm[0])}`:`You won more often with ${esc(bm[0])}`}: ${pc([bm[1],bm[2]])} of ${bm[1]} games.</p>${gift(p)}`,`<p style="margin:0 0 18px">Win rate with each teammate</p>`+bars(ms.map(x=>[`${x[0]}, ${x[1]} games`,pc([x[1],x[2]]),100*x[2]/x[1],x!==bm]),100)));
+ const mp=p.map.filter(x=>x[1]>=4).sort((a,b)=>b[2]/b[1]-a[2]/a[1]),hi=mp[0],lo=mp.at(-1);
+ if(hi) o.push(S(`<h2>${esc(hi[0])} was your best map</h2><p>You won ${hi[2]} of ${hi[1]} on ${esc(hi[0])} and ${lo[2]?lo[2]:'none'} of ${lo[1]} on ${esc(lo[0])}.</p>${src('Maps you played at least four times.')}`,bars([...new Set([...mp.slice(0,4),...mp.slice(-4)])].map(x=>[x[0],`${x[2]} of ${x[1]}`,100*x[2]/x[1],x!==hi]),100)));
+ const fc=p.foeciv.filter(x=>x[1]>=7).sort((a,b)=>a[2]/a[1]-b[2]/b[1]),ne=fc[0],pr=fc.at(-1);
+ if(ne) o.push(S(`<h2>Your nemesis: ${esc(civ(ne[0]))}</h2><p>You won ${ne[2]||'none'} of the ${ne[1]} games with ${esc(civ(ne[0]))} on the other side. You had far more fun against ${esc(civ(pr[0]))}, winning ${pr[2]} of ${pr[1]}.</p>${src('Civs you faced in at least seven games.')}`,bars([...fc.slice(0,4),...fc.slice(-3)].map(x=>[civ(x[0]),`${x[2]} of ${x[1]}`,100*x[2]/x[1],x!==ne]),100)));
+ o.push(...talk(p,c));
+ const k=d.bestKd,bk=d.bestKills,cb=p.comeback;
+ if(bk&&k&&p.upset) o.push(S(`<h2>When you were unstoppable</h2><p>Best run: ${p.streak.win.n} wins in a row, ${p.streak.win.from} to ${p.streak.win.to}.</p>`,M(p,'kills',`${N(bk.n)} kills in one game`,`${at(bk)}${withs(bk)}. ${bk.win?'You won.':'You still lost.'}`,bk)+M(p,'kd',`${k.n.toFixed(1)} kills per unit lost`,`${at(k)}${withs(k)}.`,k)+(cb&&cb.them/cb.us>1.3?M(p,'comeback','Biggest comeback',`${at(cb)}. At ${cb.minute}:00 their military score was ${N(cb.them)} to your team's ${N(cb.us)}. You won.`,cb):M(p,'upset','Biggest upset',`${at(p.upset)}${withs(p.upset)}, against a team rated ${p.upset.gap} higher.`))));
+ const wv=d.worstVlost,q=p.quick.loss,L=p.longest;
+ if(wv&&q) o.push(S(`<h2>We don't have to talk about it</h2><p>Worst run: ${p.streak.loss.n} losses in a row, ${p.streak.loss.from===p.streak.loss.to?'all on '+p.streak.loss.from:p.streak.loss.from+' to '+p.streak.loss.to}.</p>`,M(p,'villagers',`${wv.n} villagers lost in one game`,`${at(wv)}${withs(wv)}.`,wv)+M(p,'quick',`Beaten in ${clk(q.dur)}`,`${at(q)}${withs(q)}.`,q)+M(p,'long',`${Math.round(L.dur/60)} minutes ${L.win?'to win one':'to lose one'}`,`Your longest game: ${at(L)}.`,L)));
+ if(Object.values(p.mmr).some(x=>x.length)) o.push(S(D.matches?rating(p):chart(p)));
+ if(D.matches){const note=practice(p);if(note)o.push(note)}
+ if(u.length&&d.bestKills) o.push(S(`<h2>${esc(c.title)}</h2><p>${esc(c.why)}</p><p><button class="b p" id="save">Save your card</button></p>`,`<canvas id="card" width="1080" height="1350" role="img" aria-label="Summary card for ${esc(p.name)}"></canvas>`));
+ return o}
+// every regular's lines from one game, in order
+const lines=id=>P.flatMap(p=>p.chat.games.filter(g=>String(g.id)===String(id)).flatMap(g=>g.said.map(x=>[x[0],x[1],p.name]))).sort((a,b)=>a[0]-b[0]);
+const sum=a=>a.reduce((x,y)=>x+y[1],0),gift=p=>{const a=sum(p.gifts.sent),b=sum(p.gifts.got);return a||b?`<p>You sent teammates ${a?N(a):'no'} resources and received ${b?N(b):'none'}.</p>`:''};
+function log(g){const L=lines(g.id),many=new Set(L.map(x=>x[2])).size>1;return `<dl class="log${L.length>4?' long':''}">${L.map(([t,m,n])=>`<dt>${clk(t)}${many?`<br>${esc(n)}`:''}</dt><dd>${esc(m)}</dd>`).join('')}<dt>${clk(g.dur)}</dt><dd class="end">${g.win?'You won.':'You lost.'}</dd></dl>`}
+function talk(p,c){const t=p.chat,o=[],by=id=>t.games.find(g=>String(g.id)===String(id));
+ const said=t.lines?`You typed ${t.lines} ${t.lines===1?'line':'lines'} across ${t.games.length} games`:'No messages in the available replays';
+ const e=t.ggEarly,gg=t.gg[0]>2?`<p>You typed gg in ${t.gg[0]} games and won ${t.gg[1]===t.gg[0]?'every one':t.gg[1]} of them.${e>20&&t.gg[1]===t.gg[0]?` Usually with about ${e>90?Math.round(e/60)+' minutes':Math.round(e/5)*5+' seconds'} still to play.`:''}</p>`:'';
+ const rank=P.map(q=>[q.name,N(q.chat.lines),q.chat.lines,q!==p]).sort((a,b)=>b[2]-a[2]);
+ o.push(S(`<h2>${esc(c.chat?.h||said)}</h2><p>${esc(c.chat?.p||(c.chat?.h?said+'.':''))}</p>${gg}${src(t.coverage==null?'Typed in ranked games, read from each player’s own replays.':`Chat available for ${t.coverage} of ${p.games[0]} games. Totals depend on replay coverage.`)}`,`<p style="margin:0 0 18px">Lines typed this year</p>`+bars(rank)));
+ for(const s of c.scenes||[]){const g=by(s.g);if(g)o.push(S(`<h2>${esc(s.h)}</h2><p>${esc(s.p||'')}</p>${src(`${at(g)}${withs(g)}.`)}`,log(g)))}
+ if(c.quotes)o.push(S(c.quotes.map(([q,id])=>{const g=by(id),x=g?.said.find(y=>y[1]===q);return x?`<blockquote><p>${esc(q)}</p><footer>${at(g)}, ${clk(x[0])}. ${g.win?'Won':'Lost'}.</footer></blockquote>`:''}).join('')));
+ return o}
+function everything(){const m=new Map;for(const p of P)for(const g of p.chat.games){const e=m.get(g.id)||{g,l:[]};g.said.forEach(x=>e.l.push([x[0],p.name,x[1]]));m.set(g.id,e)}
+ const A=[...m.values()].sort((a,b)=>a.g.id-b.g.id),n=A.reduce((x,e)=>x+e.l.length,0);
+ return `<div class="s one"><div><h2>The chat archive</h2><p>${n} lines in ${A.length} ranked games. ${A.filter(e=>e.g.win).length} of those games were wins.</p><div class="all">${A.map(({g,l})=>`<section><h3>${at(g)}. ${g.win?'Won':'Lost'} in ${clk(g.dur)}.</h3>${l.sort((a,b)=>a[0]-b[0]).map(x=>`<p><b>${esc(x[1])}</b> ${esc(x[2])}</p>`).join('')}</section>`).join('')}</div></div></div>`}
+function chart(p,mode){const k=mode||['2v2','3v3','4v4'].sort((a,b)=>p.mmr[b].length-p.mmr[a].length)[0],a=p.mmr[k],v=a.map(x=>x[1]),lo=Math.min(...v)-12,hi=Math.max(...v)+12,X=i=>40+i/(a.length-1)*900,Yy=y=>250-(y-lo)/(hi-lo)*210,b=v.indexOf(Math.max(...v)),e=v.length-1,m=t=>new Date(t+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}),anc=i=>X(i)<120?'start':X(i)>860?'end':'middle';
+ return `<h2>${v[e]>=v[0]?'Up':'Down'} ${Math.abs(v[e]-v[0])} in ${k}</h2><p>Your ${k} matchmaking rating went from ${N(v[0])} to ${N(v[e])}, with a peak of ${N(v[b])} on ${m(a[b][0])}.</p><svg viewBox="0 0 980 290" style="width:100%;margin-top:24px" role="img" aria-label="Rating over ${a.length} games"><path d="${v.map((y,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Yy(y).toFixed(1)).join('')}" fill="none" stroke="var(--a)" stroke-width="4" stroke-linejoin="round"/><circle cx="${X(b)}" cy="${Yy(v[b])}" r="8" fill="var(--a)" stroke="var(--f)" stroke-width="3"/><text x="${X(b)}" y="${Yy(v[b])-16}" text-anchor="${anc(b)}" style="font-weight:700;font-size:18px">${N(v[b])}</text><text x="40" y="284">${m(a[0][0])}</text><text x="940" y="284" text-anchor="end">${m(a[e][0])}</text></svg>${src(`${a.length} games, spaced evenly.`)}`}
+function card(p){const c=$('#card'),x=c.getContext('2d'),s=getComputedStyle(document.body),v=n=>s.getPropertyValue(n).trim(),t=(a,X,Y_,sz,col,wt=800,mw=930)=>{x.fillStyle=col;do{x.font=`${wt} ${sz}px "Schibsted Grotesk",Inter,system-ui,sans-serif`;sz-=2}while(x.measureText(a).width>mw);x.fillText(a,X,Y_)};
+ x.fillStyle=v('--f');x.fillRect(0,0,1080,1350);x.save();x.scale(13.5,13.5);x.translate(-40,0);x.fillStyle=v('--g');x.fill(new Path2D(F[2]));x.restore();const i=v('--i'),a=v('--a');
+ t(`AoE4 Wrapped ${Y}`,75,115,36,i,600);t(p.name,75,290,180,i);t(C[p.name].title,75,400,62,a);
+ const [g,w]=p.games,L=[['Games',`${g}, won ${pc(p.games)}`],['Hours',N(p.hours)],['Civ',civ(p.civ[0][0])],['Favorite unit',p.replay.units[0][0]],['Soldiers ordered',N(p.replay.army)],['Most kills in a game',N(p.detail.bestKills.n)],['Teammate',p.mates[0][0]]];
+ L.forEach(([l,b],j)=>{const y=535+j*110;x.fillStyle=i;x.fillRect(75,y-62,930,3);t(l,75,y+8,36,i,500,420);x.textAlign='right';t(b,1005,y+10,50,i,800,520);x.textAlign='left'});}
+function home(){const q=D.squad,nm=q.foeciv.filter(x=>x[1]>=10).sort((a,b)=>a[2]/a[1]-b[2]/b[1])[0],bl=q.lineup.filter(x=>x[1]>=10).sort((a,b)=>b[2]/b[1]-a[2]/a[1])[0];
+ return S(`<h2 style="font-size:clamp(44px,8vw,120px)">The squad's ${Y}</h2><p style="max-width:62ch">${q.games[0]} ranked games, ${q.games[1]} wins, ${Math.round(q.hours)} hours.${bl&&nm?` Your best lineup was ${esc(bl[0].replaceAll(' + ',', '))}, winning ${pc([bl[1],bl[2]])} of ${bl[1]}. Nobody solved ${esc(civ(nm[0]))}: ${nm[2]} wins in ${nm[1]} games.`:''}</p><div class="pick">${P.map(p=>`<a class="${C[p.name].colors}" href="#${encodeURIComponent(p.name)}/1"><b>${esc(p.name)}</b><span>${p.games[0]} games, ${pc(p.games)} won</span></a>`).join('')}</div><p><button class="b" onclick="location.hash='chat'">Read everything you said</button></p>${src(`Games through ${new Date(D.through+'T12:00').toLocaleDateString('en-US',{month:'long',day:'numeric'})}.`)}`)}
+let cur=null,n=0,list=[];
+function show(){const [a,b]=decodeURIComponent(location.hash.slice(1)).split('/'),p=P.find(x=>x.name===a);cur=p||null;list=p?slides(p):[a==='chat'?everything():D.matches?lobby():home()];n=Math.min(list.length-1,Math.max(0,Math.floor(+b||1)-1));
+ document.body.className=p?C[p.name].colors:D.matches&&a!=='chat'?'sable lobby':'sable';$('#field path').setAttribute('d',F[(p?n:2)%F.length]);$('#main').innerHTML=list[n];$('#main').scrollTop=0;document.title=p?`${p.name}, ${Y} Wrapped`:`AoE4 Wrapped ${Y}`;
+ $('#bars').innerHTML=p?list.map((_,i)=>`<button class="${i<=n?'on':''}" aria-label="Slide ${i+1} of ${list.length}" data-i="${i}"></button>`).join(''):'';$('#nav').style.display=p||a==='chat'?'':'none';$('#next').style.display=p?'':'none';$('#back').style.display=p?'':'none';$('#back').disabled=!n;$('#next').textContent=n===list.length-1?'Done':'Next';
+ if(D.matches){
+   if($('#months'))season();
+   if($('#rating'))enableRating(p);
+   if($('.all'))searchChat();
+   $('#nav').classList.toggle('showinfo',!!p);
+   let chapter=$('#chapter');
+   if(!chapter){chapter=document.createElement('span');chapter.id='chapter';$('#home').before(chapter)}
+   chapter.innerHTML=p?`<b>${esc(p.name)}</b>${n+1} / ${list.length}`:'';
+   const jump=document.createElement('select');
+   jump.setAttribute('aria-label','Jump to chapter');
+   jump.onchange=()=>go(+jump.value);
+   if(p){chapter.insertAdjacentHTML('beforeend','<small>⌄</small>');chapter.append(jump)}
+   for(const bar of $('#bars').children){
+     const i=+bar.dataset.i,div=document.createElement('template');
+     div.innerHTML=list[i];const t=div.content.querySelector('h1,h2')?.textContent;
+     const label=t||div.content.querySelector('blockquote p')?.textContent||'Chat';
+     jump.add(new Option(`${i+1}. ${label}`,i,false,i===n));
+     bar.title=label;bar.setAttribute('aria-label',`${i+1}. ${label}`);
+     if(i===n)bar.setAttribute('aria-current','true');
+   }
+ }
+ if($('#card')){const d=()=>card(p);d();document.fonts?.ready.then(()=>$('#card')&&d());$('#save').onclick=()=>$('#card').toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`${p.name}-aoe4-${Y}.png`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1e3)})}}
+const go=i=>{if(cur)location.hash=i>=list.length?'':encodeURIComponent(cur.name)+'/'+(Math.max(0,i)+1)};
+$('#next').onclick=()=>go(n+1);$('#back').onclick=()=>go(n-1);$('#home').onclick=()=>location.hash='';$('#bars').onclick=e=>e.target.dataset.i&&go(+e.target.dataset.i);
+addEventListener('keydown',e=>{if(e.target.closest('video,input,select'))return;if(e.key==='ArrowRight')go(n+1);if(e.key==='ArrowLeft'&&n)go(n-1);if(e.key==='Escape')location.hash=''});
+let tx,ty;addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(!e.target.closest('video')&&Math.abs(d)>60&&Math.abs(d)>Math.abs(e.changedTouches[0].clientY-ty))d<0?go(n+1):n&&go(n-1)},{passive:true});
+addEventListener('hashchange',show);show();
+</script></body></html>

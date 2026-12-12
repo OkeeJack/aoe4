@@ -51,3 +51,7 @@ Each open target card has a suggested build taken from the player's own games (m
 - **Test without the API:** `python scripts/make_fixture.py /tmp/fx` writes synthetic AoE4World responses; then run `python scripts/refresh.py --fixture /tmp/fx` in a scratch copy of the repo (it rewrites `data/`).
 
 Data: AoE4World public API. Ranked 2v2, 3v3 and 4v4 only. Play styles are inferred from results, not replays.
+
+## Replay and film tools
+
+[Build a replay archive, track the action, render narrated highlights or generate your own Wrapped](REPLAY_TOOLS.md). The reports and annual summaries can run without launching the game.
