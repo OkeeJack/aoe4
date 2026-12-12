@@ -68,6 +68,11 @@ def summary_player(pid, name, civ, team, win, dur, skill):
         field = {"finished": [], "constructed": []}
         field["constructed" if u == "ram" else "finished"] = sorted(rng.randint(600, dur) for _ in range(n))
         bo.append({"type": "Unit", "icon": f"icons/races/common/units/{u}_{rng.randint(2, 3)}", "destroyed": [], **field})
+    for up, t0 in (("wheelbarrow", 330), ("double_broadaxe", 420), ("horticulture", 450), ("specialized_pick", 560), ("textiles", 640), ("survival_techniques", 250)):
+        if rng.random() < (.85 if win else .6):
+            bo.append({"type": "Upgrade", "icon": f"icons/races/common/upgrades/{up}", "finished": [int(t0 / (k ** .4) + rng.gauss(0, 40))], "constructed": [], "destroyed": []})
+    for bd, t0, n in (("mill", 40, 2), ("lumber_camp", 30, 2), ("mining_camp", 150, 2), ("barracks", 320, 2), ("archery_range", 380, 1), ("blacksmith", 420, 1), ("market", 520, 1), ("house", 20, 8)):
+        bo.append({"type": "Building", "icon": f"icons/races/common/buildings/{bd}", "constructed": sorted(int(t0 / (k ** .3) + i * 120 + rng.gauss(0, 30)) for i in range(n)), "finished": [], "destroyed": []})
     acts = {"feudalAge": [feudal]}
     if castle:
         acts["castleAge"] = [castle]

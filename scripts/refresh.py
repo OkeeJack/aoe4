@@ -6,6 +6,7 @@ Usage: python scripts/refresh.py [--fixture DIR]
   --fixture DIR  read saved API responses from DIR instead of the network (for testing)
 """
 import json, math, os, random, re, statistics, sys, time, urllib.request
+import collections
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
@@ -371,7 +372,7 @@ analysis["model"] = model
 # cached in data/game_metrics.json so later runs only fetch new games.
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
-CACHE_V = 6          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve)
+CACHE_V = 7          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings)
 DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
@@ -407,13 +408,33 @@ def unit_class(name):
 LANDMARK_RE = re.compile(r"building[-_]+(?:wonder|landmark)_(?:age\d_)?(.+)$")
 
 
-def reduce_bo(p, ages=()):
+SKIP_BLD = re.compile(r"(house|palisade|wall|gate|tower|outpost|farm_enclosure|keep|wonder|landmark)")
+
+
+def reduce_bo(p, ages=(), full=False):
     """Build order reduced to {unit: [made by 8 min, by 10, by 15, total, first time]} and landmarks [[age, name, time]].
     Landmark icons don't name the age reliably, so a landmark finished within 20 s of an age-up is that age's
     landmark (1 Feudal, 2 Castle, 3 Imperial); any other landmark gets age 0."""
-    units, lms = {}, []
+    units, lms, ups, bld = {}, [], {}, {}
     for b in p.get("buildOrder") or []:
         icon = b.get("icon") or ""
+        typ = (b.get("type") or "").lower()
+        if full and typ in ("upgrade", "technology", "research"):
+            # squad players only: when each upgrade finished (first time)
+            ts = sorted((b.get("finished") or []) + (b.get("constructed") or []))
+            if ts:
+                n = unit_name(icon)
+                ups[n] = min(ts[0], ups.get(n, ts[0]))
+            continue
+        if full and typ == "building" and not LANDMARK_RE.search(icon.rsplit("/", 1)[-1]):
+            n = unit_name(icon)
+            ts = sorted((b.get("constructed") or []) + (b.get("finished") or []))
+            if ts and not SKIP_BLD.search(n):
+                u = bld.setdefault(n, [0, 0, 0, None])         # built by 5, 8, 10 min, first time
+                for i, lim in enumerate((300, 480, 600)):
+                    u[i] += sum(1 for x in ts if x <= lim)
+                u[3] = ts[0] if u[3] is None else min(u[3], ts[0])
+            continue
         if b.get("type") == "Unit":
             n = unit_name(icon)
             if NOT_ARMY.match(n):
@@ -433,10 +454,13 @@ def reduce_bo(p, ages=()):
                 t = min(ts)
                 age = next((i + 1 for i, a in enumerate(ages) if a is not None and abs(a - t) <= 20), 0)
                 lms.append([age, CIV_SFX.sub("", m.group(1)), t])
-    return {"u": units, "lm": sorted(lms, key=lambda x: x[2])}
+    out = {"u": units, "lm": sorted(lms, key=lambda x: x[2])}
+    if full:
+        out["up"], out["bd"] = ups, bld
+    return out
 
 
-def reduce_player(p, dur):
+def reduce_player(p, dur, full=False):
     res = p.get("resources") or {}
     ts = res.get("timestamps") or []
 
@@ -478,9 +502,10 @@ def reduce_player(p, dur):
             "cv": [vils(60 * k) for k in range(CURVE_MIN + 1)],
             "cr": [total(rate, 60 * k) for k in range(CURVE_MIN + 1)],
             "cm": [at("military", 60 * k) for k in range(CURVE_MIN + 1)],
-            "team": p.get("team"), "res": p.get("result"), "bo": reduce_bo(p, (age("feudalAge"), age("castleAge"), age("imperialAge")))}
+            "team": p.get("team"), "res": p.get("result"), "bo": reduce_bo(p, (age("feudalAge"), age("castleAge"), age("imperialAge")), full)}
 
 
+SQUAD_IDS = {str(i) for i in BY_ID}
 fetched = 0
 MAX_FETCH = int(os.environ.get("MAX_SUMMARY_FETCH", "900"))
 BUDGET = float(os.environ.get("SUMMARY_BUDGET_SEC", "1500"))   # stop fetching after ~25 min; the next run continues
@@ -514,7 +539,7 @@ for r in reversed(games):          # newest first, so recent games are always co
     if fetched % 50 == 0:
         print(f"  {fetched} summaries fetched ({time.time() - t_start:.0f}s)", flush=True)
     dur = s.get("duration") or r["dur"]
-    cache[str(r["id"])] = {"v": CACHE_V, "wr": s.get("winReason"), "p": {str(p["profileId"]): reduce_player(p, dur) for p in s.get("players", [])}}
+    cache[str(r["id"])] = {"v": CACHE_V, "wr": s.get("winReason"), "p": {str(p["profileId"]): reduce_player(p, dur, str(p["profileId"]) in SQUAD_IDS) for p in s.get("players", [])}}
     if fetched % 50 == 0:
         with open(cache_fn, "w") as f:
             json.dump(cache, f, separators=(",", ":"))
@@ -844,6 +869,96 @@ for name in NAMES:
         if not t.get("hit") and t["k"] in sc["stats"] and t["k"] not in sc["charts"] and len(sc["charts"]) < SC_CHARTS:
             sc["charts"].append(t["k"])
 details["scout"] = {"z": SC_Z, "min": SC_MIN, "players": scout}
+
+
+# ---------------------------------------------------------------- suggested build for each target
+# Built from the player's own games (main civ when there are enough) that reached the target, against
+# their other games: villager milestones, age-ups and landmark, first army, and (games read since v7)
+# upgrade and building timings. Every step is a median from those games.
+def vil_time(cv, n):
+    if not cv:
+        return None
+    for i, v in enumerate(cv[:16]):
+        if v is not None and v >= n:
+            if i == 0:
+                return 0
+            p0 = cv[i - 1] or 0
+            return round(60 * (i - 1) + 60 * (n - p0) / max(1, v - p0))
+    return None
+
+
+def mode(xs):
+    xs = [x for x in xs if x]
+    return collections.Counter(xs).most_common(1)[0][0] if xs else None
+
+
+def first_army(bo):
+    u = [(v[4], n) for n, v in (bo.get("u") or {}).items() if v[4] is not None]
+    return min(u) if u else (None, None)
+
+
+def build_guide(name, k, thr, d):
+    need = dict((kk, nn) for kk, _, nn in SC_KEYS).get(k, 0)
+    a = [x for x in summ[name] if (x[0]["dur"] or 0) >= need and sc_val(x[1], k) is not None and x[1].get("bo")]
+    main = mode([x[1].get("civ") for x in a])
+    am = [x for x in a if x[1].get("civ") == main]
+    pool, civ_ = (am, main) if len(am) >= 20 else (a, None)
+    g = [x for x in pool if d * (sc_val(x[1], k) - thr) >= 0]
+    lvl = "target"
+    if len(g) < 8:
+        thr = med([sc_val(x[1], k) for x in pool if x[0]["win"]])
+        if thr is None:
+            return None
+        g, lvl = [x for x in pool if d * (sc_val(x[1], k) - thr) >= 0], "wins"
+    b = [x for x in pool if x not in g]
+    if len(g) < 8 or len(b) < 8:
+        return None
+    out = {"civ": civ_, "thr": thr, "lvl": lvl, "n": [len(g), len(b)]}
+    vil = []
+    for n in (10, 20, 30, 40, 50):
+        tg = [vil_time(x[1].get("cv"), n) for x in g]
+        if sum(t is not None for t in tg) >= .6 * len(g):
+            vil.append([n, med(tg), med([vil_time(x[1].get("cv"), n) for x in b])])
+    out["vil"] = vil
+    fe = lambda xs: med([x[1]["m"][IDX["feudal"]] for x in xs])
+    lm1 = mode([next((l[1] for l in x[1]["bo"]["lm"] if l[0] == 1), None) for x in g])
+    out["feudal"] = [fe(g), fe(b), lm1]
+    ca = lambda xs: [x[1]["m"][IDX["castle"]] for x in xs if (x[0]["dur"] or 0) >= 900]
+    cg, cb = ca(g), ca(b)
+    if sum(v is not None for v in cg) >= .5 * len(cg) > 0:
+        out["castle"] = [med(cg), med(cb), round(100 * sum(v is not None and v <= 900 for v in cg) / len(cg)), round(100 * sum(v is not None and v <= 900 for v in cb) / max(1, len(cb)))]
+    fa = lambda xs: [first_army(x[1]["bo"]) for x in xs]
+    ag, ab = fa(g), fa(b)
+    by10 = lambda xs: med([sum(v[1] for v in (x[1]["bo"].get("u") or {}).values()) for x in xs])
+    out["army"] = [mode([n for _, n in ag]), med([t for t, _ in ag]), med([t for t, _ in ab]), by10(g), by10(b)]
+    # upgrades and buildings: only games read with the newer format have them
+    gu, bu = [x for x in g if "up" in x[1]["bo"]], [x for x in b if "up" in x[1]["bo"]]
+    out["cov"] = [sum(1 for x in pool if "up" in x[1]["bo"]), len(pool)]
+    if len(gu) >= 8 and len(bu) >= 8:
+        names = collections.Counter(n for x in gu for n, t in x[1]["bo"]["up"].items() if t <= 900)
+        ups = []
+        for n, c in names.items():
+            if c >= .4 * len(gu):
+                tg = [x[1]["bo"]["up"][n] for x in gu if x[1]["bo"]["up"].get(n, 1e9) <= 900]
+                tb = [x[1]["bo"]["up"][n] for x in bu if x[1]["bo"]["up"].get(n, 1e9) <= 900]
+                ups.append([n, med(tg), round(100 * c / len(gu)), round(100 * len(tb) / len(bu)), med(tb)])
+        out["up"] = sorted(ups, key=lambda r: r[1])[:10]
+        names = collections.Counter(n for x in gu for n, v in x[1]["bo"]["bd"].items() if v[3] is not None and v[3] <= 600)
+        bds = []
+        for n, c in names.items():
+            if c >= .5 * len(gu):
+                cnt = lambda xs: med([(x[1]["bo"]["bd"].get(n) or [0, 0, 0])[2] for x in xs])
+                tg = [x[1]["bo"]["bd"][n][3] for x in gu if n in x[1]["bo"]["bd"]]
+                tb = [x[1]["bo"]["bd"][n][3] for x in bu if n in x[1]["bo"]["bd"]]
+                bds.append([n, med(tg), cnt(gu), cnt(bu), med(tb)])
+        out["bd"] = sorted(bds, key=lambda r: r[1])[:10]
+    return out
+
+
+for name in NAMES:
+    for t in focus.get(name, []):
+        if not t.get("hit") and t["k"] in FOCUS_KEYS:
+            t["build"] = build_guide(name, t["k"], t["target"], FOCUS_KEYS[t["k"]][0])
 details["recentN"] = RECENT
 
 # ---------------------------------------------------------------- openings and army composition

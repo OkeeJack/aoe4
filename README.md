@@ -19,6 +19,10 @@ Old links like `#leaks` or `#chew` still work.
 
 `refresh.py` writes `details.scout`: for each player and early stat (Feudal, Castle, villagers, gather rate and military at 10 and 15 min, villagers lost by 15, APM), the beat rate against the enemy team, medians in wins and losses, the squad median, a logistic win model (MMR gap + stat) for how much it predicts wins, win rate in five equal-count ranges. A strength or weakness needs 30+ games and a binomial z of 2 or more.
 
+### Suggested builds
+
+Each open target card has a suggested build taken from the player's own games (main civ when there are 20+) that reached the target, or their level in wins when fewer than 8 did. It lists villager milestones, buildings, Feudal Age and landmark, first army unit, upgrades and Castle Age, each as a median time, next to the same step in their other games. Rows are highlighted where the other games fall behind (20+ seconds later, or the step happens by 15:00 at least 15 points less often). Upgrades and buildings are stored for squad players only (cache v7).
+
 ### Tracked targets
 
 `refresh.py` picks up to two early-game stats per player to work on: stats where the player's wins and losses clearly differ and they're below their own win median or the opponents' median. Weaknesses and stats that predict wins strongly rank first. The target is the better of those two, rounded (for example gather rate at 10 min, 1,021 now, target 1,150). Targets are saved in `data/targets.json` so they stay fixed and progress can be tracked; edit or delete entries there to change them. A target counts as hit when the median of 10 games since it was set reaches it, and the next refresh then picks a new one.

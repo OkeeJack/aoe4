@@ -321,6 +321,15 @@ td.lo{color:var(--mute)}
 details.games{margin-top:14px}details.games summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}
 .h4{font-size:14px;font-weight:700;margin:16px 0 6px}
 .fcs{display:grid;gap:12px}
+.bo{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.bo summary{cursor:pointer;font-size:14px;list-style-position:outside}
+.bo-t{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+.bo-t th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:4px 8px;border-bottom:1px solid var(--line)}
+.bo-t td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.bo-t td.n{font-variant-numeric:tabular-nums;white-space:nowrap;width:1%}
+.bo-t td:last-child{color:var(--mute)}
+.bo-t tr.gap td{background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.bo-t tr.gap td:last-child{color:var(--bad)}
 .fc{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
 .fc.hit{opacity:.75}
 .fc-h{display:flex;justify-content:space-between;gap:8px;align-items:center}
@@ -703,7 +712,24 @@ function focusCards(name){
   return `<div class="fc${t.hit?' hit':''}"><div class="fc-h"><b>${esc(MET[t.k][0])}</b>${t.hit?`<span class="badge real">Hit ${esc(fmtD(t.hit))}</span>`:`<span class="badge">${Math.round(prog*100)}% of the way</span>`}</div>
   <div class="fc-n"><span><small>Now</small>${esc(f(cur))}</span><span class="arrow" aria-hidden="true">→</span><span><small>Target</small>${esc(f(t.target))}</span></div>
   <div class="fc-bar" role="img" aria-label="${Math.round(prog*100)}% of the way from ${esc(f(t.base))} to ${esc(f(t.target))}"><i style="width:${(prog*100).toFixed(0)}%"></i></div>
-  <p class="note" style="margin:8px 0 0">Set ${esc(fmtD(t.set))} at ${esc(f(t.base))}. You're at ${esc(f(t.win))} in wins and ${esc(f(t.loss))} in losses; opponents ${esc(f(t.opp))}. ${t.nSince?`Since it was set: ${t.nSince} game${t.nSince>1?'s':''}, median ${esc(f(t.sinceMed))}.`:'No games with a summary since it was set.'}${t.last!=null?` Last session: ${esc(f(t.last))}.`:''} ${t.why?`Picked because ${t.why.cls==='weakness'?`you beat the enemy team in only ${Math.round(t.why.beat)}% of games, and `:''}you win ${Math.round(pct(t.why.atW[1],t.why.atW[0]))}% of games at your level in wins against ${Math.round(pct(t.why.belowW[1],t.why.belowW[0]))}% below. `:''}${esc(TIP[t.k]||'')}</p></div>`}).join('');
+  <p class="note" style="margin:8px 0 0">Set ${esc(fmtD(t.set))} at ${esc(f(t.base))}. You're at ${esc(f(t.win))} in wins and ${esc(f(t.loss))} in losses; opponents ${esc(f(t.opp))}. ${t.nSince?`Since it was set: ${t.nSince} game${t.nSince>1?'s':''}, median ${esc(f(t.sinceMed))}.`:'No games with a summary since it was set.'}${t.last!=null?` Last session: ${esc(f(t.last))}.`:''} ${t.why?`Picked because ${t.why.cls==='weakness'?`you beat the enemy team in only ${Math.round(t.why.beat)}% of games, and `:''}you win ${Math.round(pct(t.why.atW[1],t.why.atW[0]))}% of games at your level in wins against ${Math.round(pct(t.why.belowW[1],t.why.belowW[0]))}% below. `:''}${esc(TIP[t.k]||'')}</p>${t.build?buildGuide(t):''}</div>`}).join('');
+}
+// suggested build: medians from the player's own games that reached the target, against their other games
+function buildGuide(t){
+ const b=t.build,f=v=>fmtMet(t.k,v),R=[],mm=v=>mmss(Math.round(v));
+ const cmp=(tg,tb)=>{if(tb==null)return ['—',0];const d=tb-tg;return Math.abs(d)<15?['About the same',0]:d>0?[`${mm(d)} later`,d>=20?1:0]:[`${mm(-d)} sooner`,0]};
+ b.vil.forEach(([n,tg,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`${n} villagers`,o,g])});
+ (b.bd||[]).forEach(([n,tg,cg,cb,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`First ${unitN(n)}${cg>=2?` <small class="mute">(${Math.round(cg)} by 10:00${Math.round(cb)!==Math.round(cg)?`; ${Math.round(cb)} in your other games`:''})</small>`:''}`,o,g])});
+ if(b.feudal[0]!=null){const [o,g]=cmp(b.feudal[0],b.feudal[1]);R.push([b.feudal[0],`<b>Feudal Age</b>${b.feudal[2]?` · ${esc(unitN(b.feudal[2]))}`:''}`,o,g])}
+ if(b.army[1]!=null){const [o,g]=cmp(b.army[1],b.army[2]);R.push([b.army[1],`First army unit${b.army[0]?` · usually ${esc(unitN(b.army[0]))}`:''} <small class="mute">(${Math.round(b.army[3])} units by 10:00${Math.round(b.army[4])!==Math.round(b.army[3])?`; ${Math.round(b.army[4])} in your other games`:''})</small>`,o,g])}
+ (b.up||[]).forEach(([n,tg,sg,sb,tb])=>{let [o,g]=cmp(tg,tb);if(sg-sb>=15){o=`Only ${sb}% get it by 15:00 (${sg}% here)`;g=1}R.push([tg,esc(unitN(n)),o,g])});
+ if(b.castle&&b.castle[0]!=null){let [o,g]=cmp(b.castle[0],b.castle[1]);if(b.castle[2]-b.castle[3]>=15){o=`By 15:00 in ${b.castle[3]}% (${b.castle[2]}% here)`;g=1}R.push([b.castle[0],'<b>Castle Age</b>',o,g])}
+ R.sort((x,y)=>x[0]-y[0]);
+ const civTxt=b.civ?` ${esc(civ(b.civ))}`:'',lvl=b.lvl==='target'?'the target':`your level in wins (${esc(f(b.thr))})`;
+ const cov=!b.up?`<p class="note">Upgrade and building timings fill in once the nightly refresh has re-read your games${b.cov?` (${b.cov[0]} of ${b.cov[1]} so far)`:''}.</p>`:b.cov&&b.cov[0]<b.cov[1]?`<p class="note">Upgrades and buildings from ${b.cov[0]} of ${b.cov[1]} games so far; the rest fill in over the next nightly refreshes.</p>`:'';
+ return `<details class="bo"><summary><b>Suggested build</b> <span class="mute">from your ${b.n[0]}${civTxt} games that reached ${lvl}, against your other ${b.n[1]}</span></summary>
+ <table class="bo-t"><thead><tr><th>Time</th><th>Step</th><th>Your other games</th></tr></thead><tbody>${R.map(([tm,st,o,g])=>`<tr${g?' class="gap"':''}><td class="n">${mm(tm)}</td><td>${st}</td><td>${esc(o)}</td></tr>`).join('')}</tbody></table>
+ <p class="note">Each time is the median from those games. Highlighted rows are where your other games fall behind.</p>${cov}</details>`;
 }
 
 // ---------- since your last session
