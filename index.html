@@ -719,7 +719,7 @@ function buildGuide(t){
  const b=t.build,f=v=>fmtMet(t.k,v),R=[],mm=v=>mmss(Math.round(v));
  const cmp=(tg,tb)=>{if(tb==null)return ['—',0];const d=tb-tg;return Math.abs(d)<15?['About the same',0]:d>0?[`${mm(d)} later`,d>=20?1:0]:[`${mm(-d)} sooner`,0]};
  b.vil.forEach(([n,tg,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`${n} villagers`,o,g])});
- (b.bd||[]).forEach(([n,tg,cg,cb,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`First ${unitN(n)}${cg>=2?` <small class="mute">(${Math.round(cg)} by 10:00${Math.round(cb)!==Math.round(cg)?`; ${Math.round(cb)} in your other games`:''})</small>`:''}`,o,g])});
+ (b.bd||[]).filter(r=>r[1]>5).forEach(([n,tg,cg,cb,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`First ${unitN(n)}${cg>=2?` <small class="mute">(${Math.round(cg)} by 10:00${Math.round(cb)!==Math.round(cg)?`; ${Math.round(cb)} in your other games`:''})</small>`:''}`,o,g])});
  if(b.feudal[0]!=null){const [o,g]=cmp(b.feudal[0],b.feudal[1]);R.push([b.feudal[0],`<b>Feudal Age</b>${b.feudal[2]?` · ${esc(unitN(b.feudal[2]))}`:''}`,o,g])}
  if(b.army[1]!=null){const [o,g]=cmp(b.army[1],b.army[2]);R.push([b.army[1],`First army unit${b.army[0]?` · usually ${esc(unitN(b.army[0]))}`:''} <small class="mute">(${Math.round(b.army[3])} units by 10:00${Math.round(b.army[4])!==Math.round(b.army[3])?`; ${Math.round(b.army[4])} in your other games`:''})</small>`,o,g])}
  (b.up||[]).forEach(([n,tg,sg,sb,tb])=>{let [o,g]=cmp(tg,tb);if(sg-sb>=15){o=`Only ${sb}% get it by 15:00 (${sg}% here)`;g=1}R.push([tg,esc(unitN(n)),o,g])});
