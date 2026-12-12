@@ -233,6 +233,26 @@ td.lo{color:var(--mute)}
 <div class="scroll"><table><thead><tr><th>Map</th><th>chew</th><th>Rosemite</th><th>jMulla</th></tr></thead><tbody id="mapHeat"></tbody></table></div>
 </div>
 </section>
+<section class="view wrap" id="v-armies" hidden>
+<h2 style="font-size:clamp(26px,3.4vw,36px)" id="aHead">Openings and armies</h2>
+<p class="lead" id="aLead"></p>
+<div class="seg pseg" id="aSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button></div>
+<div id="aBody">
+<div class="grid2" style="margin-top:0">
+<div class="panel"><h3 class="h3">Openings</h3><div class="scroll"><table><thead><tr><th>What you build first</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Feudal</th><th class="n">First army unit</th></tr></thead><tbody id="aOpen"></tbody></table></div><p class="note" id="aOpenNote"></p></div>
+<div class="panel"><h3 class="h3">Landmark picks</h3><div class="scroll"><table><thead><tr><th>Civ</th><th>Age</th><th>Landmark</th><th class="n">Games</th><th class="n">Win rate</th></tr></thead><tbody id="aLm"></tbody></table></div><p class="note">Landmarks built in 5+ games. Age is the age-up the landmark completed; extra means a second landmark built later.</p></div>
+<div class="panel"><h3 class="h3">Your army mix: wins vs losses</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
+<div class="panel"><h3 class="h3">Units you make</h3><div class="scroll"><table><thead><tr><th>Unit</th><th class="n">Per win</th><th class="n">Per loss</th><th class="n">Made in % of wins</th><th class="n">% of losses</th></tr></thead><tbody id="aUnits"></tbody></table></div><p class="note">Average units made per game, whole game.</p></div>
+</div>
+</div>
+<h3 style="font-size:22px;margin:28px 0 4px">What the enemy builds</h3>
+<p class="lead" id="eLead" style="margin-top:0"></p>
+<div class="grid2" style="margin-top:0">
+<div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div></div>
+<div class="panel"><h3 class="h3">Your win rate by the enemy's main army</h3><div id="eDom"></div><p class="note">Enemy team's biggest unit class by 15 minutes, games longer than 15 minutes.</p></div>
+<div class="panel" style="grid-column:1/-1"><h3 class="h3">Enemy units: games you win vs lose</h3><div class="scroll"><table><thead><tr><th>Unit</th><th>Class</th><th class="n">Per game you won</th><th class="n">Per game you lost</th><th class="n">Difference</th></tr></thead><tbody id="eUnits"></tbody></table></div><p class="note">Units the whole enemy team made per game.</p></div>
+</div>
+</section>
 
 <style>
 .pv-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end;border-top:10px solid;padding-top:16px}
@@ -359,26 +379,6 @@ details.games{margin-top:14px}details.games summary{cursor:pointer;color:var(--m
 </div>
 </section>
 
-<section class="view wrap" id="v-armies" hidden>
-<h2 style="font-size:clamp(26px,3.4vw,36px)" id="aHead">Openings and armies</h2>
-<p class="lead" id="aLead"></p>
-<div class="seg pseg" id="aSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button></div>
-<div id="aBody">
-<div class="grid2" style="margin-top:0">
-<div class="panel"><h3 class="h3">Openings</h3><div class="scroll"><table><thead><tr><th>What you build first</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Feudal</th><th class="n">First army unit</th></tr></thead><tbody id="aOpen"></tbody></table></div><p class="note" id="aOpenNote"></p></div>
-<div class="panel"><h3 class="h3">Landmark picks</h3><div class="scroll"><table><thead><tr><th>Civ</th><th>Age</th><th>Landmark</th><th class="n">Games</th><th class="n">Win rate</th></tr></thead><tbody id="aLm"></tbody></table></div><p class="note">Landmarks built in 5+ games. Age is the age-up the landmark completed; extra means a second landmark built later.</p></div>
-<div class="panel"><h3 class="h3">Your army mix: wins vs losses</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
-<div class="panel"><h3 class="h3">Units you make</h3><div class="scroll"><table><thead><tr><th>Unit</th><th class="n">Per win</th><th class="n">Per loss</th><th class="n">Made in % of wins</th><th class="n">% of losses</th></tr></thead><tbody id="aUnits"></tbody></table></div><p class="note">Average units made per game, whole game.</p></div>
-</div>
-</div>
-<h3 style="font-size:22px;margin:28px 0 4px">What the enemy builds</h3>
-<p class="lead" id="eLead" style="margin-top:0"></p>
-<div class="grid2" style="margin-top:0">
-<div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div></div>
-<div class="panel"><h3 class="h3">Your win rate by the enemy's main army</h3><div id="eDom"></div><p class="note">Enemy team's biggest unit class by 15 minutes, games longer than 15 minutes.</p></div>
-<div class="panel" style="grid-column:1/-1"><h3 class="h3">Enemy units: games you win vs lose</h3><div class="scroll"><table><thead><tr><th>Unit</th><th>Class</th><th class="n">Per game you won</th><th class="n">Per game you lost</th><th class="n">Difference</th></tr></thead><tbody id="eUnits"></tbody></table></div><p class="note">Units the whole enemy team made per game.</p></div>
-</div>
-</section>
 
 <style>
 .pseg{margin:4px 0 16px}
@@ -899,7 +899,7 @@ function fill(D,A){
 
 // ---------- routing: four tabs by when you use them, each with sections
 const GROUPS={summary:[['recent','Last 10 games']],before:[['insights','Matchup Insights']],
- squad:[['deep','Deep dive'],['armies','Openings and armies'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
+ squad:[['deep','Deep dive'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
 const OLDH={insights:'before',planner:'before',predictor:'before',recent:'summary',detail:'summary',leaks:'summary',tilt:'summary',review:'summary',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
 const lastSub={};
 function route(){
@@ -907,15 +907,17 @@ function route(){
  if(g==='review')g='summary';else if(OLDH[g]){sub=g;g=OLDH[g]}                       // old single-page links (#leaks, #chew...) keep working
  if(!GROUPS[g])g='summary';
  if(g==='summary'&&(sub==='detail'||sub==='tilt'))sub='recent';
+ if(g==='squad'&&sub==='armies')sub='overview';                                    // openings and armies now sit under Overview
  if(!GROUPS[g].some(x=>x[0]===sub))sub=lastSub[g]||GROUPS[g][0][0];
  document.querySelector('.subbar').hidden=GROUPS[g].length<2;
  lastSub[g]=sub;
  const isP=g==='players',v=isP?'player':sub;
- ['insights','overview','player','recent','deep','armies'].forEach(k=>$('v-'+k).hidden=k!==v);
+ ['insights','overview','player','recent','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
+ $('v-armies').hidden=v!=='overview';$('v-armies').style.paddingTop=v==='overview'?'0':'';
  $('v-last').hidden=g!=='summary';
  document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
- if(isP)player(SLUG[sub]);if(v==='overview')drawTl();if(v==='recent')recent();if(v==='deep')deep();if(v==='armies')armies();if(v==='insights')insights();
+ if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();armies()}if(v==='recent')recent();if(v==='deep')deep();if(v==='insights')insights();
 }
 window.addEventListener('hashchange',route);
 route();
