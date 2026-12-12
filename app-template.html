@@ -445,7 +445,6 @@ table.g3{max-width:640px}
 <div><h4 class="h4" style="margin:0 0 4px">Wood</h4><div class="fig2" id="qResWood"></div></div>
 <div><h4 class="h4" style="margin:0 0 4px">Gold</h4><div class="fig2" id="qResGold"></div></div>
 </div><p class="note" id="qResNote"></p></div>
-<div class="panel sec"><h3 class="h3">Share of the team's gathering at 15 minutes</h3><div class="scroll"><table><thead><tr><th>Player</th><th class="n">In wins</th><th class="n">In losses</th><th class="n">Change</th></tr></thead><tbody id="qShare"></tbody></table></div></div>
 <div class="panel sec" id="h2h"><div class="hd"><h3 class="h3" style="margin:0">Head to head over time</h3><div class="legend" style="margin:0"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div></div>
 <p class="note" style="margin:0 0 12px">Each point is a player's median for that quarter (5+ games with a summary). Hover for values.</p>
 <div class="minis">
@@ -889,7 +888,6 @@ function deep(){
  const e=DT.econ;$('qLead').textContent=`Based on ${e.n} games where all three of you played and AoE4World has a summary (${e.nW} wins, ${e.n-e.nW} losses), plus every summarized game for the enemy-civ table.`;
  [['total','Total'],['food','Food'],['wood','Wood'],['gold','Gold']].forEach(([r,lab])=>{const el=$('qRes'+lab);if(!e.nRes||!e.res||!e.res[r]){el.innerHTML='<p class="empty">Fills in as the nightly refresh re-fetches game summaries.</p>';return}lineChart(el,P.map(p=>({name:p,c:COL[p],v:e.res[r][p]})),v=>Math.round(v)+'/min')});
  $('qResNote').textContent=e.nRes?`Median gather rate per minute, wins and losses together, over ${e.nRes} game${e.nRes>1?'s':''}; the total adds each game's three rates before taking the median${e.nRes<e.n?` (of ${e.n}; the rest are still being re-fetched with the per-resource breakdown)`:''}. Stone left out.`:'';
- $('qShare').innerHTML=P.map(p=>{const a=e.winShare15[p],b=e.lossShare15[p];const dd=a!=null&&b!=null?b-a:null;return `<tr><td><span class="dot" style="background:${COL[p]}"></span> ${esc(p)}</td><td class="n">${a==null?'—':a.toFixed(1)+'%'}</td><td class="n">${b==null?'—':b.toFixed(1)+'%'}</td><td class="n ${dd==null?'':dd<-1?'dn':dd>1?'up':''}">${dd==null?'—':(dd>0?'+':'')+dd.toFixed(1)+' pts'}</td></tr>`}).join('');
  const heat=(v,s,dz)=>v==null||Math.abs(v)<(dz||0)?'':`background:color-mix(in srgb,${v>=0?'var(--ok)':'var(--bad)'} ${Math.round(8+Math.min(1,Math.abs(v)/s)*50)}%,transparent)`;
 }
 
