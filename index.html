@@ -591,12 +591,13 @@ $('mapHeat').innerHTML=allMaps.filter(m=>sum(['chew','Rosemite','jMulla'],p=>{co
 
 let mode='3v3';
 document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTl();drawLen()}));
+const OV_FROM='2024-01';   // the MMR and game length charts start here
 const pm=s=>{const [y,m]=s.split('-').map(Number);return Date.UTC(y,m-1,1)};
 const fmtM=t=>new Date(t).toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
 const tl=$('tl');
 function drawTl(){
  const W=tl.clientWidth,H=tl.clientHeight;if(!W)return;
- const ser=P.map(p=>({p,pts:Object.entries(D.players[p].tl).filter(([k])=>k.startsWith(mode+'|')).map(([k,v])=>({t:pm(k.split('|')[1]),v,k:k.split('|')[1]})).sort((a,b)=>a.t-b.t)})).filter(s=>s.pts.length);
+ const ser=P.map(p=>({p,pts:Object.entries(D.players[p].tl).filter(([k])=>k.startsWith(mode+'|')&&k.split('|')[1]>=OV_FROM).map(([k,v])=>({t:pm(k.split('|')[1]),v,k:k.split('|')[1]})).sort((a,b)=>a.t-b.t)})).filter(s=>s.pts.length);
  const all=ser.flatMap(s=>s.pts);
  const M={l:44,r:14,t:10,b:28};
  const t0=Math.min(...all.map(d=>d.t)),t1=Math.max(...all.map(d=>d.t));
@@ -620,7 +621,7 @@ const tlObs=new ResizeObserver(drawTl);tlObs.observe(tl);
 function drawLen(){
  const el=$('lenFig'),W=el.clientWidth,H=el.clientHeight;if(!W)return;
  const L=(D.squad&&D.squad.len)||{};$('lenMode').textContent=mode;
- const rows=Object.entries(L).filter(([k])=>k.startsWith(mode+'|')).map(([k,v])=>({k:k.split('|')[1],t:pm(k.split('|')[1]),w:v[0],nw:v[1],l:v[2],nl:v[3]})).sort((a,b)=>a.t-b.t);
+ const rows=Object.entries(L).filter(([k])=>k.startsWith(mode+'|')&&k.split('|')[1]>=OV_FROM).map(([k,v])=>({k:k.split('|')[1],t:pm(k.split('|')[1]),w:v[0],nw:v[1],l:v[2],nl:v[3]})).sort((a,b)=>a.t-b.t);
  const vals=rows.flatMap(r=>[r.w,r.l]).filter(v=>v!=null);
  if(vals.length<2){el.innerHTML=`<p class="empty">Not enough ${esc(mode)} games yet.</p>`;$('lenNote').textContent='';return}
  const M={l:44,r:14,t:10,b:28},t0=rows[0].t,t1=rows[rows.length-1].t;
@@ -639,7 +640,7 @@ function drawLen(){
   tt.innerHTML=`<b>${esc(fmtM(b.t))}</b><div>Wins: ${f(b.w,b.nw)}</div><div>Losses: ${f(b.l,b.nl)}</div>`;tt.hidden=false;tt.style.left=Math.min(gx+12,W-170)+'px';tt.style.top='8px'});
  R.addEventListener('pointerleave',()=>{tt.hidden=true;G.setAttribute('visibility','hidden')});
  const sw=rows.reduce((a,r)=>a+(r.w??0)*r.nw,0),cw=rows.reduce((a,r)=>a+(r.w!=null?r.nw:0),0),sl=rows.reduce((a,r)=>a+(r.l??0)*r.nl,0),cl=rows.reduce((a,r)=>a+(r.l!=null?r.nl:0),0);
- $('lenNote').textContent=`Average length of the squad's ranked ${mode} games each month, wins and losses separately; a point needs 3+ games of that result.`+(cw&&cl?` Across those months: wins ${(sw/cw).toFixed(1)} min, losses ${(sl/cl).toFixed(1)} min.`:'');
+ $('lenNote').textContent=`Average length of the squad's ranked ${mode} games each month since 2024, wins and losses separately; a point needs 3+ games of that result.`+(cw&&cl?` Across those months: wins ${(sw/cw).toFixed(1)} min, losses ${(sl/cl).toFixed(1)} min.`:'');
 }
 new ResizeObserver(drawLen).observe($('lenFig'));
 
