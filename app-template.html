@@ -249,8 +249,7 @@ td.lo{color:var(--mute)}
 </style>
 <section class="view wrap" id="v-player" hidden>
 <div class="pv-head" id="pvHead"><div><h2 id="pvName"></h2><span class="tag" id="pvTag"></span></div><a class="mute" id="pvLink" rel="noopener" target="_blank">AoE4World profile</a></div>
-<div class="stats" id="pvStats"></div>
-<div class="panel read" id="pvRead"></div>
+<div class="panel read" id="pvRead" style="margin-top:16px"></div>
 <div class="grid2">
 <div class="panel"><h3 class="h3">Strengths</h3><div id="pvStr"></div></div>
 <div class="panel"><h3 class="h3">Weaknesses</h3><div id="pvWk"></div></div>
@@ -630,8 +629,6 @@ function player(p){
  const d=D.players[p],pr=D.profiles[p],c=COL[p];
  $('pvHead').style.borderTopColor=c;$('pvName').textContent=p;const pf=profile(p);$('pvTag').textContent=pf.tag;
  $('pvLink').href='https://aoe4world.com/players/'+pr.id;
- const r=pr.ratings;const st=[[r['3v3']?r['3v3'][0]:'—','3v3 rating'],[r['3v3']?r['3v3'][1]:'—','Peak 3v3'],[r['2v2']?r['2v2'][0]:'—','2v2 rating'],[r['4v4']?r['4v4'][0]:'—','4v4 rating'],[d.total[0],'Ranked team games'],[f1(pct(d.total[1],d.total[0])),'Win rate']];
- $('pvStats').innerHTML=st.map(([v,l])=>`<div class="stat" style="border-left-color:${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
  $('pvRead').innerHTML=`<ul class="pfl">${pf.lines.map(t=>`<li>${t}</li>`).join('')}</ul>`;
  // strengths and weaknesses
  const SC=scOf(p),{str,wk,gap}=swLists(p),z=scZ();
