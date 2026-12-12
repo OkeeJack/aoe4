@@ -455,7 +455,7 @@ table.g3{max-width:640px}
 <div><h4>Castle Age time <small>lower is better</small></h4><div class="mini" data-k="castle"></div></div>
 <div><h4>Enemy units killed per game</h4><div class="mini" data-k="kills"></div></div>
 </div>
-<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Latest quarter</th><th class="n">Games</th><th class="n">Gather @10</th><th class="n">Villagers @10</th><th class="n">Army @15</th><th class="n">Feudal</th><th class="n">Castle</th><th class="n">Kills</th></tr></thead><tbody id="h2hT"></tbody></table></div>
+
 </div>
 </section>
 
@@ -797,7 +797,7 @@ function armies(){
 const MET={feudal:['Feudal Age time','t',-1],castle:['Castle Age time','t',-1],imperial:['Imperial Age time','t',-1],v5:['Villagers at 5 min','n',1],v10:['Villagers at 10 min','n',1],v15:['Villagers at 15 min','n',1],v20:['Villagers at 20 min','n',1],r10:['Gather rate at 10 min','r',1],r15:['Gather rate at 15 min','r',1],g10:['Gathered by 10 min','k',1],g15:['Gathered by 15 min','k',1],m10:['Military score at 10 min','n',1],m15:['Military score at 15 min','n',1],apm:['Actions per minute','n',1],kd:['Unit kills per unit lost','d',1],vlost:['Villagers lost','n',-1],r20:['Gather rate at 20 min','r',1],m20:['Military score at 20 min','n',1]};
 [10,15,20].forEach(t=>{MET['vl'+t]=[`Villagers lost by ${t} min`,'n',-1];MET['trade'+t]=[`Villager trade by ${t} min`,'s',1];MET['army'+t]=[`Army lead at ${t} min`,'s',1];if(!MET['v'+t])MET['v'+t]=[`Villagers at ${t} min`,'n',1]});
 const SHOW=['feudal','castle','v10','v15','r10','r15','m15','apm','kd','vlost'];
-const mmss=s=>s==null?'—':Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+const mmss=s=>{if(s==null)return '—';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const fmtMet=(k,v)=>{if(v==null)return '—';const f=MET[k][1];return f==='t'?mmss(v):f==='r'?Math.round(v)+'/min':f==='k'?(v/1000).toFixed(1)+'k':f==='d'?(+v).toFixed(2):f==='s'?(v>0?'+':'')+Math.round(v):String(Math.round(v))};
 let dP='chew';
 function lineChart(el,series,yFmt){
@@ -879,8 +879,6 @@ function h2h(){
  const o=DT&&DT.overTime;if(!o){$('h2h').hidden=true;return}$('h2h').hidden=false;
  const F={r10:v=>Math.round(v)+'',v10:v=>Math.round(v)+'',m15:v=>Math.round(v)+'',feudal:mmss,castle:mmss,kills:v=>Math.round(v)+''};
  document.querySelectorAll('.mini').forEach(el=>{const k=el.dataset.k;if(!o.m[k])return;mini(el,o.quarters,P.map(p=>({name:p,c:COL[p],v:o.m[k][p]||[]})),F[k])});
- $('h2hT').innerHTML=P.map(p=>{let i=o.quarters.length-1;while(i>0&&!(o.m.r10[p]||[])[i])i--;const g=k=>{const v=(o.m[k]&&o.m[k][p]||[])[i];return v==null?'—':k==='feudal'||k==='castle'?mmss(v):Math.round(v)};
-  return `<tr><td><span class="dot" style="background:${COL[p]}"></span> ${esc(p)} <span class="mute">${esc(o.quarters[i]||'')}</span></td><td class="n">${(o.n[p]||[])[i]||0}</td><td class="n">${g('r10')}</td><td class="n">${g('v10')}</td><td class="n">${g('m15')}</td><td class="n">${g('feudal')}</td><td class="n">${g('castle')}</td><td class="n">${g('kills')}</td></tr>`}).join('');
 }
 function deep(){
  h2h();
