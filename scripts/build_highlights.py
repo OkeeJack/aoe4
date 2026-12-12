@@ -10,8 +10,8 @@ def build(manifest):
     if not rows:
         raise ValueError("Add at least one video")
     for row in rows:
-        for key in ("file", "poster", "gameplay"):
-            if key == "gameplay" and not row.get(key):
+        for key in ("file", "poster", "gameplay", "mapCut", "gameplayPoster", "mapPoster"):
+            if key not in ("file", "poster") and not row.get(key):
                 continue
             path = row[key]
             if urlsplit(path).scheme or Path(path).is_absolute() or not (manifest.parent / path).is_file():

@@ -64,7 +64,7 @@ python /path/to/scripts/render_reel.py plan.json --voice
 python /path/to/scripts/render_reel.py plan.json
 ```
 
-Run `python scripts/build_highlights.py clips/library.json` to write clips/index.html. Reference local media relative to the manifest. Omit gameplay if there is no alternate cut. Other kinds include Player reels and Matches.
+Run `python scripts/build_highlights.py clips/library.json` to write clips/index.html. Reference local media relative to the manifest. Use gameplay for the full recording and mapCut for an optional illustrated version. The player starts with gameplay when both footage and an order map exist. A shared speed control applies to every clip. Other kinds include Player reels and Matches.
 
 ```json
 [{"file":"reel.mp4","poster":"hold.jpg","gameplay":"hold.mp4","player":"Player","kind":"Moments","title":"The hold","game":"Nagari","date":"2026","seconds":12,"medium":"Narrated","tags":["Defensive holds"],"lines":["Watch the reinforcements."]}]

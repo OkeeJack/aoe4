@@ -31,13 +31,18 @@ p{max-width:74ch;margin:6px 0 12px}summary{cursor:pointer}footer{margin-top:24px
 <div class="row"><h1>Squad highlights</h1><nav></nav></div>
 <div class="filters"><select aria-label="Player"><option value="">All players</option></select></div>
 <div class="grid"><section><video controls playsinline preload="metadata"></video>
-<div class="row"><h2></h2><button id="raw" hidden>Watch gameplay</button><a id="save" download>Save video</a></div><p id="meta"></p>
+<div class="row"><h2></h2><div class="row" id="views" role="group" aria-label="Video versions"></div><a id="save" download>Save video</a></div><p id="meta"></p>
 <div class="row"><div class="tags"></div><button id="next">Next play →</button></div>
 <details><summary>Read the callout</summary><p id="text"></p></details></section>
-<div><div class="row"><small id="count"></small><label><input id="auto" type="checkbox" checked> Play next</label></div><aside></aside></div></div>
+<div><div class="row"><small id="count"></small><label>Speed <select id="rate" aria-label="Speed for all videos"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label><input id="auto" type="checkbox" checked> Play next</label></div><aside></aside></div></div>
 <footer>Gold marks the featured player on order maps. Locations are approximate and attack orders can include attack-moves. Villager losses are team pressure indicators. Match totals cover the entire game.</footer></main>
 <script>
 const plays=/*PLAYS*/[], $=s=>document.querySelector(s),v=$('video'),list=$('aside'),person=$('select');
+const rate=$('#rate');
+try{const saved=localStorage.getItem('highlightSpeed');if([...rate.options].some(o=>o.value===saved))rate.value=saved}catch{}
+function applyRate(){v.defaultPlaybackRate=v.playbackRate=Number(rate.value)}
+rate.onchange=()=>{applyRate();try{localStorage.setItem('highlightSpeed',rate.value)}catch{}};
+v.onloadedmetadata=applyRate;
 let kind='Moments',category='All plays',shown=[],active;
 const categories=['All plays','Defensive holds','Offensive pushes','Raids','Team support'];
 const kinds=[...new Set(plays.map(p=>p.kind))];
@@ -50,18 +55,20 @@ for(const c of categories)person.before(btn($('.filters'),c,()=>{category=c;filt
 person.onchange=()=>filter();
 function select(i,start=false){
  active=i;const p=shown[i];
- const url=new URL(p.file,location.href);
- const raw=$('#raw');
- raw.hidden=!p.gameplay;
- let original=false;
- function loadVideo(){
-   const file=original?p.gameplay:p.file;
-   v.poster=original?'':p.poster;v.src=file;$('#save').href=file;
-   raw.textContent=original?'Watch narrated cut':'Watch gameplay';
+ const views=$('#views');views.replaceChildren();
+ const cuts=[[p.medium,p.file,p.poster]];
+ if(p.gameplay)cuts.push(['Full gameplay',p.gameplay,p.gameplayPoster]);
+ if(p.mapCut)cuts.push(['Order map',p.mapCut,p.mapPoster]);
+ function loadVideo(index,play){
+   const [label,file,poster]=cuts[index];
+   v.poster=poster||'';v.src=file;applyRate();$('#save').href=file;
+   $('#meta').textContent=[p.player,p.game,p.date,label].join('   ·   ');
+   [...views.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===index));
+   if(play)v.play().catch(()=>{});
  }
- raw.onclick=()=>{original=!original;loadVideo();v.play().catch(()=>{})};
- loadVideo();
- $('h2').textContent=p.title;$('#meta').textContent=[p.player,p.game,p.date,p.medium].join('   ·   ');
+ if(cuts.length>1)cuts.forEach(([label],j)=>btn(views,label,()=>loadVideo(j,true)));
+ loadVideo(p.gameplay&&p.medium==='Order map'?1:0,false);
+ $('h2').textContent=p.title;
  $('#text').textContent=p.lines.join(' ');
  $('.tags').replaceChildren(...p.tags.map(t=>{const s=document.createElement('span');s.textContent=t;return s}));
  $('#next').hidden=shown.length<2;
@@ -92,8 +99,8 @@ function filter(first){
  shown.forEach((p,i)=>{
   const b=btn(list,'',()=>{select(i,true);if(innerWidth<=950)v.scrollIntoView({block:'start'})});
   const image=document.createElement('img'), info=document.createElement('div');
-  image.alt='';image.src=p.poster;b.append(image,info);
-  for(const [tag,label] of [['small',p.player+' · '+p.seconds+'s'],['b',p.title],['span',p.game+' · '+(p.gameplay?'Gameplay available':p.medium)]]){
+  image.alt='';image.src=(p.medium==='Order map'&&p.gameplayPoster)||p.poster;b.append(image,info);
+  for(const [tag,label] of [['small',p.player+' · '+p.seconds+'s'],['b',p.title],['span',p.game+' · '+(p.gameplay?'Gameplay':p.medium)]]){
     const el=document.createElement(tag);el.textContent=label;info.append(el);
   }
  });
@@ -101,6 +108,6 @@ function filter(first){
 }
 $('#next').onclick=()=>select((active+1)%shown.length,true);
 v.onended=()=>{if($('#auto').checked&&active+1<shown.length)select(active+1,true)};
-const initial=plays.find(p=>p.file===decodeURIComponent(location.hash.slice(1)))||plays[0];
+const initial=plays.find(p=>p.file===decodeURIComponent(location.hash.slice(1)))||plays.find(p=>p.gameplay)||plays[0];
 kind=initial.kind;roster();filter(initial);
 </script></html>
