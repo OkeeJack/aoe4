@@ -448,8 +448,8 @@ table.g3{max-width:640px}
 <div class="panel sec" id="h2h"><div class="hd"><h3 class="h3" style="margin:0">Head to head over time</h3><div class="legend" style="margin:0"><span><i class="dot" style="background:var(--c0)"></i>chew</span><span><i class="dot" style="background:var(--c1)"></i>Rosemite</span><span><i class="dot" style="background:var(--c2)"></i>jMulla</span></div></div>
 <p class="note" style="margin:0 0 12px">Each point is a player's median for that quarter (5+ games with a summary). Hover for values.</p>
 <div class="minis">
-<div><h4>Gather rate at 10 min</h4><div class="mini" data-k="r10"></div></div>
-<div><h4>Villagers at 10 min</h4><div class="mini" data-k="v10"></div></div>
+<div><h4>Gather rate at 15 min</h4><div class="mini" data-k="r15"></div></div>
+<div><h4>Villagers at 15 min</h4><div class="mini" data-k="v15"></div></div>
 <div><h4>Army (military score) at 15 min</h4><div class="mini" data-k="m15"></div></div>
 <div><h4>Feudal Age time <small>lower is better</small></h4><div class="mini" data-k="feudal"></div></div>
 <div><h4>Castle Age time <small>lower is better</small></h4><div class="mini" data-k="castle"></div></div>
@@ -877,7 +877,7 @@ function mini(el,qs,ser,fmt){
 }
 function h2h(){
  const o=DT&&DT.overTime;if(!o){$('h2h').hidden=true;return}$('h2h').hidden=false;
- const F={r10:v=>Math.round(v)+'',v10:v=>Math.round(v)+'',m15:v=>Math.round(v)+'',feudal:mmss,castle:mmss,kills:v=>Math.round(v)+''};
+ const F={r10:v=>Math.round(v)+'',v10:v=>Math.round(v)+'',r15:v=>Math.round(v)+'',v15:v=>Math.round(v)+'',m15:v=>Math.round(v)+'',feudal:mmss,castle:mmss,kills:v=>Math.round(v)+''};
  document.querySelectorAll('.mini').forEach(el=>{const k=el.dataset.k;if(!o.m[k])return;mini(el,o.quarters,P.map(p=>({name:p,c:COL[p],v:o.m[k][p]||[]})),F[k])});
 }
 function deep(){
