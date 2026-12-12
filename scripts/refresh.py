@@ -642,6 +642,8 @@ for lab, sub in (("win", [x for x in trio_rows if x[0]]), ("loss", [x for x in t
 res_rows = [pp for _, pp in trio_rows if all("rr" in pp[n] for n in NAMES)]
 econ["nRes"] = len(res_rows)
 econ["res"] = {r: {n: [med([pp[n]["rr"][r][m] for pp in res_rows]) for m in range(CURVE_MIN + 1)] for n in NAMES} for r in RES_KEYS}
+tot_ = lambda v: None if None in v else sum(v)   # per game food + wood + gold, then the median across games
+econ["res"]["total"] = {n: [med([tot_([pp[n]["rr"][r][m] for r in RES_KEYS]) for pp in res_rows]) for m in range(CURVE_MIN + 1)] for n in NAMES}
 details["econ"] = econ
 # 4. matchup by enemy civ: squad player-games pooled, with the enemy civ's own numbers
 mu = defaultdict(lambda: {"games": {}, "r10": [], "kd": [], "er10": [], "ekd": []})
