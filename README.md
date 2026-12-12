@@ -27,6 +27,14 @@ Each open target card has a suggested build taken from the player's own games (m
 
 `refresh.py` picks up to two early-game stats per player to work on: stats where the player's wins and losses clearly differ and they're below their own win median or the opponents' median. Weaknesses and stats that predict wins strongly rank first. The target is the better of those two, rounded (for example gather rate at 10 min, 1,021 now, target 1,150). Targets are saved in `data/targets.json` so they stay fixed and progress can be tracked; edit or delete entries there to change them. A target counts as hit when the median of 10 games since it was set reaches it, and the next refresh then picks a new one.
 
+## Replay reviews (on your own PC)
+
+`python scripts/replay_report.py [replay.rec]` turns a replay into one standalone page next to it: a map you can play back (buildings, move and attack orders, where each player was looking), key moments, per-minute charts, build orders and short clips you can save. With no argument it uses the newest replay in `~/aoe4-replays`.
+
+`scripts/save_replay.py` copies the game's `temp.rec` there after each game and builds the page. A replay holds orders only, not unit positions or fight results. Villagers, gather rate and military score come from the summaries in `data/`, so run the report again after the nightly refresh (and a `git pull`) to add them; only the last 10 games can be matched.
+
+`scripts/vendor/recfile.py` is the replay parser from [aoe4-replay-viewer](https://github.com/BigManJohn000/aoe4-replay-viewer) (MIT). `scripts/vendor/names.json` comes from [aoe4world/data](https://data.aoe4world.com).
+
 ## How it updates
 
 `.github/workflows/refresh.yml` runs every night around 3am Pacific (and on demand from the **Actions** tab). It runs `scripts/refresh.py`, which:
