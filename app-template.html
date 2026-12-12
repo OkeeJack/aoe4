@@ -255,7 +255,7 @@ td.lo{color:var(--mute)}
 <div class="panel"><h3 class="h3">Weaknesses</h3><div id="pvWk"></div></div>
 </div>
 <p class="note" id="pvSwNote"></p>
-<details class="panel more sec"><summary><h3>Every stat</h3><span class="mute">You against your wins, your losses, the enemy team and the rest of the squad</span></summary><div class="scroll"><table class="sc-t"><thead><tr><th>Stat</th><th class="n">You</th><th class="n">In wins</th><th class="n">In losses</th><th class="n">Enemy team</th><th class="n">Squad</th><th class="n">Beat the enemy</th><th class="n">Decides games</th></tr></thead><tbody id="pvTbl"></tbody></table></div><p class="note" id="pvTblNote"></p></details>
+<div class="panel sec"><h3 class="h3">The three stats that matter most</h3><p class="lead" id="pvTopLead"></p><div class="grid3" id="pvTop"></div><p class="note" id="pvTblNote"></p></div>
 <div class="panel sec"><h3 class="h3">What wins for you, over time</h3><p class="lead" id="pvWinLead"></p><div id="pvWin"></div></div>
 <div class="panel sec"><h3 class="h3">Working on</h3><div class="fcs" id="pvFocus"></div></div>
 <div class="grid3 sec">
@@ -637,9 +637,7 @@ function player(p){
  $('pvStr').innerHTML=nS?(str.length?str.slice(0,4).map(([k,st])=>swItem(k,st,'up')).join(''):'<p class="mute" style="margin:0">No early stat beats the enemy team often enough to rule out chance yet.</p>'):'<p class="mute" style="margin:0">Needs 30+ games with a summary.</p>';
  $('pvWk').innerHTML=nS?(wk.length?wk.slice(0,4).map(([k,st])=>swItem(k,st,'dn')).join(''):`<p class="mute" style="margin:0 0 12px">No early stat loses to the enemy team often enough to rule out chance.</p>`+(gap[0]?`<p class="mute" style="margin:0 0 6px;font-size:13px">Biggest gap to your level in wins:</p>`+(([k,st])=>{const [ra,rb]=atRate(st);return `<div class="sw dn"><b>${esc(MET[k][0])}</b><p>${esc(fmtMet(k,st.now))} over your last ${DT.recentN||20} games; ${esc(fmtMet(k,st.win))} in wins. You win ${ra.toFixed(0)}% at ${esc(lvlTxt(k,st))}, ${rb.toFixed(0)}% below.</p></div>`})(gap[0]):'')):'';
  $('pvSwNote').textContent=nS?`Strength or weakness: how often you beat the enemy team's median in the same game (same lobby, so similar rating), when that's far enough from 50% not to be chance. Related stats (gather rate at 10 and 15 min, say) are shown once.`:'';
- $('pvTbl').innerHTML=SCK.filter(k=>SC.stats[k]).map(k=>{const st=SC.stats[k],[ra,rb]=atRate(st),f=v=>esc(fmtMet(k,v));
-  return `<tr class="${st.cls==='strength'?'up':st.cls==='weakness'?'dn':''}"><td>${esc(MET[k][0])}${st.cls!=='even'?` <span class="badge">${st.cls==='strength'?'Strength':'Weakness'}</span>`:''}</td><td class="n">${f(st.all)}</td><td class="n">${f(st.win)}</td><td class="n">${f(st.loss)}</td><td class="n">${f(st.opp)}</td><td class="n">${f(st.squad)}</td><td class="n">${st.beat==null?'—':st.beat.toFixed(0)+'%'} <small class="mute">· ${st.beatN}</small></td><td class="n"${st.impZ>=z?'':' style="opacity:.55"'}>${ra.toFixed(0)}% vs ${rb.toFixed(0)}%</td></tr>`}).join('');
- $('pvTblNote').textContent=`All values are medians over games with a summary (games too short for a stat are left out). Enemy team: the enemy team's median in the same game. Squad: the other two players. Decides games: your win rate when you're at your level in wins or better, against below it; faded when the stat doesn't predict your wins once rating gap is accounted for.`;
+ drawTop(p);
  drawWin(p);
  $('pvFocus').innerHTML=focusCards(p);
  const maxG=Math.max(...d.civ.map(x=>x[1]));
@@ -649,6 +647,28 @@ function player(p){
  const outl=[...d.map.filter(x=>x[1]>=8).map(x=>['On '+x[0],x[1],x[2]]),...d.oppCiv.filter(x=>x[1]>=15).map(x=>['Against '+civ(x[0]),x[1],x[2]]),...d.civ.filter(x=>x[1]>=10).map(x=>['Playing '+civ(x[0]),x[1],x[2]])].map(x=>[...x,zz(x[1],x[2])]).filter(x=>Math.abs(x[3])>=z).sort((a,b)=>b[3]-a[3]);
  $('pvOut').innerHTML=(outl.length?outl.map(x=>wrRow(x[0],x[2],x[1],x[3]>0?'var(--ok)':'var(--bad)')).join(''):`<p class="mute" style="margin:0">No map, civ or enemy civ is clearly better or worse than your usual ${f1(100*base)}.</p>`)+`<p class="note">Only records too far from your usual ${f1(100*base)} to be chance (8+ games on a map, 10+ on a civ, 15+ meetings with an enemy civ).</p>`;
  $('pvLen').innerHTML=['<15','15-30','>30'].map(k=>{const x=lenOf(p,k);return wrRow(LEN[k],x[2],x[1],c)}).join('');
+}
+// ---------- the three stats that matter most: you against your wins, losses, the enemy team and the squad
+function topKeys(p){return famPick(Object.entries(scOf(p).stats).filter(([k,st])=>k!=='apm'&&st.impZ!=null),([,st])=>st.impZ).slice(0,3).map(x=>x[0])}
+function drawTop(p){
+ const SC=scOf(p),K=topKeys(p);
+ if(!K.length){$('pvTopLead').textContent='Fills in once there are 30+ games with a summary.';$('pvTop').innerHTML='';$('pvTblNote').textContent='';return}
+ $('pvTopLead').textContent='Picked by how much each one predicts your wins once rating gap is accounted for. Further right is always better.';
+ $('pvTop').innerHTML=K.map((k,i)=>{const st=SC.stats[k],[ra,rb]=atRate(st);return `<div><h4 style="margin:0 0 2px;font-size:15px">${esc(MET[k][0])}${st.cls!=='even'?` <span class="badge">${st.cls==='strength'?'Strength':'Weakness'}</span>`:''}</h4><div class="fig" id="dt${i}" style="height:150px"></div><p class="note" style="margin-top:4px">Beat the enemy team in ${st.beat.toFixed(0)}% of ${st.beatN} games. You win ${ra.toFixed(0)}% at ${esc(lvlTxt(k,st))}, ${rb.toFixed(0)}% below.</p></div>`}).join('');
+ K.forEach((k,i)=>dotChart($('dt'+i),k,SC.stats[k],COL[p]));
+ $('pvTblNote').textContent='Medians over games with a summary (games too short for a stat are left out). Enemy team: their median in the same game. Squad: the other two players.';
+}
+function dotChart(el,k,st,c){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;
+ const R=[['You',st.now==null?st.all:st.all,'var(--ink)',1],['In wins',st.win,'var(--ok)',0],['In losses',st.loss,'var(--bad)',0],['Enemy team',st.opp,'var(--mute)',2],['Squad',st.squad,c,2]].filter(r=>r[1]!=null);
+ const M={l:78,r:52,t:6,b:6},lh=(H-M.t-M.b)/R.length,vs=R.map(r=>r[1]);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=(hi-lo)*.12||Math.max(1,Math.abs(hi)*.05);lo-=pad;hi+=pad;
+ const x=v=>st.dir>0?M.l+(v-lo)/(hi-lo)*(W-M.l-M.r):M.l+(hi-v)/(hi-lo)*(W-M.l-M.r);
+ let g=`<line x1="${x(st.win)}" x2="${x(st.win)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--ok)" stroke-opacity=".5" stroke-dasharray="3 3"/>`;
+ R.forEach(([lab,v,col,kind],i)=>{const y=M.t+lh*(i+.5);
+  g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${M.l-8}" y="${y+4}" text-anchor="end"${kind===1?' style="fill:var(--ink);font-weight:600"':''}>${lab}</text>`;
+  g+=kind===2?`<circle cx="${x(v)}" cy="${y}" r="5" fill="var(--panel)" stroke="${col}" stroke-width="2"/>`:`<circle cx="${x(v)}" cy="${y}" r="${kind===1?6:5}" fill="${col}" stroke="var(--panel)" stroke-width="2"/>`;
+  g+=`<text x="${x(v)+10}" y="${y+4}"${kind===1?' style="fill:var(--ink);font-weight:600"':''}>${esc(fmtMet(k,v))}</text>`});
+ el.innerHTML=`<svg role="img" aria-label="${esc(MET[k][0])}: ${R.map(r=>r[0]+' '+fmtMet(k,r[1])).join(', ')}">${g}</svg>`;
 }
 // ---------- what wins for you: trend, win rate by range, weekly share at your win level
 const rollMed=(v,w)=>v.map((_,i)=>{const s=v.slice(Math.max(0,i-w+1),i+1).slice().sort((a,b)=>a-b);return i+1<Math.min(w,8)?null:s.length%2?s[(s.length-1)/2]:(s[s.length/2-1]+s[s.length/2])/2});
@@ -718,7 +738,7 @@ function weekChart(el,k,st){
  el.innerHTML=`<svg role="img" aria-label="Share of games each week at or better than your level in wins for ${esc(MET[k][0].toLowerCase())}">${g}</svg><div class="tt" hidden></div>`;
  hoverTip(el,n,i=>M.l+bw*(i+.5),i=>{const [ds,o]=R[i];return `<b>Week of ${esc(fmtDY(ds))}</b><div>${o.at} of ${o.n} games at ${esc(lvlTxt(k,st))}</div><div>Record ${o.w}–${o.n-o.w}</div>`},M,W,H);
 }
-let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(!$('v-player').hidden){const h=(location.hash.split('/')[1]||'').toLowerCase();if(SLUG[h])drawWin(SLUG[h])}},150)});
+let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(!$('v-player').hidden){const h=(location.hash.split('/')[1]||'').toLowerCase();if(SLUG[h]){drawWin(SLUG[h]);drawTop(SLUG[h])}}},150)});
 
 // ---------- leaks
 const conf=z=>Math.abs(z)>=2?['real','Clear']:Math.abs(z)>=1?['maybe','Possible']:['noise','Noise-level'];
