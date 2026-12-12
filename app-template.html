@@ -484,26 +484,26 @@ const scOf=p=>((DT&&DT.scout&&DT.scout.players)||{})[p]||{stats:{},charts:[]};
 const scZ=()=>(DT&&DT.scout&&DT.scout.z)||2;
 const scFam=k=>/^(r|v|m)\d+$/.test(k)?k[0]:k;
 const atRate=st=>[pct(st.atW[1],st.atW[0]),pct(st.belowW[1],st.belowW[0])];
-const lvlTxt=(k,st)=>{const t=MET[k][1],v=fmtMet(k,st.win);return st.dir<0?v+(t==='t'?' or sooner':' or fewer'):t==='r'?v.replace('/min','+/min'):v+' or more'};
+const lvlTxt=(k,st)=>{const t=MET[k][1],v=fmtMet(k,st.win);if(st.dir<0&&t!=='t'&&!st.win)return 'none lost';return st.dir<0?v+(t==='t'?' or sooner':' or fewer'):t==='r'?v.replace('/min','+/min'):v+' or more'};
 // one per family (gather 10 and 15 min say the same thing), strongest signal first
 function famPick(list,score){const seen=new Set(),out=[];list.slice().sort((a,b)=>score(b)-score(a)).forEach(x=>{const f=scFam(x[0]);if(!seen.has(f)){seen.add(f);out.push(x)}});return out}
 // stats far from 50% beat rate, or fixed bar from refresh.py
 function swLists(p){
- const S=Object.entries(scOf(p).stats);
- const str=famPick(S.filter(([,st])=>st.cls==='strength'),([,st])=>st.beatZ);
- const wk=famPick(S.filter(([,st])=>st.cls==='weakness'),([,st])=>-st.beatZ);
+ const S=Object.entries(scOf(p).stats),dec=st=>(st.impZ>=scZ()?100:0);
+ const str=famPick(S.filter(([,st])=>st.cls==='strength'),([,st])=>dec(st)+st.beatZ);
+ const wk=famPick(S.filter(([,st])=>st.cls==='weakness'),([,st])=>dec(st)-st.beatZ);
  // biggest gap to the winning level among stats that predict wins (shown when no clear weakness)
- const gap=famPick(S.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()&&st.now!=null&&st.win!=null&&(st.win-st.now)*st.dir>0),([,st])=>(st.win-st.now)*st.dir/st.iqr*(st.impZ||0));
- return {str,wk,gap};
+ const gapAll=famPick(S.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()&&st.now!=null&&st.win!=null&&(st.win-st.now)*st.dir>0),([,st])=>(st.win-st.now)*st.dir/st.iqr*(st.impZ||0));
+ return {str,wk,gap:gapAll.filter(([,st])=>st.cls!=='strength'),gapAll};
 }
 function profile(p){
  const d=D.players[p],tot=d.total[0],sh=x=>Math.round(100*x[1]/tot),wr=x=>f1(pct(x[2],x[1]));
  const cv=d.civ,main=cv[0];
  const tag=`${civ(main[0])} ${sh(main)}% · ${tot} games`;
- const L=[],{str,wk,gap}=swLists(p);
- if(str.length){const [k,st]=str.sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0];L.push(`<b>Biggest strength:</b> ${esc(lowLab(k))}. You beat the enemy team in ${st.beat.toFixed(0)}% of ${st.beatN} games (${esc(fmtMet(k,st.all))} against their ${esc(fmtMet(k,st.opp))}).`)}
+ const L=[],{str,wk,gap,gapAll}=swLists(p);let sk=null;
+ const str2=(x=>x.length?x:str.filter(([k])=>k!=='apm'))(str.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()));if(str2.length){const [k,st]=str2.sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0];sk=scFam(k);L.push(`<b>Biggest strength:</b> ${esc(lowLab(k))}. You beat the enemy team in ${st.beat.toFixed(0)}% of ${st.beatN} games (${esc(fmtMet(k,st.all))} against their ${esc(fmtMet(k,st.opp))}).`)}
  else L.push(`<b>Biggest strength:</b> none clear yet. No early stat beats the enemy team often enough to rule out chance.`);
- const cost=wk.length?wk.sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0]:gap[0];
+ const wk2=wk.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()),cost=wk2.length?wk2.sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0]:gapAll.find(([k])=>scFam(k)!==sk);
  if(cost){const [k,st]=cost,[ra,rb]=atRate(st);L.push(`<b>Costs you most:</b> ${esc(lowLab(k))}. ${st.cls==='weakness'?`You beat the enemy team in only ${st.beat.toFixed(0)}% of ${st.beatN} games. `:''}You win ${ra.toFixed(0)}% of games at ${esc(lvlTxt(k,st))} and ${rb.toFixed(0)}% below; over your last ${DT.recentN||20} you're at ${esc(fmtMet(k,st.now))}.`)}
  L.push(`<b>Main civ:</b> ${esc(civ(main[0]))} in ${sh(main)}% of games, ${wr(main)} won.`);
  const F=((DT&&DT.focus)||{})[p]||[],act=F.filter(t=>!t.hit);
@@ -698,12 +698,12 @@ function binChart(el,k,st){
  const n=B.length,bw=(W-M.l-M.r)/n,y=v=>H-M.b-v/100*(H-M.t-M.b);let g='';
  [0,50,100].forEach(v=>g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"${v===50?' stroke-dasharray="4 4" stroke="var(--mute)"':''}/><text x="${M.l-6}" y="${y(v)+4}" text-anchor="end">${v}%</text>`);
  const short=v=>{const t=fmtMet(k,v);return t.replace('/min','')};
- B.forEach(([a,b,nn,w],i)=>{const r=pct(w,nn),bx=M.l+bw*i+Math.min(6,bw*.12),wd=bw-2*Math.min(6,bw*.12),top=y(r),h=H-M.b-top,rr=Math.min(4,wd/2,h);
+ B.forEach(([a0,b0,nn,w],i)=>{const a=Math.min(a0,b0),b=Math.max(a0,b0);const r=pct(w,nn),bx=M.l+bw*i+Math.min(6,bw*.12),wd=bw-2*Math.min(6,bw*.12),top=y(r),h=H-M.b-top,rr=Math.min(4,wd/2,h);
   g+=`<path d="M${bx},${H-M.b}V${top+rr}Q${bx},${top} ${bx+rr},${top}H${bx+wd-rr}Q${bx+wd},${top} ${bx+wd},${top+rr}V${H-M.b}Z" fill="${r>=50?'var(--ok)':'var(--bad)'}" fill-opacity=".75"/>`;
   g+=`<text x="${bx+wd/2}" y="${top-5}" text-anchor="middle" style="fill:var(--ink)">${r.toFixed(0)}%</text><text x="${bx+wd/2}" y="${H-M.b+15}" text-anchor="middle">${esc(short(a))}${a!==b?'–':''}</text><text x="${bx+wd/2}" y="${H-M.b+29}" text-anchor="middle">${a!==b?esc(short(b)):''}</text>`});
  g+=`<rect class="hit" x="${M.l}" y="0" width="${W-M.l-M.r}" height="${H}" fill="transparent"/>`;
  el.innerHTML=`<svg role="img" aria-label="Win rate by range of ${esc(MET[k][0].toLowerCase())}, worst fifth of games to best">${g}</svg><div class="tt" hidden></div>`;
- hoverTip(el,n,i=>M.l+bw*(i+.5),i=>{const [a,b,nn,w]=B[i];return `<b>${esc(fmtMet(k,a))} to ${esc(fmtMet(k,b))}</b><div>${w}–${nn-w} in ${nn} games, ${pct(w,nn).toFixed(0)}% won</div>`},M,W,H);
+ hoverTip(el,n,i=>M.l+bw*(i+.5),i=>{const [a0,b0,nn,w]=B[i],a=Math.min(a0,b0),b=Math.max(a0,b0);return `<b>${esc(fmtMet(k,a))} to ${esc(fmtMet(k,b))}</b><div>${w}–${nn-w} in ${nn} games, ${pct(w,nn).toFixed(0)}% won</div>`},M,W,H);
 }
 function weekChart(el,k,st){
  const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:36,r:6,t:18,b:22};
