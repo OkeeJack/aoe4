@@ -432,7 +432,6 @@ table.g3{max-width:640px}
 </div>
 <div class="scroll" style="margin-top:14px"><table><thead><tr><th>Latest quarter</th><th class="n">Games</th><th class="n">Gather @10</th><th class="n">Villagers @10</th><th class="n">Army @15</th><th class="n">Feudal</th><th class="n">Castle</th><th class="n">Kills</th></tr></thead><tbody id="h2hT"></tbody></table></div>
 </div>
-<div class="panel sec"><h3 class="h3">How each enemy civ beats you</h3><p class="note" style="margin:0 0 8px">Your players' median gather rate at 10 minutes and unit kills per loss, against the enemy players on that civ in the same games. Green: you're ahead; red: they are.</p><div class="scroll"><table class="sq-mu"><thead><tr><th>Enemy civ</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Gather @10: you vs them</th><th class="n">K/D: you vs them</th><th>Read</th></tr></thead><tbody id="qMu"></tbody></table></div></div>
 </section>
 
 
@@ -795,9 +794,6 @@ function deep(){
  lineChart($('qEconW'),ser('win'),v=>Math.round(v)+'/min');lineChart($('qEconL'),ser('loss'),v=>Math.round(v)+'/min');
  $('qShare').innerHTML=P.map(p=>{const a=e.winShare15[p],b=e.lossShare15[p];const dd=a!=null&&b!=null?b-a:null;return `<tr><td><span class="dot" style="background:${COL[p]}"></span> ${esc(p)}</td><td class="n">${a==null?'—':a.toFixed(1)+'%'}</td><td class="n">${b==null?'—':b.toFixed(1)+'%'}</td><td class="n ${dd==null?'':dd<-1?'dn':dd>1?'up':''}">${dd==null?'—':(dd>0?'+':'')+dd.toFixed(1)+' pts'}</td></tr>`}).join('');
  const heat=(v,s,dz)=>v==null||Math.abs(v)<(dz||0)?'':`background:color-mix(in srgb,${v>=0?'var(--ok)':'var(--bad)'} ${Math.round(8+Math.min(1,Math.abs(v)/s)*50)}%,transparent)`;
- $('qMu').innerHTML=(DT.matchup||[]).map(([c,n,w,r,er,k,ek])=>{const wr=pct(w,n),dr=r!=null&&er!=null?r-er:null,dk=k!=null&&ek!=null?k-ek:null;
-  let read='Even';if(wr<48){read=dr!=null&&dr<-60&&dk!=null&&dk<-.15?'Out-booms and out-fights you':dr!=null&&dr<-60?'Out-booms you':dk!=null&&dk<-.15?'Out-fights you':'Loses you games, no clear cause'}else if(wr>53)read='You handle it';
-  return `<tr><td>${esc(civ(c))}</td><td class="n">${n}</td><td class="n" style="${heat(wr-50,15,2)}">${f1(wr)}</td><td class="n" style="${heat(dr,250,25)}">${r==null?'—':Math.round(r)} vs ${er==null?'—':Math.round(er)}</td><td class="n" style="${heat(dk,.6,.1)}">${k==null?'—':(+k).toFixed(2)} vs ${ek==null?'—':(+ek).toFixed(2)}</td><td>${esc(read)}</td></tr>`}).join('');
 }
 
 // ---------- data-driven text
