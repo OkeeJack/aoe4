@@ -44,7 +44,9 @@ function applyRate(){v.defaultPlaybackRate=v.playbackRate=Number(rate.value)}
 rate.onchange=()=>{applyRate();try{localStorage.setItem('highlightSpeed',rate.value)}catch{}};
 v.onloadedmetadata=applyRate;
 let kind='Moments',category='All plays',shown=[],active;
-const categories=['All plays','Defensive holds','Offensive pushes','Raids','Team support'];
+const filmed=p=>Boolean(p.gameplay)||p.medium==='Gameplay';
+const matches=(p,c)=>c==='All plays'||(c==='Gameplay only'?filmed(p):p.tags.includes(c));
+const categories=['All plays','Gameplay only','Defensive holds','Offensive pushes','Raids','Team support'];
 const kinds=[...new Set(plays.map(p=>p.kind))];
 function roster(){person.length=1;for(const name of new Set(plays.filter(p=>p.kind===kind).flatMap(p=>p.player.split(' + '))))person.add(new Option(name,name))}
 function btn(parent,label,cb){
@@ -56,7 +58,7 @@ person.onchange=()=>filter();
 function select(i,start=false){
  active=i;const p=shown[i];
  const views=$('#views');views.replaceChildren();
- const cuts=[[p.medium,p.file,p.poster]];
+ const cuts=[[p.medium==='Gameplay'&&p.gameplay?'Narrated gameplay':p.medium,p.file,p.poster]];
  if(p.gameplay)cuts.push(['Full gameplay',p.gameplay,p.gameplayPoster]);
  if(p.mapCut)cuts.push(['Order map',p.mapCut,p.mapPoster]);
  function loadVideo(index,play){
@@ -85,16 +87,16 @@ function filter(first){
  v.pause();
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===kind));
  const byPlayer=p=>!person.value||p.player.split(' + ').includes(person.value);
- const byCategory=p=>category===categories[0]||p.tags.includes(category);
+ const byCategory=p=>matches(p,category);
  const base=plays.filter(p=>p.kind===kind);
  person.hidden=kind==='Matches';
  const options=base.filter(byPlayer);
  if(!options.some(byCategory))category=categories[0];
  document.querySelectorAll('.filters button').forEach(b=>{
    b.setAttribute('aria-pressed',b.textContent===category);
-   b.hidden=b.textContent!==categories[0]&&!options.some(p=>p.tags.includes(b.textContent));
+   b.hidden=b.textContent!==categories[0]&&!options.some(p=>matches(p,b.textContent));
  });
- shown=options.filter(byCategory);list.replaceChildren();
+ shown=options.filter(byCategory).sort((a,b)=>Number(filmed(b))-Number(filmed(a)));list.replaceChildren();
  $('#count').textContent=shown.length+' '+(shown.length===1?'video':'videos');
  shown.forEach((p,i)=>{
   const b=btn(list,'',()=>{select(i,true);if(innerWidth<=950)v.scrollIntoView({block:'start'})});
@@ -108,6 +110,6 @@ function filter(first){
 }
 $('#next').onclick=()=>select((active+1)%shown.length,true);
 v.onended=()=>{if($('#auto').checked&&active+1<shown.length)select(active+1,true)};
-const initial=plays.find(p=>p.file===decodeURIComponent(location.hash.slice(1)))||plays.find(p=>p.gameplay)||plays[0];
+const initial=plays.find(p=>p.file===decodeURIComponent(location.hash.slice(1)))||plays.find(filmed)||plays[0];
 kind=initial.kind;roster();filter(initial);
 </script></html>
