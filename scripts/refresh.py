@@ -174,6 +174,13 @@ for name in NAMES:
 lineups = agg(games, lambda r: "+".join(sorted(r["mem"])))
 summary = {"pulled_at": now.astimezone(TZ).strftime("%Y-%m-%d"), "profiles": profiles, "players": players,
            "squad": {"uniqueGames": len(games), "lineups": [l for l in lineups if l[1] >= 10], "h2h": 0, "duoCivPairs": []}}
+# game length by month: average minutes in wins and in losses, per team size (a month needs 3+ games of that result)
+_len = defaultdict(lambda: ([], []))
+for r in games:
+    if r["dur"]:
+        _len[f'{r["kind"]}|{r["t"].strftime("%Y-%m")}'][0 if r["win"] else 1].append(r["dur"] / 60)
+summary["squad"]["len"] = {k: [round(sum(w) / len(w), 1) if len(w) >= 3 else None, len(w),
+                                round(sum(l) / len(l), 1) if len(l) >= 3 else None, len(l)] for k, (w, l) in sorted(_len.items())}
 
 # ---------------------------------------------------------------- sessions / tilt
 sess, prev_end = -1, None

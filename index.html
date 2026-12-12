@@ -217,6 +217,12 @@ td.lo{color:var(--mute)}
 <p class="note" style="margin:6px 0 0">chew and jMulla play almost every game together, so their lines often sit on top of each other.</p>
 </div>
 <div class="panel sec">
+<div class="hd"><h2 style="font-size:22px">Game length by month</h2><span class="mute" id="lenMode" style="font-size:14px"></span></div>
+<div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Wins</span><span><i class="dot" style="background:var(--bad)"></i>Losses</span></div>
+<div class="fig" id="lenFig"></div>
+<p class="note" style="margin:6px 0 0" id="lenNote"></p>
+</div>
+<div class="panel sec">
 <h2 style="font-size:22px;margin-bottom:4px">Win rate by map</h2>
 <p class="note" style="margin:0 0 8px">Green above 50%, red below; grey under 5 games. Number after the rate is games played.</p>
 <div class="scroll"><table><thead><tr><th>Map</th><th>chew</th><th>Rosemite</th><th>jMulla</th></tr></thead><tbody id="mapHeat"></tbody></table></div>
@@ -584,7 +590,7 @@ const heatBg=r=>{const a=Math.round(10+Math.min(1,Math.abs(r-50)/20)*55);return 
 $('mapHeat').innerHTML=allMaps.filter(m=>sum(['chew','Rosemite','jMulla'],p=>{const r=D.players[p].map.find(x=>x[0]===m);return r?r[1]:0})>=25).map(m=>`<tr><td>${esc(m)}</td>${P.map(p=>{const r=D.players[p].map.find(x=>x[0]===m);if(!r)return '<td class="c lo">·</td>';const v=pct(r[2],r[1]);return r[1]<5?`<td class="c lo">${v.toFixed(0)}% <small>${r[1]}</small></td>`:`<td class="c" style="background:${heatBg(v)}">${v.toFixed(0)}% <small>${r[1]}</small></td>`}).join('')}</tr>`).join('');
 
 let mode='3v3';
-document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTl()}));
+document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTl();drawLen()}));
 const pm=s=>{const [y,m]=s.split('-').map(Number);return Date.UTC(y,m-1,1)};
 const fmtM=t=>new Date(t).toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
 const tl=$('tl');
@@ -610,6 +616,32 @@ function drawTl(){
  R.addEventListener('pointerleave',()=>{tt.hidden=true;G.setAttribute('visibility','hidden')});
 }
 const tlObs=new ResizeObserver(drawTl);tlObs.observe(tl);
+// game length by month, wins vs losses, for the team size picked above
+function drawLen(){
+ const el=$('lenFig'),W=el.clientWidth,H=el.clientHeight;if(!W)return;
+ const L=(D.squad&&D.squad.len)||{};$('lenMode').textContent=mode;
+ const rows=Object.entries(L).filter(([k])=>k.startsWith(mode+'|')).map(([k,v])=>({k:k.split('|')[1],t:pm(k.split('|')[1]),w:v[0],nw:v[1],l:v[2],nl:v[3]})).sort((a,b)=>a.t-b.t);
+ const vals=rows.flatMap(r=>[r.w,r.l]).filter(v=>v!=null);
+ if(vals.length<2){el.innerHTML=`<p class="empty">Not enough ${esc(mode)} games yet.</p>`;$('lenNote').textContent='';return}
+ const M={l:44,r:14,t:10,b:28},t0=rows[0].t,t1=rows[rows.length-1].t;
+ const v0=Math.floor(Math.min(...vals)/5)*5,v1=Math.ceil(Math.max(...vals)/5)*5;
+ const x=t=>M.l+(t-t0)/(t1-t0||1)*(W-M.l-M.r),y=v=>H-M.b-(v-v0)/(v1-v0||1)*(H-M.t-M.b);
+ let g='';for(let v=v0;v<=v1;v+=5)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-8}" y="${y(v)+4}" text-anchor="end">${v} min</text>`;
+ const ya=new Date(t0).getUTCFullYear(),yb=new Date(t1).getUTCFullYear();
+ for(let yr=ya;yr<=yb+1;yr++){const t=Date.UTC(yr,0,1);if(t<t0||t>t1)continue;if(W<520&&yr%2)continue;g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${H-M.b}" y2="${H-M.b+5}" stroke="var(--mute)"/><text x="${x(t)}" y="${H-8}" text-anchor="middle">${yr}</text>`}
+ [['w','var(--ok)'],['l','var(--bad)']].forEach(([k,c])=>{const pts=rows.filter(r=>r[k]!=null);if(!pts.length)return;
+  g+=`<path d="${pts.map((r,i)=>(i?'L':'M')+x(r.t).toFixed(1)+','+y(r[k]).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="2.25" stroke-linejoin="round"/>`+pts.map(r=>`<circle cx="${x(r.t)}" cy="${y(r[k])}" r="2.5" fill="${c}"/>`).join('')});
+ g+=`<line class="gd" y1="${M.t}" y2="${H-M.b}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/><rect class="hit" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}" fill="transparent"/>`;
+ el.innerHTML=`<svg role="img" aria-label="Average ${esc(mode)} game length by month, wins and losses">${g}</svg><div class="tt" hidden></div>`;
+ const tt=el.querySelector('.tt'),G=el.querySelector('.gd'),R=el.querySelector('.hit');
+ R.addEventListener('pointermove',e=>{const mx=e.clientX-el.getBoundingClientRect().left;let b=rows[0],bd=1e18;rows.forEach(r=>{const d=Math.abs(x(r.t)-mx);if(d<bd){bd=d;b=r}});const gx=x(b.t);G.setAttribute('x1',gx);G.setAttribute('x2',gx);G.setAttribute('visibility','visible');
+  const f=(v,n)=>v==null?`— <span class="mute">(${n} game${n===1?'':'s'})</span>`:`${v.toFixed(1)} min <span class="mute">(${n})</span>`;
+  tt.innerHTML=`<b>${esc(fmtM(b.t))}</b><div>Wins: ${f(b.w,b.nw)}</div><div>Losses: ${f(b.l,b.nl)}</div>`;tt.hidden=false;tt.style.left=Math.min(gx+12,W-170)+'px';tt.style.top='8px'});
+ R.addEventListener('pointerleave',()=>{tt.hidden=true;G.setAttribute('visibility','hidden')});
+ const sw=rows.reduce((a,r)=>a+(r.w??0)*r.nw,0),cw=rows.reduce((a,r)=>a+(r.w!=null?r.nw:0),0),sl=rows.reduce((a,r)=>a+(r.l??0)*r.nl,0),cl=rows.reduce((a,r)=>a+(r.l!=null?r.nl:0),0);
+ $('lenNote').textContent=`Average length of the squad's ranked ${mode} games each month, wins and losses separately; a point needs 3+ games of that result.`+(cw&&cl?` Across those months: wins ${(sw/cw).toFixed(1)} min, losses ${(sl/cl).toFixed(1)} min.`:'');
+}
+new ResizeObserver(drawLen).observe($('lenFig'));
 
 // ---------- player
 const LEN={'<15':'Under 15 min','15-30':'15 to 30 min','>30':'Over 30 min'};
@@ -904,7 +936,7 @@ function route(){
  $('v-last').hidden=g!=='summary';
  document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
- if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();armies()}if(v==='recent')recent();if(v==='deep')deep();if(v==='insights')insights();
+ if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='deep')deep();if(v==='insights')insights();
 }
 window.addEventListener('hashchange',route);
 route();
