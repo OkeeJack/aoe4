@@ -739,22 +739,23 @@ function lastCard(){
  const day=x=>Math.floor((new Date(x.getFullYear(),x.getMonth(),x.getDate())-new Date(2000,0,1))/864e5),shift=x=>new Date(x.getTime()-5*3600e3);
  const ago=day(shift(new Date()))-day(shift(start));          // a session that runs past midnight still counts as that night
  const when=ago<=0?'Tonight':ago===1?'Last night':ago+' days ago';
- const hh=+L.start.slice(0,2),t12=(hh%12||12)+':'+L.start.slice(3)+(hh<12?'am':'pm');
- $('lsWhen').textContent=`${when} · ${start.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, from ${t12}`;
+ $('lsWhen').textContent=`${start.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} · ${when.toLowerCase()}`;
  $('lsRec').textContent=`${L.w}–${L.n-L.w}`;
  $('lsPips').innerHTML=L.games.map(g=>g.win?'<b>W</b>':'<s>L</s>').join('');
  $('lsWho').textContent=`${L.who.join(' + ')} · ${L.n} game${L.n>1?'s':''}`;
  const ch=[];
- Object.entries(L.rating||{}).forEach(([p,rs])=>rs.forEach(([mo,a,b])=>{const dd=b-a;ch.push(`<li>${esc(p)}, ${esc(mo)} rating: ${a} → <b>${b}</b> <span class="${dd>0?'up':dd<0?'dn':'mute'}">(${dd>0?'+':''}${dd})</span></li>`)}));
- Object.entries(L.form||{}).forEach(([p,[b,a]])=>{if(!b[0])return;const x=pct(b[1],b[0]),z=pct(a[1],a[0]);if(Math.abs(z-x)<.5)return;ch.push(`<li>${esc(p)}, last 20 games: ${x.toFixed(0)}% won → <b>${z.toFixed(0)}%</b></li>`)});
- (L.changed||[]).forEach(c=>ch.push(`<li><span class="${c.z>0?'up':'dn'}" aria-label="${c.z>0?'better':'worse'}">${c.z>0?'▲':'▼'}</span> ${esc(c.p)}: ${esc(lowLab(c.k))} ${esc(fmtMet(c.k,c.sess))} vs ${esc(fmtMet(c.k,c.usual))} usually <span class="mute">(${c.n} game${c.n>1?'s':''})</span></li>`));
- const nos=L.games.filter(g=>!g.sum).length;
- $('lsChanged').innerHTML=(ch.join('')||'<li class="mute">Nothing moved much.</li>')+(nos?`<li class="mute" style="font-size:13px">${nos} of ${L.n} games have no AoE4World summary yet, so their stats aren't counted.</li>`:'');
- const F=L.fix;let fx;
+ const byMo={};Object.entries(L.rating||{}).forEach(([p,rs])=>rs.forEach(([mo,a,b])=>{const dd=b-a;if(dd)(byMo[mo]=byMo[mo]||[]).push(`${esc(p)} <b>${b}</b> <span class="${dd>0?'up':'dn'}">(${dd>0?'+':''}${dd})</span>`)}));
+ Object.entries(byMo).forEach(([mo,xs])=>ch.push(`<li>${esc(mo)} rating: ${xs.join(' · ')}</li>`));
+ Object.entries(L.form||{}).forEach(([p,[b,a]])=>{if(!b[0])return;const x=pct(b[1],b[0]),z=pct(a[1],a[0]);if(Math.abs(z-x)<10)return;ch.push(`<li>${esc(p)}, last 20: ${x.toFixed(0)}% → <b>${z.toFixed(0)}%</b> won</li>`)});
+ const F=L.fix,isFix=c=>F&&F.p===c.p&&F.k===c.k;
+ (L.changed||[]).filter(c=>!isFix(c)).slice(0,3).forEach(c=>ch.push(`<li><span class="${c.z>0?'up':'dn'}" aria-label="${c.z>0?'better':'worse'}">${c.z>0?'▲':'▼'}</span> ${esc(c.p)}: ${esc(lowLab(c.k))} <b>${esc(fmtMet(c.k,c.sess))}</b> <span class="mute">(usually ${esc(fmtMet(c.k,c.usual))})</span></li>`));
+ const sumd=L.games.filter(g=>g.sum).length;
+ $('lsChanged').innerHTML=(ch.join('')||'<li class="mute">Nothing moved much.</li>')+(sumd<L.n?`<li class="mute" style="font-size:13px">Stats from the ${sumd} of ${L.n} games with an AoE4World summary.</li>`:'');
+ let fx;
  if(!F)fx='<p>Nothing stood out. Keep doing what you did.</p>';
- else if(F.type==='target')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} ${F.inLosses?'in the losses':'last session'}${F.n>1?` (median of ${F.n} games)`:''}, against a target of <b>${esc(fmtMet(F.k,F.ref))}</b>.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
- else if(F.type==='usual')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} last session vs ${esc(fmtMet(F.k,F.ref))} usually.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
- else{const [ty,lab,n,w,an,aw]=F.leak;fx=`<p><b>${esc(lkLabel(ty,lab))}.</b></p><p>${w}–${n-w} there last session, and ${f1(pct(aw,an))} over ${an} games overall: one of your weakest spots.</p>`}
+ else if(F.type==='target')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))}${F.inLosses?' in the losses':''}, target <b>${esc(fmtMet(F.k,F.ref))}</b>.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
+ else if(F.type==='usual')fx=`<p><b>${esc(F.p)}: ${esc(lowLab(F.k))}.</b></p><p>${esc(fmtMet(F.k,F.val))} vs ${esc(fmtMet(F.k,F.ref))} usually.</p><p class="mute" style="font-size:14px">${esc(TIP[F.k]||'')}</p>`;
+ else{const [ty,lab,n,w,an,aw]=F.leak;fx=`<p><b>${esc(lkLabel(ty,lab))}.</b></p><p>${w}–${n-w} last session; ${f1(pct(aw,an))} over ${an} games.</p>`}
  $('lsFix').innerHTML=fx;
  const gap=v=>v==null?'—':(v>0?'+':'')+Math.round(v);
  $('lsGames').innerHTML=L.games.map(g=>`<tr><td class="num">${esc(g.t)}</td><td>${esc(g.map)} <span class="mute">${g.size}v${g.size}</span></td><td>${esc(Object.entries(g.civ).map(([p,c])=>p+': '+civ(c)).join(', '))}</td><td>${esc(g.oc.map(civ).join(', '))}</td><td class="n">${gap(g.gap)}</td><td class="n">${g.dur?Math.round(g.dur/60)+' min':'—'}</td><td>${g.win?'<b class="up">Win</b>':'<b class="dn">Loss</b>'}</td></tr>`).join('');
