@@ -11,13 +11,17 @@ Four tabs, by when you use them:
 - **Before Game:** Matchup Insights. Pick the map you're about to play and which players to show; for each player you get benchmarks from your wins on that map (Feudal and Castle times, villagers and gather rate at 10 min) with win rates when you hit or miss them, a "hit the marks" view (win rate by how many of the four you hit), and the openings and civs that win there. Maps with too few games fall back to all maps and say so.
 - **Summary:** player cards (last 10, all-time win rate, favorite civs), a *Since your last session* card, and a review of the last 10 games: the three team marks per game and what went right and wrong for each player against their own wins.
 - **Squad:** the deep dive (team economy, head to head over time, enemy-civ matchups), openings and armies (openings, landmark picks and unit mix from each game's build order, and what enemy armies look like when you lose) and the overview.
-- **Players:** a page per player, including what they're working on.
+- **Players:** a self-scouting page per player. A two-line verdict (biggest strength, what costs the most games); strengths and weaknesses from how often the player beats the enemy team's median in the same game (same lobby, so similar rating), called only when that's too far from 50% to be chance; a table of every early stat against wins, losses, the enemy team and the squad; and, for the stats that predict that player's wins most once rating gap is held constant, a trend over time (won and lost games, 15-game median, band for their level in wins), win rate by range and the share of games each week at their winning level. Then tracked targets (with why each was picked), civs, matchups that clearly stand out, and game length.
 
 Old links like `#leaks` or `#chew` still work.
 
+### Self-scouting (Players tab)
+
+`refresh.py` writes `details.scout`: for each player and early stat (Feudal, Castle, villagers, gather rate and military at 10 and 15 min, villagers lost by 15, APM), the beat rate against the enemy team, medians in wins and losses, the squad median, a logistic win model (MMR gap + stat) for how much it predicts wins, win rate in five equal-count ranges, and per-game series for the charted stats. A strength or weakness needs 30+ games and a binomial z of 2 or more.
+
 ### Tracked targets
 
-`refresh.py` picks up to two early-game stats per player to work on: stats where the player's wins and losses clearly differ and they're below their own win median or the opponents' median. The target is the better of those two, rounded (for example gather rate at 10 min, 1,021 now, target 1,150). Targets are saved in `data/targets.json` so they stay fixed and progress can be tracked; edit or delete entries there to change them. A target counts as hit when the median of 10 games since it was set reaches it, and the next refresh then picks a new one.
+`refresh.py` picks up to two early-game stats per player to work on: stats where the player's wins and losses clearly differ and they're below their own win median or the opponents' median. Weaknesses and stats that predict wins strongly rank first. The target is the better of those two, rounded (for example gather rate at 10 min, 1,021 now, target 1,150). Targets are saved in `data/targets.json` so they stay fixed and progress can be tracked; edit or delete entries there to change them. A target counts as hit when the median of 10 games since it was set reaches it, and the next refresh then picks a new one.
 
 ## How it updates
 

@@ -701,6 +701,93 @@ def kstats(a, k):
             "opp": med([med([o["m"][IDX[k]] for o in x[2]]) for x in a]), "now": med([mval(x, k) for x in a[-RECENT:]])}
 
 
+# ---------------------------------------------------------------- self-scouting (Players tab)
+# For each player and early-game stat: how often they beat the enemy team's median in the same game
+# (same lobby, so roughly the same MMR), their numbers in wins and losses, the rest of the squad's median,
+# and how much the stat predicts their wins with the MMR gap held constant (logistic, per IQR).
+# Strength / weakness = beat rate clearly above / below 50%. The stats that predict wins most get
+# per-game series for the over-time charts and win rate by range.
+SC_KEYS = [("feudal", -1, 0), ("castle", -1, 0), ("v10", 1, 600), ("r10", 1, 600), ("m10", 1, 600),
+           ("v15", 1, 900), ("r15", 1, 900), ("m15", 1, 900), ("vl15", -1, 900), ("apm", 1, 0)]
+SC_MIN = 30          # games with the stat needed to judge it
+SC_Z = 2.0           # binomial z needed to call a strength or weakness
+SC_CHARTS = 4
+
+
+def sc_val(me, k):
+    if k == "vl15":
+        h = me.get("vd")
+        return sum(h[:15]) if h else None
+    return me["m"][IDX[k]]
+
+
+def sc_logit(Xm, ym, lam=1.0):
+    w, pen = np.zeros(Xm.shape[1]), np.full(Xm.shape[1], lam)
+    pen[0] = 0
+    for _ in range(50):
+        p = 1 / (1 + np.exp(-Xm @ w))
+        H = (Xm * (p * (1 - p))[:, None]).T @ Xm + np.diag(pen)
+        step = np.linalg.solve(H, Xm.T @ (ym - p) - pen * w)
+        w += step
+        if np.max(np.abs(step)) < 1e-8:
+            break
+    p = 1 / (1 + np.exp(-Xm @ w))
+    cov = np.linalg.inv((Xm * (p * (1 - p))[:, None]).T @ Xm + np.diag(pen))
+    return w, np.sqrt(np.diag(cov))
+
+
+sc_fam = lambda k: k[:-2] if k[-2:].isdigit() and k not in ("vl15",) else k      # r10/r15, v10/v15, m10/m15 share a family
+scout = {}
+for name in NAMES:
+    out, a = {}, summ[name]
+    for k, d, need in SC_KEYS:
+        rs = [(x[0], sc_val(x[1], k), med([sc_val(o, k) for o in x[2]])) for x in a if (x[0]["dur"] or 0) >= need]
+        rs = [x for x in rs if x[1] is not None]
+        if len(rs) < SC_MIN:
+            continue
+        vals = [v for _, v, _ in rs]
+        q = statistics.quantiles(vals, n=4)
+        iqr = (q[2] - q[0]) or 1
+        vs = [(v, o) for _, v, o in rs if o is not None]
+        beat = sum(1 if d * (v - o) > 0 else .5 if v == o else 0 for v, o in vs)
+        nb = len(vs)
+        bz = (beat - nb / 2) / math.sqrt(nb / 4) if nb else 0
+        mw, ml = med([v for r, v, _ in rs if r["win"]]), med([v for r, v, _ in rs if not r["win"]])
+        others = [sc_val(x[1], k) for n2 in NAMES if n2 != name for x in summ[n2] if (x[0]["dur"] or 0) >= need]
+        # win ~ MMR gap + stat (in IQRs, sign so that higher = better)
+        mr = [(r, v) for r, v, _ in rs if r["tm"] and r["om"]]
+        imp = ise = None
+        if len(mr) >= SC_MIN and len({r["win"] for r, _ in mr}) == 2:
+            mid = statistics.median(vals)
+            Xm = np.array([[1.0, (r["tm"] - r["om"]) / 100, d * (v - mid) / iqr] for r, v in mr])
+            w_, se_ = sc_logit(Xm, np.array([r["win"] for r, _ in mr], dtype=float))
+            imp, ise = float(w_[2]), float(se_[2])
+        at = [r["win"] for r, v, _ in rs if mw is not None and d * (v - mw) >= 0]
+        below = [r["win"] for r, v, _ in rs if mw is not None and d * (v - mw) < 0]
+        # win rate by range: five equal-count bins, best values last
+        srt = sorted(rs, key=lambda x: d * x[1])
+        bins = []
+        for b in range(5):
+            ch = srt[b * len(srt) // 5:(b + 1) * len(srt) // 5]
+            if ch:
+                bins.append([ch[0][1], ch[-1][1], len(ch), sum(r["win"] for r, _, _ in ch)])
+        cls = "strength" if bz >= SC_Z and beat / nb >= .55 else "weakness" if bz <= -SC_Z and beat / nb <= .45 else "even"
+        out[k] = {"dir": d, "n": len(rs), "nW": sum(r["win"] for r, _, _ in rs), "all": med(vals), "now": med(vals[-RECENT:]),
+                  "win": mw, "loss": ml, "opp": med([o for _, o in vs]), "squad": med(others), "iqr": round(iqr, 1),
+                  "beat": round(100 * beat / nb, 1) if nb else None, "beatN": nb, "beatZ": round(bz, 2),
+                  "imp": None if imp is None else round(imp, 3), "impZ": None if imp is None or not ise else round(imp / ise, 2),
+                  "atW": [len(at), sum(at)], "belowW": [len(below), sum(below)], "bins": bins, "cls": cls,
+                  "_s": [[r["local"].strftime("%Y-%m-%d"), r["win"], v] for r, v, _ in rs]}
+    # chart the stats that predict wins most (one per family; APM left out, it isn't a thing to practise)
+    ranked = sorted([k for k in out if k != "apm" and out[k]["impZ"] is not None], key=lambda k: -out[k]["impZ"])
+    keys, fams = [], set()
+    for k in ranked:
+        if sc_fam(k) not in fams and len(keys) < SC_CHARTS - 1:
+            keys.append(k)
+            fams.add(sc_fam(k))
+    scout[name] = {"stats": out, "charts": keys}
+
+
 focus, KST = {}, {}
 for name in NAMES:
     a = summ[name]
@@ -723,7 +810,9 @@ for name in NAMES:
         tgt = nice(max(st_["win"] * d, st_["opp"] * d) * d, step, d)
         if sep < .1 or (tgt - st_["now"]) * d < step:      # doesn't matter for winning, or already there
             continue
-        cands.append((sep + .5 * d * (st_["opp"] - st_["now"]) / st_["iqr"], k, st_, tgt))
+        sc_ = scout[name]["stats"].get(k) or {}
+        bonus = (.3 if sc_.get("cls") == "weakness" else 0) + .1 * max(0, min(4, sc_.get("impZ") or 0))   # weaknesses that decide games first
+        cands.append((sep + .5 * d * (st_["opp"] - st_["now"]) / st_["iqr"] + bonus, k, st_, tgt))
     early = {fam(k): k for _, k, _, _ in sorted(cands, key=lambda x: x[1][-2:] if x[1][-2:].isdigit() else "99", reverse=True)}
     cands = [x for x in cands if fam(x[1]) not in "rv" or early[fam(x[1])] == x[1]]    # 10-min stat over 15-min when both qualify
     used = {fam(t["k"]) for t in active}
@@ -746,6 +835,20 @@ for name in NAMES:
                     "sinceMed": med([v for _, v in pv]), "blocks": blocks, "last": None})
     focus[name] = out
 details["focus"] = focus
+# tie targets to the scouting: say why each was picked, and chart every active target's stat
+for name in NAMES:
+    sc = scout[name]
+    for t in focus.get(name, []):
+        st_ = sc["stats"].get(t["k"])
+        if st_:
+            t["why"] = {"cls": st_["cls"], "beat": st_["beat"], "beatN": st_["beatN"], "impZ": st_["impZ"], "atW": st_["atW"], "belowW": st_["belowW"]}
+        if not t.get("hit") and t["k"] in sc["stats"] and t["k"] not in sc["charts"] and len(sc["charts"]) < SC_CHARTS:
+            sc["charts"].append(t["k"])
+    for k, st_ in sc["stats"].items():
+        s_ = st_.pop("_s")
+        if k in sc["charts"]:
+            st_["series"] = s_
+details["scout"] = {"z": SC_Z, "min": SC_MIN, "players": scout}
 details["recentN"] = RECENT
 
 # ---------------------------------------------------------------- openings and army composition
