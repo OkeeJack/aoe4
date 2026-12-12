@@ -454,6 +454,8 @@ table.g3{max-width:640px}
 <div><h4>Feudal Age time <small>lower is better</small></h4><div class="mini" data-k="feudal"></div></div>
 <div><h4>Castle Age time <small>lower is better</small></h4><div class="mini" data-k="castle"></div></div>
 <div><h4>Enemy units killed per game</h4><div class="mini" data-k="kills"></div></div>
+<div><h4>Villagers lost per game <small>lower is better</small></h4><div class="mini" data-k="vlost"></div></div>
+<div><h4>Army kill/death ratio</h4><div class="mini" data-k="kd"></div></div>
 </div>
 
 </div>
@@ -877,7 +879,7 @@ function mini(el,qs,ser,fmt){
 }
 function h2h(){
  const o=DT&&DT.overTime;if(!o){$('h2h').hidden=true;return}$('h2h').hidden=false;
- const F={r10:v=>Math.round(v)+'',v10:v=>Math.round(v)+'',r15:v=>Math.round(v)+'',v15:v=>Math.round(v)+'',m15:v=>Math.round(v)+'',feudal:mmss,castle:mmss,kills:v=>Math.round(v)+''};
+ const F={r10:v=>Math.round(v)+'',v10:v=>Math.round(v)+'',r15:v=>Math.round(v)+'',v15:v=>Math.round(v)+'',m15:v=>Math.round(v)+'',feudal:mmss,castle:mmss,kills:v=>Math.round(v)+'',vlost:v=>Math.round(v)+'',kd:v=>v.toFixed(2)};
  document.querySelectorAll('.mini').forEach(el=>{const k=el.dataset.k;if(!o.m[k])return;mini(el,o.quarters,P.map(p=>({name:p,c:COL[p],v:o.m[k][p]||[]})),F[k])});
 }
 function deep(){

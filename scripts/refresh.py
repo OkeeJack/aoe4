@@ -681,7 +681,7 @@ def quarter(d):
     return f"{d.year} Q{(d.month - 1) // 3 + 1}"
 
 
-OT_KEYS = ["r10", "r15", "v10", "v15", "m15", "feudal", "castle", "kills", "kd"]
+OT_KEYS = ["r10", "r15", "v10", "v15", "m15", "feudal", "castle", "kills", "kd", "vlost"]
 qrows = defaultdict(lambda: defaultdict(list))
 for r in games:
     c = cache.get(str(r["id"]))
