@@ -229,23 +229,12 @@ td.lo{color:var(--mute)}
 </div>
 </section>
 <section class="view wrap" id="v-armies" hidden>
-<h2 style="font-size:clamp(26px,3.4vw,36px)" id="aHead">Openings and armies</h2>
+<h2 style="font-size:clamp(26px,3.4vw,36px)" id="aHead">Armies</h2>
 <p class="lead" id="aLead"></p>
 <div class="seg pseg" id="aSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button></div>
-<div id="aBody">
 <div class="grid2" style="margin-top:0">
-<div class="panel"><h3 class="h3">Openings</h3><div class="scroll"><table><thead><tr><th>What you build first</th><th class="n">Games</th><th class="n">Win rate</th><th class="n">Feudal</th><th class="n">First army unit</th></tr></thead><tbody id="aOpen"></tbody></table></div><p class="note" id="aOpenNote"></p></div>
-<div class="panel"><h3 class="h3">Landmark picks</h3><div class="scroll"><table><thead><tr><th>Civ</th><th>Age</th><th>Landmark</th><th class="n">Games</th><th class="n">Win rate</th></tr></thead><tbody id="aLm"></tbody></table></div><p class="note">Landmarks built in 5+ games. Age is the age-up the landmark completed; extra means a second landmark built later.</p></div>
-<div class="panel"><h3 class="h3">Your army mix: wins vs losses</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
-<div class="panel"><h3 class="h3">Units you make</h3><div class="scroll"><table><thead><tr><th>Unit</th><th class="n">Per win</th><th class="n">Per loss</th><th class="n">Made in % of wins</th><th class="n">% of losses</th></tr></thead><tbody id="aUnits"></tbody></table></div><p class="note">Average units made per game, whole game.</p></div>
-</div>
-</div>
-<h3 style="font-size:22px;margin:28px 0 4px">What the enemy builds</h3>
-<p class="lead" id="eLead" style="margin-top:0"></p>
-<div class="grid2" style="margin-top:0">
-<div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div></div>
-<div class="panel"><h3 class="h3">Your win rate by the enemy's main army</h3><div id="eDom"></div><p class="note">Enemy team's biggest unit class by 15 minutes, games longer than 15 minutes.</p></div>
-<div class="panel" style="grid-column:1/-1"><h3 class="h3">Enemy units: games you win vs lose</h3><div class="scroll"><table><thead><tr><th>Unit</th><th>Class</th><th class="n">Per game you won</th><th class="n">Per game you lost</th><th class="n">Difference</th></tr></thead><tbody id="eUnits"></tbody></table></div><p class="note">Units the whole enemy team made per game.</p></div>
+<div class="panel" id="aBody"><h3 class="h3">Your army mix: wins vs losses</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
+<div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div><p class="note" id="eLead"></p></div>
 </div>
 </section>
 
@@ -795,22 +784,14 @@ function armies(){
  const O=DT&&DT.openings,o=O&&O[aP];$('aKey').innerHTML=$('eKey').innerHTML=keyHtml();
  if(!o){$('aLead').textContent='This fills in once the nightly refresh has re-read game summaries for build orders.';$('aBody').hidden=true}
  else{$('aBody').hidden=false;
-  const good=o.rows.filter(r=>r[1]>=10).sort((a,b)=>pct(b[2],b[1])-pct(a[2],a[1]));
-  $('aLead').textContent=`${aP}'s ${o.n} games with a build order on AoE4World (${o.nW} wins, ${o.nL} losses).`+(good.length>1?` Best opening: ${openLabel(good[0][0]).toLowerCase()} (${f1(pct(good[0][2],good[0][1]))} over ${good[0][1]} games). Weakest: ${openLabel(good[good.length-1][0]).toLowerCase()} (${f1(pct(good[good.length-1][2],good[good.length-1][1]))} over ${good[good.length-1][1]}).`:'');
-  $('aOpen').innerHTML=o.rows.map(([k,n,w,fe,fm])=>`<tr><td>${esc(openLabel(k))}</td><td class="n">${n}</td><td class="n">${f1(pct(w,n))}</td><td class="n">${mmss(fe)}</td><td class="n">${k==='boom'?'—':mmss(fm)}</td></tr>`).join('')+(o.other[0]?`<tr><td class="mute">Other openings</td><td class="n">${o.other[0]}</td><td class="n">${f1(pct(o.other[1],o.other[0]))}</td><td></td><td></td></tr>`:'');
-  $('aOpenNote').textContent='Named after the one or two units made most by 10:00, in games with some army out by 8:00. Openings with fewer than 5 games are grouped as other.';
-  const AGE={0:'Extra',1:'Feudal',2:'Castle',3:'Imperial'};
-  $('aLm').innerHTML=o.lm.map(([c,a,nm,n,w])=>`<tr><td>${esc(civ(c))}</td><td>${AGE[a]||a}</td><td>${esc(unitN(nm))}</td><td class="n">${n}</td><td class="n">${f1(pct(w,n))}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">None picked 5+ times.</td></tr>';
+  $('aLead').textContent=`${aP}'s ${o.n} games with a build order on AoE4World (${o.nW} wins, ${o.nL} losses).`;
   const mx=o.mix;$('aMix').innerHTML=`<h4 class="h4" style="margin-top:4px">By 15 minutes</h4>${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}<h4 class="h4">Whole game</h4>${mixRow('Wins',mx.win)}${mixRow('Losses',mx.loss)}`;
   $('aMixNote').textContent=`Share of army units made, by class. The 15-minute rows use games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;
-  $('aUnits').innerHTML=o.units.map(([u,c,w,l,pw,pl])=>`<tr><td>${esc(unitN(u))} <span class="mute">${esc(c)}</span></td><td class="n">${w.toFixed(1)}</td><td class="n">${l.toFixed(1)}</td><td class="n">${pw}%</td><td class="n">${pl}%</td></tr>`).join('');
  }
  const E=DT&&DT.enemyMix;
- if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML=$('eDom').innerHTML=$('eUnits').innerHTML='';return}
- $('eLead').textContent=`From ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
+ if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML='';return}
+ $('eLead').textContent=`Share of the enemy team's army units by class, from ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
  $('eMix').innerHTML=mixRow('You won',E.win15)+mixRow('You lost',E.loss15);
- $('eDom').innerHTML=E.byDom.map(([c,n,w])=>wrRow('Mostly '+c.toLowerCase(),w,n,`var(--k${KCLS.indexOf(kOf(c))})`)).join('')||'<p class="mute">Not enough games.</p>';
- $('eUnits').innerHTML=E.units.map(([u,c,w,l])=>{const dd=l-w;return `<tr><td>${esc(unitN(u))}</td><td class="mute">${esc(c)}</td><td class="n">${w.toFixed(1)}</td><td class="n">${l.toFixed(1)}</td><td class="n ${dd>1?'dn':dd<-1?'up':''}">${dd>0?'+':''}${dd.toFixed(1)}</td></tr>`}).join('');
 }
 
 // ---------- game detail
