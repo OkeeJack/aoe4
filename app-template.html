@@ -280,6 +280,7 @@ td.lo{color:var(--mute)}
 .bbr{display:flex;flex-direction:column;gap:3px}.bbr i{display:block;height:7px;border-radius:2px;min-width:1px}
 .bbr i.bw{background:var(--ok)}.bbr i.bl{background:var(--mute);opacity:.45}
 @media(max-width:600px){.bax .btk span:nth-child(even){display:none}.brw{grid-template-columns:minmax(80px,120px) minmax(0,1fr) 104px}}
+.bkey i.bb{width:14px;height:7px;border-radius:2px;border:0}.bkey i.bb.bw{background:var(--ok)}.bkey i.bb.bl{background:var(--mute);opacity:.45}
 .bkey{display:flex;gap:14px;margin:0 0 6px;font-size:12px}.bkey span{display:inline-flex;align-items:center;gap:5px}.bkey i{display:inline-block;border-radius:50%}
 .fc-why{margin:10px 0 0;font-size:14px}.fc-why p{margin:2px 0}
 .swmk{display:grid;grid-template-columns:52px minmax(120px,240px) auto;align-items:center;column-gap:10px;row-gap:1px;margin:8px 0 6px;font-size:12px}
@@ -848,10 +849,11 @@ function pvBuildings(p){
  const [nw,ww,nn,wn]=b.tc||[0,0,0,0];
  const tcTxt=nw>=5&&nn>=5?`<p class="note" style="margin:6px 0 0">With an extra Town Center by 15 minutes you win ${Math.round(100*ww/nw)}% of ${nw} games; without, ${Math.round(100*wn/nn)}% of ${nn}.</p>`:'';
  const head=(t,sub)=>`<h4 class="h4" style="margin:0 0 6px">${t} <span class="mute" style="font-weight:400;font-size:13px">${sub}</span></h4>`;
+ const bkey=`<p class="bkey mute"><span><i class="bb bw"></i>wins</span><span><i class="bb bl"></i>losses</span></p>`;
  const key=`<p class="bkey mute"><span><i class="bw"></i>wins</span><span><i class="bl"></i>losses</span></p>`;
  $('pvBld').innerHTML=
   `<div>${head('Build order','first one up')}${key}${tl}</div>`+
-  `<div>${head('How often built','share of games')}${share.length?bars(share,pc,100):'<p class="mute" style="margin:0;font-size:14px">None built by 15 minutes.</p>'}${tcTxt}
+  `<div>${head('How often built','share of games')}${bkey}${share.length?bars(share,pc,100):'<p class="mute" style="margin:0;font-size:14px">None built by 15 minutes.</p>'}${tcTxt}
    <div style="margin-top:14px">${head('How many built','average per game')}${cntL.length?bars(cntL,av,cmax):'<p class="mute" style="margin:0;font-size:14px">None built by 15 minutes.</p>'}</div></div>`;
  $('pvBldNote').textContent=`By 15 minutes, in games longer than 15 minutes (${b.nW} wins, ${b.nL} losses). Green means earlier or more in wins, red later or fewer; the extra Town Center time is when the second one finished. Camps, Mills and farms are left out.`;
 }
