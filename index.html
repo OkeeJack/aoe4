@@ -236,7 +236,6 @@ td.lo{color:var(--mute)}
 <div class="seg pseg" id="aSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button></div>
 <div style="display:grid;gap:16px">
 <div class="panel" id="aBody"><h3 class="h3">Your army mix by 15 minutes</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
-<div class="panel"><h3 class="h3">Units made by 20 minutes</h3><div class="legend"><span><i class="dot" style="background:var(--ink)"></i>Wins</span><span><i class="dot" style="background:var(--ink);opacity:.35"></i>Losses</span></div><div id="uCls"></div><p class="note" id="uClsNote"></p></div>
 </div>
 </section>
 
@@ -792,22 +791,11 @@ function armies(){
   const mx=o.mix;$('aMix').innerHTML=`${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}`;
   $('aMixNote').textContent=`Share of land army units made, by class (navy and religious units left out), from games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;
  }
- units20(o&&o.u20);buildUp();
+ buildUp();
  const E=DT&&DT.enemyMix;
  if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML='';return}
  $('eLead').textContent=`Share of the enemy team's land army units by class (navy and religious left out), from ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
  $('eMix').innerHTML=mixRow('You won',E.win15)+mixRow('You lost',E.loss15);
-}
-// average units made by 20 minutes by class, wins vs losses (games longer than 20 minutes)
-function units20(U){
- const none=t=>{$('uCls').innerHTML='';$('uClsNote').textContent=t};
- if(!U||!U.nW||!U.nL){none('Fills in once the nightly refresh has re-read game summaries with 20-minute unit counts.');return}
- const f=v=>v==null?'—':v.toFixed(1),src=`${aP}'s games longer than 20 minutes (${U.nW} wins, ${U.nL} losses)`;
- const mx=Math.max(1,...ARMYK.flatMap(c=>U.cls[c]||[0]));
- const bar=(v,i,op)=>`<div style="display:flex;align-items:center;gap:8px"><i style="display:block;flex:none;height:11px;width:calc((100% - 4em) * ${((v||0)/mx).toFixed(3)});background:var(--k${i});opacity:${op};border-radius:3px"></i><span class="num" style="font-size:13px">${f(v)}</span></div>`;
- $('uCls').innerHTML=ARMYK.map((c,i)=>{const [w,l]=U.cls[c]||[0,0];return `<div class="mixr" role="img" aria-label="${c}: ${f(w)} in wins, ${f(l)} in losses"><span>${c}</span><div style="display:grid;gap:3px">${bar(w,i,1)}${bar(l,i,.4)}</div></div>`}).join('');
- const tw=ARMYK.reduce((a,c)=>a+((U.cls[c]||[0])[0]||0),0),tl=ARMYK.reduce((a,c)=>a+((U.cls[c]||[0,0])[1]||0),0);
- $('uClsNote').textContent=`Average land army units made per game by 20 minutes (${f(tw)} in wins, ${f(tl)} in losses), from ${src}. Units made, not units alive. Navy and religious left out.`;
 }
 // army build-up for all three players: average land units made by 8/10/15/20 min, wins and losses together
 function buildUp(){
