@@ -743,9 +743,9 @@ function focusCards(name){
 function buildGuide(t){
  const b=t.build,f=v=>fmtMet(t.k,v),R=[],mm=v=>mmss(Math.round(v));
  const cmp=(tg,tb)=>{if(tb==null)return ['—',0];const d=tb-tg;return Math.abs(d)<15?['About the same',0]:d>0?[`${mm(d)} later`,d>=20?1:0]:[`${mm(-d)} sooner`,0]};
- (b.bd||[]).filter(r=>r[1]>5).forEach(([n,tg,cg,cb,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`First ${bldN(n)}${cg>=2?` <small class="mute">(${Math.round(cg)} by 10:00${Math.round(cb)!==Math.round(cg)?`; ${Math.round(cb)} in your other games`:''})</small>`:''}`,o,g])});
+ (b.bd||[]).filter(r=>r[1]>5).forEach(([n,tg,cg,cb,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`First ${bldN(n)}`,o,g])});
  if(b.feudal[0]!=null){const [o,g]=cmp(b.feudal[0],b.feudal[1]);R.push([b.feudal[0],`Feudal Age${b.feudal[2]?` <span class="lm">· ${esc(lmN(b.feudal[2]))}</span>`:''}`,o,g,'age'])}
- if(b.army[1]!=null){const [o,g]=cmp(b.army[1],b.army[2]);R.push([b.army[1],`First army unit${b.army[0]?` · usually ${esc(unitN(b.army[0]))}`:''} <small class="mute">(${Math.round(b.army[3])} units by 10:00${Math.round(b.army[4])!==Math.round(b.army[3])?`; ${Math.round(b.army[4])} in your other games`:''})</small>`,o,g])}
+ if(b.army[1]!=null){const [o,g]=cmp(b.army[1],b.army[2]);R.push([b.army[1],`First army unit${b.army[0]?` · usually ${esc(unitN(b.army[0]))}`:''}`,o,g])}
  (b.up||[]).forEach(([n,tg,sg,sb,tb])=>{let [o,g]=cmp(tg,tb);if(sg-sb>=15){o=`Only ${sb}% get it by 15:00 (${sg}% here)`;g=1}R.push([tg,esc(upN(n)),o,g])});
  if(b.castle&&b.castle[0]!=null){let [o,g]=cmp(b.castle[0],b.castle[1]);if(b.castle[2]-b.castle[3]>=15){o=`By 15:00 in ${b.castle[3]}% (${b.castle[2]}% here)`;g=1}R.push([b.castle[0],'Castle Age',o,g,'age'])}
  R.sort((x,y)=>x[0]-y[0]||(y[4]==='age')-(x[4]==='age'));
