@@ -949,6 +949,10 @@ def build_guide(name, k, thr, d):
         if sum(t is not None for t in tg) >= .6 * len(g):
             vil.append([n, med(tg), med([vil_time(x[1].get("cv"), n) for x in b])])
     out["vil"] = vil
+    # per-minute medians, 0-15 min, for the guide's villager and resource columns (stone isn't in the summary)
+    at = lambda arr, i: arr[i] if arr and len(arr) > i else None
+    out["curve"] = {"vil": [med([at(x[1].get("cv"), i) for x in g]) for i in range(16)],
+                    **{r: [med([at((x[1].get("rr") or {}).get(r), i) for x in g]) for i in range(16)] for r in ("food", "wood", "gold")}}
     fe = lambda xs: med([x[1]["m"][IDX["feudal"]] for x in xs])
     lm1 = mode([next((l[1] for l in x[1]["bo"]["lm"] if l[0] == 1), None) for x in g])
     out["feudal"] = [fe(g), fe(b), lm1]

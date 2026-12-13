@@ -332,6 +332,12 @@ details.games{margin-top:14px}details.games summary{cursor:pointer;color:var(--m
 .bo-t td:last-child{color:var(--mute)}
 .bo-t tr.gap td{background:color-mix(in srgb,var(--bad) 8%,transparent)}
 .bo-t tr.gap td:last-child{color:var(--bad)}
+.bo-t td.c{text-align:center;width:1%;padding:4px 3px}
+.bo-t .chip{display:inline-block;min-width:38px;padding:3px 5px;border-radius:6px;font-size:12px;font-variant-numeric:tabular-nums;text-align:center;color:var(--ink)}
+.bo-t tr.age td{background:color-mix(in srgb,#c9a24a 14%,transparent);border-left:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--ink)}
+.bo-t tr.age td:first-child{box-shadow:inset 3px 0 0 #c9a24a}
+.bo-t tr.age td:last-child{text-transform:none;letter-spacing:0;font-weight:400;font-size:14px}
+.bo-t tr.age .lm{text-transform:none;letter-spacing:0;font-weight:500;color:var(--mute)}
 .fc{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
 .fc.hit{opacity:.75}
 .fc-h{display:flex;justify-content:space-between;gap:8px;align-items:center}
@@ -739,16 +745,22 @@ function buildGuide(t){
  const cmp=(tg,tb)=>{if(tb==null)return ['—',0];const d=tb-tg;return Math.abs(d)<15?['About the same',0]:d>0?[`${mm(d)} later`,d>=20?1:0]:[`${mm(-d)} sooner`,0]};
  b.vil.forEach(([n,tg,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`${n} villagers`,o,g])});
  (b.bd||[]).filter(r=>r[1]>5).forEach(([n,tg,cg,cb,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`First ${bldN(n)}${cg>=2?` <small class="mute">(${Math.round(cg)} by 10:00${Math.round(cb)!==Math.round(cg)?`; ${Math.round(cb)} in your other games`:''})</small>`:''}`,o,g])});
- if(b.feudal[0]!=null){const [o,g]=cmp(b.feudal[0],b.feudal[1]);R.push([b.feudal[0],`<b>Feudal Age</b>${b.feudal[2]?` · ${esc(lmN(b.feudal[2]))}`:''}`,o,g])}
+ if(b.feudal[0]!=null){const [o,g]=cmp(b.feudal[0],b.feudal[1]);R.push([b.feudal[0],`Feudal Age${b.feudal[2]?` <span class="lm">· ${esc(lmN(b.feudal[2]))}</span>`:''}`,o,g,'age'])}
  if(b.army[1]!=null){const [o,g]=cmp(b.army[1],b.army[2]);R.push([b.army[1],`First army unit${b.army[0]?` · usually ${esc(unitN(b.army[0]))}`:''} <small class="mute">(${Math.round(b.army[3])} units by 10:00${Math.round(b.army[4])!==Math.round(b.army[3])?`; ${Math.round(b.army[4])} in your other games`:''})</small>`,o,g])}
  (b.up||[]).forEach(([n,tg,sg,sb,tb])=>{let [o,g]=cmp(tg,tb);if(sg-sb>=15){o=`Only ${sb}% get it by 15:00 (${sg}% here)`;g=1}R.push([tg,esc(upN(n)),o,g])});
- if(b.castle&&b.castle[0]!=null){let [o,g]=cmp(b.castle[0],b.castle[1]);if(b.castle[2]-b.castle[3]>=15){o=`By 15:00 in ${b.castle[3]}% (${b.castle[2]}% here)`;g=1}R.push([b.castle[0],'<b>Castle Age</b>',o,g])}
- R.sort((x,y)=>x[0]-y[0]);
+ if(b.castle&&b.castle[0]!=null){let [o,g]=cmp(b.castle[0],b.castle[1]);if(b.castle[2]-b.castle[3]>=15){o=`By 15:00 in ${b.castle[3]}% (${b.castle[2]}% here)`;g=1}R.push([b.castle[0],'Castle Age',o,g,'age'])}
+ R.sort((x,y)=>x[0]-y[0]||(y[4]==='age')-(x[4]==='age'));
+ // villagers and share of gathering on each resource at each step's time (median per-minute curves, read between minutes)
+ const C=b.curve,lerp=(arr,t)=>{if(!arr)return null;const i=Math.min(arr.length-1,Math.floor(t/60)),j=Math.min(arr.length-1,i+1),a=arr[i],z=arr[j];if(a==null)return z;if(z==null)return a;return a+(z-a)*(t/60-i)};
+ const RES=[['food','Food','#c0807a'],['wood','Wood','#8fae86'],['gold','Gold','#c9ad6a']];
+ const cols=t=>{if(!C)return '';const v=lerp(C.vil,t),rr=RES.map(([k])=>Math.max(0,lerp(C[k],t)||0)),tot=rr.reduce((a,x)=>a+x,0);
+  return `<td class="n mute">${v==null?'—':Math.round(v)}</td>`+RES.map(([k,l,c],i)=>{const sh=tot>0?rr[i]/tot:null;return `<td class="c">${sh==null?'<span class="mute">—</span>':`<span class="chip" title="${l}: ${Math.round(100*sh)}% of gathering" style="background:color-mix(in srgb,${c} ${Math.round(15+70*sh)}%,transparent)">${Math.round(100*sh)}%</span>`}</td>`}).join('')};
+ const ncol=C?4:0;
  const civTxt=b.civ?` ${esc(civ(b.civ))}`:'',lvl=b.lvl==='target'?'the target':`your level in wins (${esc(f(b.thr))})`;
  const cov=!b.up?`<p class="note">Upgrade and building timings fill in once the nightly refresh has re-read your games${b.cov?` (${b.cov[0]} of ${b.cov[1]} so far)`:''}.</p>`:b.cov&&b.cov[0]<b.cov[1]?`<p class="note">Upgrades and buildings from ${b.cov[0]} of ${b.cov[1]} games so far; the rest fill in over the next nightly refreshes.</p>`:'';
  return `<details class="bo"><summary><b>Suggested build</b> <span class="mute">from your ${b.n[0]}${civTxt} games that reached ${lvl}, against your other ${b.n[1]}</span></summary>
- <table class="bo-t"><thead><tr><th>Time</th><th>Step</th><th>Your other games</th></tr></thead><tbody>${R.map(([tm,st,o,g])=>`<tr${g?' class="gap"':''}><td class="n">${mm(tm)}</td><td>${st}</td><td>${esc(o)}</td></tr>`).join('')}</tbody></table>
- <p class="note">Each time is the median from those games. Highlighted rows are where your other games fall behind.</p>${cov}</details>`;
+ <div class="scroll"><table class="bo-t"><thead><tr><th>Time</th>${C?'<th title="Villagers">Vils</th>'+RES.map(([,l])=>`<th style="text-align:center">${l}</th>`).join(''):''}<th>Step</th><th>Your other games</th></tr></thead><tbody>${C?`<tr class="age"><td class="n">0:00</td><td colspan="${ncol+1}">Dark Age</td><td></td></tr>`:''}${R.map(([tm,st,o,g,kind])=>kind==='age'?`<tr class="age"><td class="n">${mm(tm)}</td><td colspan="${ncol+1}">${st}</td><td>${esc(o)}</td></tr>`:`<tr${g?' class="gap"':''}><td class="n">${mm(tm)}</td>${cols(tm)}<td>${st}</td><td>${esc(o)}</td></tr>`).join('')}</tbody></table></div>
+ <p class="note">Each time is the median from those games. Highlighted rows are where your other games fall behind.${b.curve?' Vils is the median villager count at that time. Food, wood and gold are each resource\'s share of your gathering at that time, from the gather rates in those games (AoE4World doesn\'t record villagers per resource, and stone isn\'t in the game summary).':''}</p>${cov}</details>`;
 }
 
 // ---------- since your last session
