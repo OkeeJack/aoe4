@@ -233,7 +233,7 @@ td.lo{color:var(--mute)}
 <p class="lead" id="aLead"></p>
 <div class="seg pseg" id="aSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button></div>
 <div class="grid2" style="margin-top:0">
-<div class="panel" id="aBody"><h3 class="h3">Your army mix: wins vs losses</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
+<div class="panel" id="aBody"><h3 class="h3">Your army mix by 15 minutes</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
 <div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div><p class="note" id="eLead"></p></div>
 </div>
 </section>
@@ -787,8 +787,8 @@ function armies(){
  if(!o){$('aLead').textContent='This fills in once the nightly refresh has re-read game summaries for build orders.';$('aBody').hidden=true}
  else{$('aBody').hidden=false;
   $('aLead').textContent=`${aP}'s ${o.n} games with a build order on AoE4World (${o.nW} wins, ${o.nL} losses).`;
-  const mx=o.mix;$('aMix').innerHTML=`<h4 class="h4" style="margin-top:4px">By 15 minutes</h4>${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}<h4 class="h4">Whole game</h4>${mixRow('Wins',mx.win)}${mixRow('Losses',mx.loss)}`;
-  $('aMixNote').textContent=`Share of land army units made, by class (navy and religious units left out). The 15-minute rows use games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;
+  const mx=o.mix;$('aMix').innerHTML=`${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}`;
+  $('aMixNote').textContent=`Share of land army units made, by class (navy and religious units left out), from games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;
  }
  const E=DT&&DT.enemyMix;
  if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML='';return}
