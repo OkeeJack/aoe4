@@ -1072,9 +1072,12 @@ for name in NAMES:
 # (camps, mills, farms) are left out. Every game starts with one town centre, so "extra" town centres are the rest.
 TC_NAMES = ("town_center", "town_centre_capitol")
 PROD = ("barracks", "archery_range", "stable", "siege_workshop", "military_school")
-BLD_ROWS = [("Extra town centres", None), ("Military production", PROD), ("Barracks", ("barracks",)), ("Archery ranges", ("archery_range",)),
-            ("Stables", ("stable",)), ("Siege workshops", ("siege_workshop",)), ("Docks", ("dock",)), ("Markets", ("market",)),
-            ("Blacksmiths", ("blacksmith",)), ("Universities", ("university",)), ("Religious buildings", ("monastery", "mosque", "shinto_shrine"))]
+BLD_ROWS = [("Economy", "Extra town centres", None), ("Economy", "Markets", ("market",)), ("Economy", "Docks", ("dock",)),
+            ("Production", "Military production", PROD), ("Production", "Barracks", ("barracks",)), ("Production", "Archery ranges", ("archery_range",)),
+            ("Production", "Stables", ("stable",)), ("Production", "Siege workshops", ("siege_workshop",)),
+            ("Military", "Blacksmiths", ("blacksmith",)), ("Military", "Universities", ("university",)),
+            ("Military", "Religious buildings", ("monastery", "mosque", "shinto_shrine"))]
+ORDER_NAMES = ("market", "dock", "blacksmith", "university", "monastery") + PROD
 
 
 def bld15(bd, names):
@@ -1101,15 +1104,29 @@ for name in NAMES:
     if len(bw) < 5 or len(bl) < 5:
         continue
     rows = []
-    for lab, names in BLD_ROWS:
+    for grp, lab, names in BLD_ROWS:
         vw, vl = [bld15(b, names) for b in bw], [bld15(b, names) for b in bl]
         if not any(vw) and not any(vl):
             continue
-        rows.append([lab, round(sum(vw) / len(vw), 2), round(sum(vl) / len(vl), 2),
+        rows.append([grp, lab, round(sum(vw) / len(vw), 2), round(sum(vl) / len(vl), 2),
                      round(100 * sum(1 for v in vw if v) / len(vw)), round(100 * sum(1 for v in vl if v) / len(vl))])
+    # build order: when each key building first went up (extra town centre: the second one), for buildings
+    # up by 15 min in at least 40% of wins or losses; [name, median time in wins, in losses, % of wins, % of losses]
+    def first15(b, n):
+        if n == "town_center":
+            return (lambda t: t if t is not None and t <= 900 else None)(tc2_time(b))
+        t = (b.get(n) or [None] * 6)[3]
+        return t if t is not None and t <= 900 else None
+    order = []
+    for n in ("town_center",) + ORDER_NAMES:
+        tw, tl = [first15(b, n) for b in bw], [first15(b, n) for b in bl]
+        pw, pl = 100 * sum(t is not None for t in tw) / len(bw), 100 * sum(t is not None for t in tl) / len(bl)
+        if max(pw, pl) >= 40:
+            order.append(["extra_town_center" if n == "town_center" else n, med(tw), med(tl), round(pw), round(pl)])
+    order.sort(key=lambda r: r[1] if r[1] is not None else r[2])
     tcw = [b for b in bw if bld15(b, None)]
     tcl = [b for b in bl if bld15(b, None)]
-    details["buildings"][name] = {"nW": len(bw), "nL": len(bl), "rows": rows,
+    details["buildings"][name] = {"nW": len(bw), "nL": len(bl), "rows": rows, "order": order,
                                   "tc": [len(tcw) + len(tcl), len(tcw), len(bw) + len(bl) - len(tcw) - len(tcl), len(bw) - len(tcw),
                                          med([tc2_time(b) for b in tcw + tcl])]}
 
