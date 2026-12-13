@@ -465,10 +465,10 @@ const $=id=>document.getElementById(id);
 const SCK=['feudal','castle','v10','r10','m10','v15','r15','m15','vl15','apm'];
 const scOf=p=>((DT&&DT.scout&&DT.scout.players)||{})[p]||{stats:{},charts:[]};
 const scZ=()=>(DT&&DT.scout&&DT.scout.z)||2;
-const scFam=k=>/^(r|v|m)\d+$/.test(k)?k[0]:k;
+const scFam=k=>k==='vl15'?'v':/^(r|v|m)\d+$/.test(k)?k[0]:k;   // villagers lost goes with villager count: both are about villagers
 const atRate=st=>[pct(st.atW[1],st.atW[0]),pct(st.belowW[1],st.belowW[0])];
 const lvlTxt=(k,st)=>{const t=MET[k][1],v=fmtMet(k,st.win);if(st.dir<0&&t!=='t'&&!st.win)return 'none lost';return st.dir<0?v+(t==='t'?' or sooner':' or fewer'):t==='r'?v.replace('/min','+/min'):v+' or more'};
-// one per family (gather 10 and 15 min say the same thing), strongest signal first
+// one per family (gather 10 and 15 min say the same thing; villager count and villagers lost too), strongest signal first: a stat that decides games beats one that doesn't
 function famPick(list,score){const seen=new Set(),out=[];list.slice().sort((a,b)=>score(b)-score(a)).forEach(x=>{const f=scFam(x[0]);if(!seen.has(f)){seen.add(f);out.push(x)}});return out}
 // stats far from 50% beat rate, or fixed bar from refresh.py
 function swLists(p){
@@ -646,7 +646,7 @@ function player(p){
  const nS=Object.keys(SC.stats).length;
  $('pvStr').innerHTML=nS?(str.length?str.slice(0,4).map(([k,st])=>swItem(k,st,'up')).join(''):'<p class="mute" style="margin:0">No early stat beats the enemy team often enough to rule out chance yet.</p>'):'<p class="mute" style="margin:0">Needs 30+ games with a summary.</p>';
  $('pvWk').innerHTML=nS?(wk.length?wk.slice(0,4).map(([k,st])=>swItem(k,st,'dn')).join(''):`<p class="mute" style="margin:0 0 12px">No early stat loses to the enemy team often enough to rule out chance.</p>`+(gap[0]?`<p class="mute" style="margin:0 0 6px;font-size:13px">Biggest gap to your level in wins:</p>`+(([k,st])=>{const [ra,rb]=atRate(st);return `<div class="sw dn"><b>${esc(MET[k][0])}</b><p>${esc(fmtMet(k,st.now))} over your last ${DT.recentN||20} games; ${esc(fmtMet(k,st.win))} in wins. You win ${ra.toFixed(0)}% at ${esc(lvlTxt(k,st))}, ${rb.toFixed(0)}% below.</p></div>`})(gap[0]):'')):'';
- $('pvSwNote').textContent=nS?`Strength or weakness: how often you beat the enemy team's median in the same game (same lobby, so similar rating), when that's far enough from 50% not to be chance. Related stats (gather rate at 10 and 15 min, say) are shown once.`:'';
+ $('pvSwNote').textContent=nS?`Strength or weakness: how often you beat the enemy team's median in the same game (same lobby, so similar rating), when that's far enough from 50% not to be chance. Related stats (gather rate at 10 and 15 min, or villagers and villagers lost) are shown once.`:'';
  drawTop(p);
  $('pvFocus').innerHTML=focusCards(p);
  pvBuildings(p);
