@@ -1091,6 +1091,52 @@ details["enemyMix"] = {
     "units": sorted([[n, unit_class(n), round(v[0] / max(1, nEW), 1), round(v[1] / max(1, nEL), 1)] for n, v in eunits.items()],
                     key=lambda x: -(x[2] * nEW + x[3] * nEL))[:12]}
 
+# army matchups (games longer than 15 min, units made by 15 min, whole teams):
+#  grid    - your team's main land class vs the enemy team's main land class
+#  counter - when the enemy team mostly built one class, did your team make its counter (5+ by 15 min)?
+MAIN3 = ("Infantry", "Ranged", "Cavalry")
+COUNTER = {"Cavalry": ("Spearmen", lambda n: bool(re.search(r"spear|pike", n))),
+           "Ranged": ("Horsemen", lambda n: bool(re.search(r"horseman", n))),
+           "Infantry": ("Archers or crossbows", lambda n: unit_class(n) == "Ranged")}
+COUNTER_MIN = 5
+
+
+def main_class(bos):
+    m = cls_counts(bos, 2)
+    m = {k: m[k] for k in MAIN3}
+    return max(m, key=m.get) if sum(m.values()) else None
+
+
+grid = defaultdict(lambda: [0, 0])
+ctr = {k: [[0, 0], [0, 0]] for k in MAIN3}          # enemy class -> [[games, wins] with counter, without]
+for r in games:
+    if (r["dur"] or 0) <= 900:
+        continue
+    c = cache.get(str(r["id"]))
+    if not c or c.get("missing"):
+        continue
+    mine = [v for k, v in c["p"].items() if k in SQ]
+    if not mine:
+        continue
+    team = [v for v in c["p"].values() if v.get("bo") and v.get("team") == mine[0].get("team")]
+    enemy = [v for v in c["p"].values() if v.get("bo") and v.get("team") is not None and v.get("team") != mine[0].get("team")]
+    if not team or not enemy:
+        continue
+    ours, theirs = main_class([v["bo"] for v in team]), main_class([v["bo"] for v in enemy])
+    if ours and theirs:
+        grid[(ours, theirs)][0] += 1
+        grid[(ours, theirs)][1] += r["win"]
+    if theirs:
+        made = sum(u[2] for v in team for n, u in v["bo"]["u"].items() if COUNTER[theirs][1](n))
+        cell = ctr[theirs][0 if made >= COUNTER_MIN else 1]
+        cell[0] += 1
+        cell[1] += r["win"]
+details["armyMatch"] = {
+    "classes": list(MAIN3),
+    "grid": [[a_, b_, n, w] for (a_, b_), (n, w) in grid.items()],
+    "counter": [[k, COUNTER[k][0], *ctr[k][0], *ctr[k][1]] for k in MAIN3],
+    "counterMin": COUNTER_MIN}
+
 # ---------------------------------------------------------------- matchup insights: what good looks like on each map
 # For each map and player: benchmarks (median in wins on that map, or all maps when there are too few),
 # win rate when each mark is hit or missed, win rate by number of marks hit, civs and openings on the map.

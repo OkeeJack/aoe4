@@ -236,6 +236,10 @@ td.lo{color:var(--mute)}
 <div class="panel" id="aBody"><h3 class="h3">Your army mix: wins vs losses</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
 <div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div><p class="note" id="eLead"></p></div>
 </div>
+<div class="grid2">
+<div class="panel"><h3 class="h3">Your army against theirs</h3><div id="mGrid"></div><p class="note" id="mGridNote"></p></div>
+<div class="panel"><h3 class="h3">Did you counter?</h3><div id="mCtr"></div><p class="note" id="mCtrNote"></p></div>
+</div>
 </section>
 
 <style>
@@ -794,6 +798,17 @@ function armies(){
  if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML='';return}
  $('eLead').textContent=`Share of the enemy team's land army units by class (navy and religious left out), from ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
  $('eMix').innerHTML=mixRow('You won',E.win15)+mixRow('You lost',E.loss15);
+ armyMatch();
+}
+// your team's main army vs theirs, and whether you built the counter to theirs
+function armyMatch(){
+ const X=DT&&DT.armyMatch;if(!X){$('mGrid').innerHTML=$('mCtr').innerHTML='<p class="mute">Fills in after the nightly refresh.</p>';return}
+ const C=X.classes,cell=(a,b)=>X.grid.find(g=>g[0]===a&&g[1]===b),low=c=>c.toLowerCase();
+ const tot=X.grid.reduce((s,g)=>s+g[2],0);
+ $('mGrid').innerHTML=`<div class="scroll"><table><thead><tr><th>You went ↓ · they went →</th>${C.map(c=>`<th class="c">${esc(c)}</th>`).join('')}</tr></thead><tbody>${C.map(a=>`<tr><td>${esc(a)}</td>${C.map(b=>{const g=cell(a,b);if(!g)return '<td class="c lo">·</td>';const v=pct(g[3],g[2]);return g[2]<5?`<td class="c lo">${v.toFixed(0)}% <small>${g[2]}</small></td>`:`<td class="c" style="background:${heatBg(v)}">${v.toFixed(0)}% <small>${g[2]}</small></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+ $('mGridNote').textContent=`Win rate by each team's biggest land army class by 15 minutes, over ${tot} games longer than 15 minutes. Number after the rate is games; grey under 5.`;
+ $('mCtr').innerHTML=X.counter.map(([k,cn,nw,ww,nn,wn])=>{const n=nw+nn;if(!n)return '';return `<h4 class="h4" style="margin-top:4px">They went ${esc(low(k))} <span class="mute" style="font-weight:400">· you made ${esc(low(cn))} in ${Math.round(100*nw/n)}% of ${n} games</span></h4>${wrRow('Made '+low(cn),ww,nw,'var(--ok)')}${wrRow('Didn\'t',wn,nn,'var(--mute)')}`}).join('')||'<p class="mute">Not enough games.</p>';
+ $('mCtrNote').textContent=`"Made" means your team built ${X.counterMin}+ of them by 15 minutes, in games longer than 15 minutes. Their army is the enemy team's biggest land class by 15 minutes.`;
 }
 
 // ---------- game detail
