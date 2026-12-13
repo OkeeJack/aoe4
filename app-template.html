@@ -268,6 +268,7 @@ td.lo{color:var(--mute)}
 .sw{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:0 0 14px}
 .sw.up{border-left-color:var(--ok)}.sw.dn{border-left-color:var(--bad)}
 .sw b{display:block}.sw p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.fc-why{margin:10px 0 0;font-size:14px}.fc-why p{margin:2px 0}
 .swmk{display:grid;grid-template-columns:52px minmax(120px,240px) auto;align-items:center;column-gap:10px;row-gap:1px;margin:8px 0 6px;font-size:12px}
 .swmk .lb{color:var(--mute)}
 .swmk .vl{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -730,7 +731,7 @@ function focusCards(name){
   return `<div class="fc${t.hit?' hit':''}"><div class="fc-h"><b>${esc(MET[t.k][0])}</b>${t.hit?`<span class="badge real">Hit ${esc(fmtD(t.hit))}</span>`:`<span class="badge">${Math.round(prog*100)}% of the way</span>`}</div>
   <div class="fc-n"><span><small>Now</small>${esc(f(cur))}</span><span class="arrow" aria-hidden="true">→</span><span><small>Target</small>${esc(f(t.target))}</span></div>
   <div class="fc-bar" role="img" aria-label="${Math.round(prog*100)}% of the way from ${esc(f(t.base))} to ${esc(f(t.target))}"><i style="width:${(prog*100).toFixed(0)}%"></i></div>
-  <p class="note" style="margin:8px 0 0">Set ${esc(fmtD(t.set))} at ${esc(f(t.base))}. You're at ${esc(f(t.win))} in wins and ${esc(f(t.loss))} in losses; opponents ${esc(f(t.opp))}. ${t.nSince?`Since it was set: ${t.nSince} game${t.nSince>1?'s':''}, median ${esc(f(t.sinceMed))}.`:'No games with a summary since it was set.'}${t.last!=null?` Last session: ${esc(f(t.last))}.`:''} ${t.why?`Picked because ${t.why.cls==='weakness'?`you beat the enemy team in only ${Math.round(t.why.beat)}% of games, and `:''}you win ${Math.round(pct(t.why.atW[1],t.why.atW[0]))}% of ${t.why.atW[0]} games at your level in wins against ${Math.round(pct(t.why.belowW[1],t.why.belowW[0]))}% of the other ${t.why.belowW[0]}. `:''}${esc(TIP[t.k]||'')}</p>${t.build?buildGuide(t):''}</div>`}).join('');
+  <div class="fc-why">${t.why?(()=>{const lv=lvlTxt(t.k,{win:t.win,dir:t.target>=t.base?1:-1});return `<p><span class="mute">Why:</span> ${t.why.cls==='weakness'?`behind the enemy in ${Math.round(100-t.why.beat)}% of games; `:''}you win ${Math.round(pct(t.why.atW[1],t.why.atW[0]))}% ${lv==='none lost'?'with':'at'} ${esc(lv)}, ${Math.round(pct(t.why.belowW[1],t.why.belowW[0]))}% otherwise.</p>`})():''}${TIP[t.k]?`<p><span class="mute">How:</span> ${esc(TIP[t.k])}</p>`:''}<p><span class="mute">Since ${esc(fmtD(t.set))}:</span> ${t.nSince?`${t.nSince} game${t.nSince>1?'s':''}, median ${esc(f(t.sinceMed))}.`:'no new games yet.'}</p></div>${t.build?buildGuide(t):''}</div>`}).join('');
 }
 // suggested build: medians from the player's own games that reached the target, against their other games
 function buildGuide(t){
