@@ -230,17 +230,15 @@ td.lo{color:var(--mute)}
 </section>
 <section class="view wrap" id="v-armies" hidden>
 <h2 style="font-size:clamp(26px,3.4vw,36px)" id="aHead">Armies</h2>
+<div class="panel" style="margin-bottom:28px"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div><p class="note" id="eLead"></p></div>
 <p class="lead" id="aLead"></p>
 <div class="seg pseg" id="aSeg"><button type="button" data-p="chew" aria-pressed="true">chew</button><button type="button" data-p="Rosemite" aria-pressed="false">Rosemite</button><button type="button" data-p="jMulla" aria-pressed="false">jMulla</button></div>
-<div class="grid2" style="margin-top:0">
+<div style="display:grid;gap:16px">
 <div class="panel" id="aBody"><h3 class="h3">Your army mix by 15 minutes</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
-<div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div><p class="note" id="eLead"></p></div>
-</div>
-<div class="grid2">
 <div class="panel"><h3 class="h3">Units made by 20 minutes</h3><div class="legend"><span><i class="dot" style="background:var(--ink)"></i>Wins</span><span><i class="dot" style="background:var(--ink);opacity:.35"></i>Losses</span></div><div id="uCls"></div><p class="note" id="uClsNote"></p></div>
 <div class="panel"><h3 class="h3">Army build-up</h3><div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Wins</span><span><i class="dot" style="background:var(--bad)"></i>Losses</span></div><div class="fig2" id="uCurve"></div><p class="note" id="uCurveNote"></p></div>
+<div class="panel"><h3 class="h3">Top units by 20 minutes</h3><div class="scroll"><table><thead><tr><th>Unit</th><th>Class</th><th class="n">Wins</th><th class="n">Losses</th><th class="n">Gap</th></tr></thead><tbody id="uTop"></tbody></table></div><p class="note" id="uTopNote"></p></div>
 </div>
-<div class="panel" style="margin-top:16px"><h3 class="h3">Top units by 20 minutes</h3><div class="scroll"><table><thead><tr><th>Unit</th><th>Class</th><th class="n">Wins</th><th class="n">Losses</th><th class="n">Gap</th></tr></thead><tbody id="uTop"></tbody></table></div><p class="note" id="uTopNote"></p></div>
 </section>
 
 <style>
@@ -807,7 +805,7 @@ function units20(U){
  if(!U||!U.nW||!U.nL){none('Fills in once the nightly refresh has re-read game summaries with 20-minute unit counts.');return}
  const f=v=>v==null?'—':v.toFixed(1),src=`${aP}'s games longer than 20 minutes (${U.nW} wins, ${U.nL} losses)`;
  const mx=Math.max(1,...ARMYK.flatMap(c=>U.cls[c]||[0]));
- const bar=(v,i,op)=>`<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:11px"><i style="display:block;height:100%;width:${(100*(v||0)/mx).toFixed(1)}%;background:var(--k${i});opacity:${op};border-radius:3px"></i></div><span class="num" style="min-width:3.2em;text-align:right;font-size:13px">${f(v)}</span></div>`;
+ const bar=(v,i,op)=>`<div style="display:flex;align-items:center;gap:8px"><i style="display:block;flex:none;height:11px;width:calc((100% - 4em) * ${((v||0)/mx).toFixed(3)});background:var(--k${i});opacity:${op};border-radius:3px"></i><span class="num" style="font-size:13px">${f(v)}</span></div>`;
  $('uCls').innerHTML=ARMYK.map((c,i)=>{const [w,l]=U.cls[c]||[0,0];return `<div class="mixr" role="img" aria-label="${c}: ${f(w)} in wins, ${f(l)} in losses"><span>${c}</span><div style="display:grid;gap:3px">${bar(w,i,1)}${bar(l,i,.4)}</div></div>`}).join('');
  const tw=ARMYK.reduce((a,c)=>a+((U.cls[c]||[0])[0]||0),0),tl=ARMYK.reduce((a,c)=>a+((U.cls[c]||[0,0])[1]||0),0);
  $('uClsNote').textContent=`Average land army units made per game by 20 minutes (${f(tw)} in wins, ${f(tl)} in losses), from ${src}. Units made, not units alive. Navy and religious left out.`;
