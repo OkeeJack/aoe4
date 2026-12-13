@@ -529,7 +529,8 @@ os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
 missing, failed = 0, 0
 for r in reversed(games):          # newest first, so recent games are always covered
     c = cache.get(str(r["id"]))
-    fresh = c and (c.get("v") == CACHE_V or (c.get("missing") and now - r["t"] > timedelta(days=3)))
+    # a summary that wasn't there yet is retried every run for 3 days (AoE4World often posts it late)
+    fresh = c and ((c.get("missing") and now - r["t"] > timedelta(days=3)) or (not c.get("missing") and c.get("v") == CACHE_V))
     if fresh or fetched >= MAX_FETCH:
         continue
     if time.time() - t_start > BUDGET:
