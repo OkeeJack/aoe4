@@ -233,6 +233,9 @@ td.lo{color:var(--mute)}
 <div class="panel" style="margin-bottom:28px"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div><p class="note" id="eLead"></p></div>
 <div class="panel" id="aBody" style="margin-bottom:28px"><h3 class="h3">Your army mix by 15 minutes</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
 <div class="panel" style="margin-bottom:28px"><h3 class="h3">Army build-up</h3><div class="legend" id="uKey"></div><div class="fig2" id="uCurve"></div><p class="note" id="uCurveNote"></p></div>
+<h2 style="font-size:clamp(26px,3.4vw,36px);margin-top:12px" id="bHead">Buildings</h2>
+<div class="panel" style="margin-bottom:28px"><h3 class="h3">Buildings by 15 minutes: wins vs losses</h3><div class="scroll" id="bTbl"></div><p class="note" id="bTblNote"></p></div>
+<div class="panel" style="margin-bottom:28px"><h3 class="h3">Extra town centre</h3><div id="bTc"></div><p class="note" id="bTcNote"></p></div>
 </section>
 
 <style>
@@ -258,6 +261,7 @@ td.lo{color:var(--mute)}
 <p class="note" id="pvSwNote"></p>
 <div class="panel sec"><h3 class="h3">The three stats that matter most</h3><p class="lead" id="pvTopLead"></p><div class="grid3" id="pvTop"></div><p class="note" id="pvTblNote"></p></div>
 <div class="panel sec"><h3 class="h3">Working on</h3><div class="fcs" id="pvFocus"></div></div>
+<div class="panel sec"><h3 class="h3">Buildings by 15 minutes</h3><div class="grid3" id="pvBld"></div><p class="note" id="pvBldNote"></p></div>
 <div class="grid3 sec">
 <div class="panel"><h3 class="h3">Civs played</h3><div id="pvCiv"></div></div>
 <div class="panel"><h3 class="h3">Matchups that stand out</h3><div id="pvOut"></div></div>
@@ -648,6 +652,7 @@ function player(p){
  $('pvSwNote').textContent=nS?`Strength or weakness: how often you beat the enemy team's median in the same game (same lobby, so similar rating), when that's far enough from 50% not to be chance. Related stats (gather rate at 10 and 15 min, say) are shown once.`:'';
  drawTop(p);
  $('pvFocus').innerHTML=focusCards(p);
+ pvBuildings(p);
  const maxG=Math.max(...d.civ.map(x=>x[1]));
  $('pvCiv').innerHTML=d.civ.filter(x=>x[1]>=3).map(([cv,n,w])=>`<div class="row"><span>${esc(civ(cv))}</span><span class="bar"><i style="width:${(100*n/maxG).toFixed(1)}%;background:${c}"></i></span><span class="v">${n} <small>games ·</small> ${f1(pct(w,n))}</span></div>`).join('')+'<p class="note">Bar: games played. None of these win rates is clearly different from your usual unless it shows under Matchups that stand out.</p>';
  // matchups that stand out: records too far from the player's usual win rate to be chance
@@ -784,11 +789,35 @@ function armies(){
   $('aMix').innerHTML=ps.map((p,k)=>{const mx=O[p].mix;return `<h4 class="h4" style="margin-top:${k?14:4}px">${esc(p)} <span class="mute" style="font-weight:400">· ${mx.nW15+mx.nL15} games (${mx.nW15} wins, ${mx.nL15} losses)</span></h4>${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}`}).join('');
   $('aMixNote').textContent=`Share of each player's land army units made, by class (navy and religious units left out), from games longer than 15 minutes with a build order on AoE4World.`;
  }
- buildUp();
+ buildUp();buildings();
  const E=DT&&DT.enemyMix;
  if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML='';return}
  $('eLead').textContent=`Share of the enemy team's land army units by class (navy and religious left out), from ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
  $('eMix').innerHTML=mixRow('You won',E.win15)+mixRow('You lost',E.loss15);
+}
+// buildings by 15 minutes, wins vs losses (games longer than 15 minutes; camps, mills and farms left out)
+const BLDWAIT='Fills in once the nightly refresh has re-read game summaries with 15-minute building counts.';
+const bDiff=(w,l)=>{const d=w-l;return Math.abs(d)>=.1&&Math.abs(d)>=.1*Math.max(w,l)?(d>0?'up':'dn'):''};
+function buildings(){
+ const B=DT&&DT.buildings||{},ps=P.filter(p=>B[p]);
+ if(!ps.length){$('bTbl').innerHTML=$('bTc').innerHTML='';$('bTblNote').textContent=$('bTcNote').textContent=BLDWAIT;return}
+ const labs=[];ps.forEach(p=>B[p].rows.forEach(r=>{if(!labs.includes(r[0]))labs.push(r[0])}));
+ const cell=(p,lab)=>{const r=B[p].rows.find(x=>x[0]===lab);if(!r)return '<td class="n mute">—</td>';const c=bDiff(r[1],r[2]);return `<td class="n"><b class="${c}">${r[1].toFixed(1)}</b> <span class="mute">vs ${r[2].toFixed(1)}</span></td>`};
+ $('bTbl').innerHTML=`<table><thead><tr><th>Average built per game</th>${ps.map(p=>`<th class="n">${esc(p)} <span class="mute" style="font-weight:400">wins vs losses</span></th>`).join('')}</tr></thead><tbody>${labs.map(l=>`<tr><td${l==='Military production'?' style="font-weight:600"':''}>${esc(l)}</td>${ps.map(p=>cell(p,l)).join('')}</tr>`).join('')}</tbody></table>`;
+ $('bTblNote').textContent=`Average number built by 15 minutes, in games longer than 15 minutes (${ps.map(p=>`${p} ${B[p].nW} wins, ${B[p].nL} losses`).join('; ')}). Green when built more in wins, red when built more in losses (a gap of at least 10%). Military production is barracks, archery ranges, stables, siege workshops and military schools together. Camps, mills, farms, houses, walls and towers are left out.`;
+ $('bTc').innerHTML=ps.map((p,k)=>{const [nw,ww,nn,wn,t2]=B[p].tc,n=nw+nn;return `<h4 class="h4" style="margin-top:${k?14:4}px">${esc(p)} <span class="mute" style="font-weight:400">· extra town centre by 15 min in ${Math.round(100*nw/n)}% of ${n} games${t2!=null?`, usually up at ${mmss(t2)}`:''}</span></h4>${wrRow('Built one',ww,nw,'var(--ok)')}${wrRow('Didn\'t',wn,nn,'var(--mute)')}`}).join('');
+ $('bTcNote').textContent='Win rate in games longer than 15 minutes, by whether the player built a town centre beyond the starting one by 15 minutes. "Usually up at" is the median time the second town centre finished. Faded rows have under 5 games.';
+}
+function pvBuildings(p){
+ const b=DT&&DT.buildings&&DT.buildings[p];
+ if(!b){$('pvBld').innerHTML='';$('pvBldNote').textContent=BLDWAIT;return}
+ const r=lab=>b.rows.find(x=>x[0]===lab),items=[];
+ const tc=r('Extra town centres'),mp=r('Military production'),mk=r('Markets');
+ if(tc)items.push(['Extra town centre',tc[3],tc[4],'%','of wins','of losses']);
+ if(mp)items.push(['Military production buildings',mp[1],mp[2],'','per win','per loss']);
+ if(mk)items.push(['Market',mk[3],mk[4],'%','of wins','of losses']);
+ $('pvBld').innerHTML=items.map(([lab,w,l,u,a,z])=>{const f=v=>u?Math.round(v)+'%':v.toFixed(1),c=bDiff(w,l);return `<div><h4 style="margin:0 0 4px;font-size:15px">${esc(lab)}</h4><p style="margin:0;font-size:22px;font-weight:700" class="${c}">${f(w)} <small style="font-size:14px;font-weight:400;color:var(--mute)">${a}</small></p><p class="mute" style="margin:0">${f(l)} ${z}</p></div>`}).join('');
+ $('pvBldNote').textContent=`By 15 minutes, in games longer than 15 minutes (${b.nW} wins, ${b.nL} losses). Percentages are the share of games with at least one built. The Summary tab has every building type.`;
 }
 // army build-up for all three players: average land units made by 8/10/15/20 min, wins and losses together
 function buildUp(){

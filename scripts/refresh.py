@@ -380,7 +380,7 @@ analysis["model"] = model
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
 RES_KEYS = ("food", "wood", "gold")
-CACHE_V = 9          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings, v8: squad per-resource gather curves, v9: units made by 20 min)
+CACHE_V = 10         # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings, v8: squad per-resource gather curves, v9: units made by 20 min, v10: buildings by 15 min and second build time)
 DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
@@ -438,10 +438,12 @@ def reduce_bo(p, ages=(), full=False):
             n = unit_name(icon)
             ts = sorted((b.get("constructed") or []) + (b.get("finished") or []))
             if ts and not SKIP_BLD.search(n):
-                u = bld.setdefault(n, [0, 0, 0, None])         # built by 5, 8, 10 min, first time
-                for i, lim in enumerate((300, 480, 600)):
+                u = bld.setdefault(n, [0, 0, 0, None, 0, None])  # built by 5, 8, 10 min, first time, by 15 min, second time
+                for i, lim in ((0, 300), (1, 480), (2, 600), (4, 900)):
                     u[i] += sum(1 for x in ts if x <= lim)
                 u[3] = ts[0] if u[3] is None else min(u[3], ts[0])
+                if len(ts) > 1:
+                    u[5] = ts[1] if u[5] is None else min(u[5], ts[1])
             continue
         if b.get("type") == "Unit":
             n = unit_name(icon)
@@ -1065,6 +1067,51 @@ for name in NAMES:
            "curve": {"t": [8, 10, 15, 20], "win": [avg(W20, lambda bo: land(bo, i)) for i in (0, 1, 2, 5)],
                      "loss": [avg(L20, lambda bo: land(bo, i)) for i in (0, 1, 2, 5)]}}
     details["openings"][name] = {"n": len(a), "nW": len(W_), "nL": len(L_), "rows": rows, "other": other, "lm": lms, "mix": mix, "units": units, "u20": u20}
+
+# buildings by 15 min, wins vs losses (games longer than 15 min, cache v10+ only). Drop-off and farming buildings
+# (camps, mills, farms) are left out. Every game starts with one town centre, so "extra" town centres are the rest.
+TC_NAMES = ("town_center", "town_centre_capitol")
+PROD = ("barracks", "archery_range", "stable", "siege_workshop", "military_school")
+BLD_ROWS = [("Extra town centres", None), ("Military production", PROD), ("Barracks", ("barracks",)), ("Archery ranges", ("archery_range",)),
+            ("Stables", ("stable",)), ("Siege workshops", ("siege_workshop",)), ("Docks", ("dock",)), ("Markets", ("market",)),
+            ("Blacksmiths", ("blacksmith",)), ("Universities", ("university",)), ("Religious buildings", ("monastery", "mosque", "shinto_shrine"))]
+
+
+def bld15(bd, names):
+    if names is None:
+        return max(0, sum((bd.get(n) or [0] * 6)[4] for n in TC_NAMES) - 1)
+    return sum((bd.get(n) or [0] * 6)[4] for n in names)
+
+
+def tc2_time(bd):
+    t = [(bd.get(n) or [None] * 6)[5] for n in TC_NAMES]
+    t = [x for x in t if x is not None]
+    return min(t) if t else None
+
+
+details["buildings"] = {}
+for name in NAMES:
+    bw, bl = [], []
+    for x in summ[name]:
+        row, pc = x[0], x[1]
+        bd = (pc.get("bo") or {}).get("bd")
+        if (row["dur"] or 0) <= 900 or bd is None or any(len(v) < 6 for v in bd.values()):
+            continue
+        (bw if row["win"] else bl).append(bd)
+    if len(bw) < 5 or len(bl) < 5:
+        continue
+    rows = []
+    for lab, names in BLD_ROWS:
+        vw, vl = [bld15(b, names) for b in bw], [bld15(b, names) for b in bl]
+        if not any(vw) and not any(vl):
+            continue
+        rows.append([lab, round(sum(vw) / len(vw), 2), round(sum(vl) / len(vl), 2),
+                     round(100 * sum(1 for v in vw if v) / len(vw)), round(100 * sum(1 for v in vl if v) / len(vl))])
+    tcw = [b for b in bw if bld15(b, None)]
+    tcl = [b for b in bl if bld15(b, None)]
+    details["buildings"][name] = {"nW": len(bw), "nL": len(bl), "rows": rows,
+                                  "tc": [len(tcw) + len(tcl), len(tcw), len(bw) + len(bl) - len(tcw) - len(tcl), len(bw) - len(tcw),
+                                         med([tc2_time(b) for b in tcw + tcl])]}
 
 # enemy armies: what the teams that beat us build
 em = {"win": [], "loss": []}
