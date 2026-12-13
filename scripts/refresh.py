@@ -1071,10 +1071,10 @@ for name in NAMES:
     details["openings"][name] = {"n": len(a), "nW": len(W_), "nL": len(L_), "rows": rows, "other": other, "lm": lms, "mix": mix, "units": units, "u20": u20}
 
 # buildings by 15 min, wins vs losses (games longer than 15 min, cache v10+ only). Drop-off and farming buildings
-# (camps, mills, farms) are left out. Every game starts with one town centre, so "extra" town centres are the rest.
+# (camps, mills, farms) are left out. Every game starts with one town center, so "extra" town centers are the rest.
 TC_NAMES = ("town_center", "town_centre_capitol")
 PROD = ("barracks", "archery_range", "stable", "siege_workshop", "military_school")
-BLD_ROWS = [("Economy", "Extra town centres", None), ("Economy", "Markets", ("market",)), ("Economy", "Docks", ("dock",)),
+BLD_ROWS = [("Economy", "Extra town centers", None), ("Economy", "Markets", ("market",)), ("Economy", "Docks", ("dock",)),
             ("Production", "Military production", PROD), ("Production", "Barracks", ("barracks",)), ("Production", "Archery ranges", ("archery_range",)),
             ("Production", "Stables", ("stable",)), ("Production", "Siege workshops", ("siege_workshop",)),
             ("Military", "Blacksmiths", ("blacksmith",)), ("Military", "Universities", ("university",)),
