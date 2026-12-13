@@ -776,9 +776,10 @@ function lastCard(){
 // ---------- openings and armies
 const KCLS=['Infantry','Ranged','Cavalry','Siege','Other'];
 const kOf=c=>KCLS.includes(c)?c:'Other';
+const ARMYK=KCLS.slice(0,4);   // the mix bars leave out Other (navy, religious) and show shares of the four land army classes
 const fold=m=>{const o={};Object.entries(m||{}).forEach(([c,v])=>o[kOf(c)]=(o[kOf(c)]||0)+v);return o};
-const keyHtml=()=>KCLS.map((c,i)=>`<span><i class="dot" style="background:var(--k${i})"></i>${c==='Other'?'Other (navy, religious)':c}</span>`).join('');
-const mixRow=(lab,m)=>{const f=fold(m),tot=KCLS.reduce((a,c)=>a+(f[c]||0),0)||1;return `<div class="mixr"><span>${esc(lab)}</span><div class="mixb" role="img" aria-label="${esc(lab)}: ${KCLS.filter(c=>f[c]).map(c=>c+' '+f[c].toFixed(0)+'%').join(', ')}">${KCLS.map((c,i)=>f[c]?`<i class="k${i}" style="width:${(100*f[c]/tot).toFixed(1)}%;background:var(--k${i})" title="${esc(c)}: ${f[c].toFixed(0)}%">${f[c]>=9?f[c].toFixed(0)+'%':''}</i>`:'').join('')}</div></div>`};
+const keyHtml=()=>ARMYK.map((c,i)=>`<span><i class="dot" style="background:var(--k${i})"></i>${c==='Other'?'Other (navy, religious)':c}</span>`).join('');
+const mixRow=(lab,m)=>{const f=fold(m),tot=ARMYK.reduce((a,c)=>a+(f[c]||0),0)||1,sh=c=>100*(f[c]||0)/tot;return `<div class="mixr"><span>${esc(lab)}</span><div class="mixb" role="img" aria-label="${esc(lab)}: ${ARMYK.filter(c=>f[c]).map(c=>c+' '+sh(c).toFixed(0)+'%').join(', ')}">${ARMYK.map((c,i)=>f[c]?`<i class="k${i}" style="width:${sh(c).toFixed(1)}%;background:var(--k${i})" title="${esc(c)}: ${sh(c).toFixed(0)}%">${sh(c)>=9?sh(c).toFixed(0)+'%':''}</i>`:'').join('')}</div></div>`};
 let aP='chew';
 document.querySelectorAll('#aSeg button').forEach(b=>b.addEventListener('click',()=>{aP=b.dataset.p;document.querySelectorAll('#aSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));armies()}));
 function armies(){
@@ -787,11 +788,11 @@ function armies(){
  else{$('aBody').hidden=false;
   $('aLead').textContent=`${aP}'s ${o.n} games with a build order on AoE4World (${o.nW} wins, ${o.nL} losses).`;
   const mx=o.mix;$('aMix').innerHTML=`<h4 class="h4" style="margin-top:4px">By 15 minutes</h4>${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}<h4 class="h4">Whole game</h4>${mixRow('Wins',mx.win)}${mixRow('Losses',mx.loss)}`;
-  $('aMixNote').textContent=`Share of army units made, by class. The 15-minute rows use games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;
+  $('aMixNote').textContent=`Share of land army units made, by class (navy and religious units left out). The 15-minute rows use games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;
  }
  const E=DT&&DT.enemyMix;
  if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML='';return}
- $('eLead').textContent=`Share of the enemy team's army units by class, from ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
+ $('eLead').textContent=`Share of the enemy team's land army units by class (navy and religious left out), from ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
  $('eMix').innerHTML=mixRow('You won',E.win15)+mixRow('You lost',E.loss15);
 }
 
