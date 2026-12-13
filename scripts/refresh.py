@@ -1056,23 +1056,15 @@ for name in NAMES:
     units = sorted([[n, unit_class(n), round(v[0] / max(1, len(W_)), 1), round(v[1] / max(1, len(L_)), 1),
                      round(100 * v[2] / max(1, len(W_))), round(100 * v[3] / max(1, len(L_)))] for n, v in tot.items()],
                    key=lambda r: -(r[2] * len(W_) + r[3] * len(L_)))[:12]
-    # units made by 20 min, in games longer than 20 min (cache v9+ only): average per class, the build-up at 8/10/15/20 min, top units
+    # units made by 20 min, in games longer than 20 min (cache v9+ only): average per class and the build-up at 8/10/15/20 min
     g20 = lambda xs: [x[1]["bo"] for x in xs if (x[0]["dur"] or 0) > 1200 and all(len(v) >= 6 for v in x[1]["bo"]["u"].values())]
     W20, L20 = g20(W_), g20(L_)
     avg = lambda bos, f: round(sum(f(bo) for bo in bos) / len(bos), 1) if bos else None
     land = lambda bo, i, c=None: sum(v[i] for n, v in bo["u"].items() if (unit_class(n) == c if c else unit_class(n) in LAND4))
-    ut = defaultdict(lambda: [0, 0])
-    for bos, j in ((W20, 0), (L20, 1)):
-        for bo in bos:
-            for n, v in bo["u"].items():
-                if unit_class(n) in LAND4:
-                    ut[n][j] += v[5]
     u20 = {"nW": len(W20), "nL": len(L20),
            "cls": {c: [avg(W20, lambda bo: land(bo, 5, c)), avg(L20, lambda bo: land(bo, 5, c))] for c in LAND4},
            "curve": {"t": [8, 10, 15, 20], "win": [avg(W20, lambda bo: land(bo, i)) for i in (0, 1, 2, 5)],
-                     "loss": [avg(L20, lambda bo: land(bo, i)) for i in (0, 1, 2, 5)]},
-           "top": sorted([[n, unit_class(n), round(w / max(1, len(W20)), 1), round(l / max(1, len(L20)), 1)] for n, (w, l) in ut.items()],
-                         key=lambda r: -(r[2] * len(W20) + r[3] * len(L20)))[:10]}
+                     "loss": [avg(L20, lambda bo: land(bo, i)) for i in (0, 1, 2, 5)]}}
     details["openings"][name] = {"n": len(a), "nW": len(W_), "nL": len(L_), "rows": rows, "other": other, "lm": lms, "mix": mix, "units": units, "u20": u20}
 
 # enemy armies: what the teams that beat us build
