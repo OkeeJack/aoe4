@@ -327,13 +327,13 @@ details.games{margin-top:14px}details.games summary{cursor:pointer;color:var(--m
 .bo summary{cursor:pointer;font-size:14px;list-style-position:outside}
 .bo-t{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
 .bo-t th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:4px 8px;border-bottom:1px solid var(--line)}
-.bo-t td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.bo-t td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .bo-t td.n{font-variant-numeric:tabular-nums;white-space:nowrap;width:1%}
 .bo-t td:last-child{color:var(--mute)}
 .bo-t tr.gap td{background:color-mix(in srgb,var(--bad) 8%,transparent)}
 .bo-t tr.gap td:last-child{color:var(--bad)}
 .bo-t td.c{text-align:center;width:1%;padding:4px 3px}
-.bo-t .chip{display:inline-block;min-width:38px;padding:3px 5px;border-radius:6px;font-size:12px;font-variant-numeric:tabular-nums;text-align:center;color:var(--ink)}
+.bo-t .chip{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:color-mix(in srgb,var(--ink) 4%,transparent);font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink)}
 .bo-t tr.age td{background:color-mix(in srgb,#c9a24a 14%,transparent);border-left:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--ink)}
 .bo-t tr.age td:first-child{box-shadow:inset 3px 0 0 #c9a24a}
 .bo-t tr.age td:last-child{text-transform:none;letter-spacing:0;font-weight:400;font-size:14px}
@@ -743,7 +743,6 @@ function focusCards(name){
 function buildGuide(t){
  const b=t.build,f=v=>fmtMet(t.k,v),R=[],mm=v=>mmss(Math.round(v));
  const cmp=(tg,tb)=>{if(tb==null)return ['—',0];const d=tb-tg;return Math.abs(d)<15?['About the same',0]:d>0?[`${mm(d)} later`,d>=20?1:0]:[`${mm(-d)} sooner`,0]};
- b.vil.forEach(([n,tg,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`${n} villagers`,o,g])});
  (b.bd||[]).filter(r=>r[1]>5).forEach(([n,tg,cg,cb,tb])=>{const [o,g]=cmp(tg,tb);R.push([tg,`First ${bldN(n)}${cg>=2?` <small class="mute">(${Math.round(cg)} by 10:00${Math.round(cb)!==Math.round(cg)?`; ${Math.round(cb)} in your other games`:''})</small>`:''}`,o,g])});
  if(b.feudal[0]!=null){const [o,g]=cmp(b.feudal[0],b.feudal[1]);R.push([b.feudal[0],`Feudal Age${b.feudal[2]?` <span class="lm">· ${esc(lmN(b.feudal[2]))}</span>`:''}`,o,g,'age'])}
  if(b.army[1]!=null){const [o,g]=cmp(b.army[1],b.army[2]);R.push([b.army[1],`First army unit${b.army[0]?` · usually ${esc(unitN(b.army[0]))}`:''} <small class="mute">(${Math.round(b.army[3])} units by 10:00${Math.round(b.army[4])!==Math.round(b.army[3])?`; ${Math.round(b.army[4])} in your other games`:''})</small>`,o,g])}
@@ -756,7 +755,7 @@ function buildGuide(t){
  const cols=t=>{if(!C)return '';const v=lerp(C.vil,t),rr=RES.map(([k])=>Math.max(0,lerp(C[k],t)||0)),tot=rr.reduce((a,x)=>a+x,0);
   // estimated villagers on each resource: villagers x that resource's share of gathering, rounded so the three add up to the total
   const nv=v==null?null:Math.round(v),sh=rr.map(x=>tot>0?x/tot:null),est=nv==null||tot<=0?null:(()=>{const raw=sh.map(x=>x*nv),e=raw.map(Math.floor);let left=nv-e.reduce((a,x)=>a+x,0);raw.map((x,i)=>[x-e[i],i]).sort((a,z)=>z[0]-a[0]).forEach(([,i])=>{if(left>0){e[i]++;left--}});return e})();
-  return `<td class="n mute">${nv==null?'—':nv}</td>`+RES.map(([k,l,c],i)=>`<td class="c">${est==null?'<span class="mute">—</span>':`<span class="chip" title="${l}: about ${est[i]} villagers (${Math.round(100*sh[i])}% of gathering)" style="background:color-mix(in srgb,${c} ${Math.round(15+70*sh[i])}%,transparent)">${est[i]}</span>`}</td>`).join('')};
+  return `<td class="n mute">${nv==null?'—':nv}</td>`+RES.map(([k,l,c],i)=>`<td class="c">${est==null?'<span class="mute">—</span>':`<span class="chip" title="${l}: about ${est[i]} villagers (${Math.round(100*sh[i])}% of gathering)">${est[i]}</span>`}</td>`).join('')};
  const ncol=C?4:0;
  const civTxt=b.civ?` ${esc(civ(b.civ))}`:'',lvl=b.lvl==='target'?'the target':`your level in wins (${esc(f(b.thr))})`;
  const cov=!b.up?`<p class="note">Upgrade and building timings fill in once the nightly refresh has re-read your games${b.cov?` (${b.cov[0]} of ${b.cov[1]} so far)`:''}.</p>`:b.cov&&b.cov[0]<b.cov[1]?`<p class="note">Upgrades and buildings from ${b.cov[0]} of ${b.cov[1]} games so far; the rest fill in over the next nightly refreshes.</p>`:'';
