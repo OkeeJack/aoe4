@@ -268,6 +268,19 @@ td.lo{color:var(--mute)}
 .sw{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:0 0 14px}
 .sw.up{border-left-color:var(--ok)}.sw.dn{border-left-color:var(--bad)}
 .sw b{display:block}.sw p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.brw{display:grid;grid-template-columns:minmax(90px,130px) minmax(0,1fr) 112px;align-items:center;column-gap:12px;min-height:30px;font-size:14px}
+.brw .bv{white-space:nowrap;font-size:13px;text-align:right}
+.btk{position:relative;height:16px}
+.btk::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:var(--line)}
+.bsg{position:absolute;top:7px;height:2px;background:var(--mute);opacity:.5}.bsg.up{background:var(--ok);opacity:1}.bsg.dn{background:var(--bad);opacity:1}
+.btk i{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%}
+.btk i.bw,.bkey i.bw{width:11px;height:11px;background:var(--ok);border:2px solid var(--panel)}
+.btk i.bl,.bkey i.bl{width:9px;height:9px;border:2px solid var(--mute);background:var(--panel)}
+.bax{min-height:18px}.bax .btk::before{display:none}.bax .btk span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--mute)}
+.bbr{display:flex;flex-direction:column;gap:3px}.bbr i{display:block;height:7px;border-radius:2px;min-width:1px}
+.bbr i.bw{background:var(--ok)}.bbr i.bl{background:var(--mute);opacity:.45}
+@media(max-width:600px){.bax .btk span:nth-child(even){display:none}.brw{grid-template-columns:minmax(80px,120px) minmax(0,1fr) 104px}}
+.bkey{display:flex;gap:14px;margin:0 0 6px;font-size:12px}.bkey span{display:inline-flex;align-items:center;gap:5px}.bkey i{display:inline-block;border-radius:50%}
 .fc-why{margin:10px 0 0;font-size:14px}.fc-why p{margin:2px 0}
 .swmk{display:grid;grid-template-columns:52px minmax(120px,240px) auto;align-items:center;column-gap:10px;row-gap:1px;margin:8px 0 6px;font-size:12px}
 .swmk .lb{color:var(--mute)}
@@ -815,23 +828,32 @@ function pvBuildings(p){
  const b=DT&&DT.buildings&&DT.buildings[p];
  if(!b){$('pvBld').innerHTML='';$('pvBldNote').textContent=BLDWAIT;return}
  const r=lab=>bRows(b).find(x=>x[1]===lab||x[1]===lab.replace('centers','centres'));   // older data spells it centres
- // one line: label, then wins vs losses; green or red when wins and losses differ (for times, earlier in wins is green)
- const line=(lab,w,l,fmt,c)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:14px"><span>${esc(lab)}</span><span class="num"><b class="${c}">${fmt(w)}</b> <span class="mute">vs ${fmt(l)}</span></span></div>`;
  const pc=v=>v==null?'—':Math.round(v)+'%',av=v=>v==null?'—':v.toFixed(1);
- const pct=lab=>{const x=r(lab);return x?line({'Extra town centers':'Extra Town Center','Markets':'Market','Docks':'Dock','Blacksmiths':'Blacksmith','Universities':'University','Religious buildings':'Religious building'}[lab]||lab,x[4],x[5],pc,bDiff(x[4],x[5])):''};
- const cnt=lab=>{const x=r(lab);return x?line(lab,x[2],x[3],av,bDiff(x[2],x[3])):''};
- const tm=([n,w,l])=>{const c=w!=null&&l!=null&&Math.abs(w-l)>=15?(w<l?'up':'dn'):'';return line(bldN(n),w,l,mmss,c)};
- const opt=(fn,l)=>{const x=r(l);return x&&Math.max(x[4],x[5])>=10?fn(l):''};   // rarer buildings only when built in 10%+ of wins or losses
- // win rate with and without an extra town center by 15 minutes
- const [nw,ww,nn,wn]=b.tc||[0,0,0,0],wr=(w,n)=>n?Math.round(100*w/n)+'%':'—';
- const tcWin=nw>=5&&nn>=5?`<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:14px"><span class="mute">Win rate with one · without</span><span class="num"><b class="${bDiff(ww/nw,wn/nn)}">${wr(ww,nw)}</b> <span class="mute">vs ${wr(wn,nn)} (${nw} · ${nn} games)</span></span></div>`:'';
- const block=(t,sub,html)=>`<div><h4 class="h4" style="margin:0 0 4px">${t} <span class="mute" style="font-weight:400;font-size:13px">${sub}</span></h4>${html||'<p class="mute" style="margin:0;font-size:14px">None built by 15 minutes.</p>'}</div>`;
+ const NM={'Extra town centers':'Extra Town Center','Markets':'Market','Docks':'Dock','Blacksmiths':'Blacksmith','Universities':'University','Religious buildings':'Religious building'};
+ const vals=(w,l,fmt,c)=>`<span class="bv num"><b class="${c}">${fmt(w)}</b> <span class="mute">vs ${fmt(l)}</span></span>`;
+ // build order: wins (filled dot) and losses (open circle) on one clock; the line between is green when wins are 15s+ earlier, red when later
+ const ord=(b.order||[]).filter(([,w,l])=>w!=null||l!=null),ts=ord.flatMap(([,w,l])=>[w,l]).filter(v=>v!=null);
+ let tl='<p class="mute" style="margin:0;font-size:14px">None built by 15 minutes.</p>';
+ if(ord.length){const t0=Math.floor(Math.min(...ts)/60)*60,t1=Math.max(t0+120,Math.ceil(Math.max(...ts)/60)*60),x=t=>(100*(t-t0)/(t1-t0)).toFixed(1)+'%',stp=(t1-t0)/60>6?120:60;
+  const tk=[];for(let t=t0;t<=t1;t+=stp)tk.push(t);
+  tl=ord.map(([n,w,l])=>{const c=w!=null&&l!=null&&Math.abs(w-l)>=15?(w<l?'up':'dn'):'',lo=Math.min(w??l,l??w),hi=Math.max(w??l,l??w);
+   return `<div class="brw"><span>${esc(bldN(n))}</span><span class="btk"><span class="bsg ${c}" style="left:${x(lo)};width:calc(${x(hi)} - ${x(lo)})"></span>${l!=null?`<i class="bl" style="left:${x(l)}"></i>`:''}${w!=null?`<i class="bw" style="left:${x(w)}"></i>`:''}</span>${vals(w,l,v=>v==null?'—':mmss(v),c)}</div>`}).join('')+
+   `<div class="brw bax"><span></span><span class="btk">${tk.map(t=>`<span style="left:${x(t)}">${mmss(t)}</span>`).join('')}</span><span></span></div>`}
+ // paired bars: wins on top, losses below, on one scale per block
+ const bars=(items,fmt,max)=>items.map(([lab,w,l])=>{const c=bDiff(w,l),wd=v=>(100*Math.max(0,v||0)/max).toFixed(1)+'%';return `<div class="brw"><span>${esc(lab)}</span><span class="bbr"><i class="bw" style="width:${wd(w)}"></i><i class="bl" style="width:${wd(l)}"></i></span>${vals(w,l,fmt,c)}</div>`}).join('');
+ const rr=lab=>{const x=r(lab);return x||null},show=lab=>{const x=r(lab);return x&&Math.max(x[4],x[5])>=10};   // rarer buildings only when built in 10%+ of wins or losses
+ const share=['Extra town centers','Markets','Blacksmiths','Docks','Universities','Religious buildings'].filter((l,i)=>i<3?rr(l):show(l)).map(l=>{const x=r(l);return [NM[l]||l,x[4],x[5]]});
+ const cntL=['Military production','Barracks','Archery ranges','Stables','Siege workshops'].filter((l,i)=>i<1?rr(l):show(l)).map(l=>{const x=r(l);return [l,x[2],x[3]]});
+ const cmax=Math.max(1,...cntL.flatMap(x=>[x[1]||0,x[2]||0]))*1.05;
+ const [nw,ww,nn,wn]=b.tc||[0,0,0,0];
+ const tcTxt=nw>=5&&nn>=5?`<p class="note" style="margin:6px 0 0">With an extra Town Center by 15 minutes you win ${Math.round(100*ww/nw)}% of ${nw} games; without, ${Math.round(100*wn/nn)}% of ${nn}.</p>`:'';
+ const head=(t,sub)=>`<h4 class="h4" style="margin:0 0 6px">${t} <span class="mute" style="font-weight:400;font-size:13px">${sub}</span></h4>`;
+ const key=`<p class="bkey mute"><span><i class="bw"></i>wins</span><span><i class="bl"></i>losses</span></p>`;
  $('pvBld').innerHTML=
-  block('Build order','first one up · wins vs losses',(b.order||[]).map(tm).join(''))+
-  block('Economy','share of games built · wins vs losses',pct('Extra town centers')+tcWin+pct('Markets')+opt(pct,'Docks'))+
-  block('Production','average built · wins vs losses',cnt('Military production')+['Barracks','Archery ranges','Stables','Siege workshops'].map(l=>opt(cnt,l)).join(''))+
-  block('Military','share of games built · wins vs losses',pct('Blacksmiths')+opt(pct,'Universities')+opt(pct,'Religious buildings'));
- $('pvBldNote').textContent=`By 15 minutes, in games longer than 15 minutes (${b.nW} wins, ${b.nL} losses). Build order lists buildings up by 15 minutes in at least 40% of wins or losses, with the median time the first one finished (for the extra town center, the second town center). Win rate with one · without compares games with and without an extra town center by 15 minutes. Green means more or earlier in wins; red means fewer or later in wins. Camps, mills and farms are left out.`;
+  `<div>${head('Build order','first one up')}${key}${tl}</div>`+
+  `<div>${head('How often built','share of games')}${share.length?bars(share,pc,100):'<p class="mute" style="margin:0;font-size:14px">None built by 15 minutes.</p>'}${tcTxt}
+   <div style="margin-top:14px">${head('How many built','average per game')}${cntL.length?bars(cntL,av,cmax):'<p class="mute" style="margin:0;font-size:14px">None built by 15 minutes.</p>'}</div></div>`;
+ $('pvBldNote').textContent=`By 15 minutes, in games longer than 15 minutes (${b.nW} wins, ${b.nL} losses). Green means earlier or more in wins, red later or fewer; the extra Town Center time is when the second one finished. Camps, Mills and farms are left out.`;
 }
 // army build-up for all three players: average land units made by 8/10/15/20 min, wins and losses together
 function buildUp(){
