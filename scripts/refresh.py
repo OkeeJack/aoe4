@@ -172,7 +172,7 @@ for name in NAMES:
     }
 
 lineups = agg(games, lambda r: "+".join(sorted(r["mem"])))
-summary = {"pulled_at": now.astimezone(TZ).strftime("%Y-%m-%d"), "profiles": profiles, "players": players,
+summary = {"pulled_at": now.astimezone(TZ).strftime("%Y-%m-%d"), "pulled_ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "profiles": profiles, "players": players,
            "squad": {"uniqueGames": len(games), "lineups": [l for l in lineups if l[1] >= 10], "h2h": 0, "duoCivPairs": []}}
 # game length by month: average minutes in wins and in losses, per team size (a month needs 3+ games of that result)
 _len = defaultdict(lambda: ([], []))

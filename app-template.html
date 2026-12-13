@@ -936,7 +936,9 @@ function deep(){
 
 // ---------- data-driven text
 function fill(D,A){
- $('pulled').textContent=D.pulled_at;
+ // exact pull time in the visitor's own time zone; older data only has the date
+ let pt=D.pulled_at;try{if(D.pulled_ts)pt=new Date(D.pulled_ts).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}catch(e){}
+ $('pulled').textContent=pt;
  const agg=(k)=>{let n=0,w=0;['chew','Rosemite','jMulla'].forEach(p=>{const r=D.players[p].diff.find(x=>x[0]===k);if(r){n+=r[1];w+=r[2]}});return f1(pct(w,n))};
 
 
