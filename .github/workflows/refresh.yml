@@ -35,5 +35,13 @@ jobs:
             echo "No changes"
           else
             git commit -m "Refresh data $(date -u +%Y-%m-%d)"
-            git push
+            # Someone may have pushed to main while the refresh ran: replay the
+            # data commit on top of it (fresh data wins any data/ conflict).
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push && exit 0
+              git rebase --abort 2>/dev/null || true
+              sleep $((i * 10))
+            done
+            echo "Push failed after 3 attempts" >&2
+            exit 1
           fi
