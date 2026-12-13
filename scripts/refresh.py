@@ -380,7 +380,7 @@ analysis["model"] = model
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
 RES_KEYS = ("food", "wood", "gold")
-CACHE_V = 8          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings, v8: squad per-resource gather curves)
+CACHE_V = 9          # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings, v8: squad per-resource gather curves, v9: units made by 20 min)
 DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
@@ -420,7 +420,7 @@ SKIP_BLD = re.compile(r"(house|palisade|wall|gate|tower|outpost|farm_enclosure|k
 
 
 def reduce_bo(p, ages=(), full=False):
-    """Build order reduced to {unit: [made by 8 min, by 10, by 15, total, first time]} and landmarks [[age, name, time]].
+    """Build order reduced to {unit: [made by 8 min, by 10, by 15, total, first time, by 20]} and landmarks [[age, name, time]].
     Landmark icons don't name the age reliably, so a landmark finished within 20 s of an age-up is that age's
     landmark (1 Feudal, 2 Castle, 3 Imperial); any other landmark gets age 0."""
     units, lms, ups, bld = {}, [], {}, {}
@@ -450,8 +450,8 @@ def reduce_bo(p, ages=(), full=False):
             ts = sorted((b.get("finished") or []) + (b.get("constructed") or []))
             if not ts:
                 continue
-            u = units.setdefault(n, [0, 0, 0, 0, None])
-            for i, lim in enumerate((480, 600, 900)):
+            u = units.setdefault(n, [0, 0, 0, 0, None, 0])
+            for i, lim in ((0, 480), (1, 600), (2, 900), (5, 1200)):
                 u[i] += sum(1 for x in ts if x <= lim)
             u[3] += len(ts)
             u[4] = ts[0] if u[4] is None else min(u[4], ts[0])
@@ -1020,6 +1020,7 @@ def shares(m):
 
 
 MIN_OPEN = 5
+LAND4 = ("Infantry", "Ranged", "Cavalry", "Siege")
 details["openings"] = {}
 for name in NAMES:
     a = [x for x in summ[name] if x[1].get("bo")]
@@ -1055,7 +1056,24 @@ for name in NAMES:
     units = sorted([[n, unit_class(n), round(v[0] / max(1, len(W_)), 1), round(v[1] / max(1, len(L_)), 1),
                      round(100 * v[2] / max(1, len(W_))), round(100 * v[3] / max(1, len(L_)))] for n, v in tot.items()],
                    key=lambda r: -(r[2] * len(W_) + r[3] * len(L_)))[:12]
-    details["openings"][name] = {"n": len(a), "nW": len(W_), "nL": len(L_), "rows": rows, "other": other, "lm": lms, "mix": mix, "units": units}
+    # units made by 20 min, in games longer than 20 min (cache v9+ only): average per class, the build-up at 8/10/15/20 min, top units
+    g20 = lambda xs: [x[1]["bo"] for x in xs if (x[0]["dur"] or 0) > 1200 and all(len(v) >= 6 for v in x[1]["bo"]["u"].values())]
+    W20, L20 = g20(W_), g20(L_)
+    avg = lambda bos, f: round(sum(f(bo) for bo in bos) / len(bos), 1) if bos else None
+    land = lambda bo, i, c=None: sum(v[i] for n, v in bo["u"].items() if (unit_class(n) == c if c else unit_class(n) in LAND4))
+    ut = defaultdict(lambda: [0, 0])
+    for bos, j in ((W20, 0), (L20, 1)):
+        for bo in bos:
+            for n, v in bo["u"].items():
+                if unit_class(n) in LAND4:
+                    ut[n][j] += v[5]
+    u20 = {"nW": len(W20), "nL": len(L20),
+           "cls": {c: [avg(W20, lambda bo: land(bo, 5, c)), avg(L20, lambda bo: land(bo, 5, c))] for c in LAND4},
+           "curve": {"t": [8, 10, 15, 20], "win": [avg(W20, lambda bo: land(bo, i)) for i in (0, 1, 2, 5)],
+                     "loss": [avg(L20, lambda bo: land(bo, i)) for i in (0, 1, 2, 5)]},
+           "top": sorted([[n, unit_class(n), round(w / max(1, len(W20)), 1), round(l / max(1, len(L20)), 1)] for n, (w, l) in ut.items()],
+                         key=lambda r: -(r[2] * len(W20) + r[3] * len(L20)))[:10]}
+    details["openings"][name] = {"n": len(a), "nW": len(W_), "nL": len(L_), "rows": rows, "other": other, "lm": lms, "mix": mix, "units": units, "u20": u20}
 
 # enemy armies: what the teams that beat us build
 em = {"win": [], "loss": []}

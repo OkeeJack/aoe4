@@ -236,6 +236,11 @@ td.lo{color:var(--mute)}
 <div class="panel" id="aBody"><h3 class="h3">Your army mix by 15 minutes</h3><div class="legend" id="aKey"></div><div id="aMix"></div><p class="note" id="aMixNote"></p></div>
 <div class="panel"><h3 class="h3">Enemy army mix by 15 minutes</h3><div class="legend" id="eKey"></div><div id="eMix"></div><p class="note" id="eLead"></p></div>
 </div>
+<div class="grid2">
+<div class="panel"><h3 class="h3">Units made by 20 minutes</h3><div class="legend"><span><i class="dot" style="background:var(--ink)"></i>Wins</span><span><i class="dot" style="background:var(--ink);opacity:.35"></i>Losses</span></div><div id="uCls"></div><p class="note" id="uClsNote"></p></div>
+<div class="panel"><h3 class="h3">Army build-up</h3><div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Wins</span><span><i class="dot" style="background:var(--bad)"></i>Losses</span></div><div class="fig2" id="uCurve"></div><p class="note" id="uCurveNote"></p></div>
+</div>
+<div class="panel" style="margin-top:16px"><h3 class="h3">Top units by 20 minutes</h3><div class="scroll"><table><thead><tr><th>Unit</th><th>Class</th><th class="n">Wins</th><th class="n">Losses</th><th class="n">Gap</th></tr></thead><tbody id="uTop"></tbody></table></div><p class="note" id="uTopNote"></p></div>
 </section>
 
 <style>
@@ -790,10 +795,39 @@ function armies(){
   const mx=o.mix;$('aMix').innerHTML=`${mixRow('Wins',mx.win15)}${mixRow('Losses',mx.loss15)}`;
   $('aMixNote').textContent=`Share of land army units made, by class (navy and religious units left out), from games longer than 15 minutes (${mx.nW15} wins, ${mx.nL15} losses).`;
  }
+ units20(o&&o.u20);
  const E=DT&&DT.enemyMix;
  if(!E||!(E.nW+E.nL)){$('eLead').textContent='Fills in once game summaries with build orders are collected.';$('eMix').innerHTML='';return}
  $('eLead').textContent=`Share of the enemy team's land army units by class (navy and religious left out), from ${E.nW+E.nL} squad games with enemy build orders (${E.nW} wins, ${E.nL} losses).`;
  $('eMix').innerHTML=mixRow('You won',E.win15)+mixRow('You lost',E.loss15);
+}
+// average units made by 20 minutes: by class, build-up at 8/10/15/20 min, top units (games longer than 20 minutes)
+function units20(U){
+ const none=t=>{$('uCls').innerHTML=$('uTop').innerHTML='';$('uCurve').innerHTML=`<p class="empty">${t}</p>`;$('uClsNote').textContent=t;$('uCurveNote').textContent=$('uTopNote').textContent=''};
+ if(!U||!U.nW||!U.nL){none('Fills in once the nightly refresh has re-read game summaries with 20-minute unit counts.');return}
+ const f=v=>v==null?'—':v.toFixed(1),src=`${aP}'s games longer than 20 minutes (${U.nW} wins, ${U.nL} losses)`;
+ const mx=Math.max(1,...ARMYK.flatMap(c=>U.cls[c]||[0]));
+ const bar=(v,i,op)=>`<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:11px"><i style="display:block;height:100%;width:${(100*(v||0)/mx).toFixed(1)}%;background:var(--k${i});opacity:${op};border-radius:3px"></i></div><span class="num" style="min-width:3.2em;text-align:right;font-size:13px">${f(v)}</span></div>`;
+ $('uCls').innerHTML=ARMYK.map((c,i)=>{const [w,l]=U.cls[c]||[0,0];return `<div class="mixr" role="img" aria-label="${c}: ${f(w)} in wins, ${f(l)} in losses"><span>${c}</span><div style="display:grid;gap:3px">${bar(w,i,1)}${bar(l,i,.4)}</div></div>`}).join('');
+ const tw=ARMYK.reduce((a,c)=>a+((U.cls[c]||[0])[0]||0),0),tl=ARMYK.reduce((a,c)=>a+((U.cls[c]||[0,0])[1]||0),0);
+ $('uClsNote').textContent=`Average land army units made per game by 20 minutes (${f(tw)} in wins, ${f(tl)} in losses), from ${src}. Units made, not units alive. Navy and religious left out.`;
+ buildUp($('uCurve'),U.curve);
+ const C=U.curve,last=C.t.length-1;
+ $('uCurveNote').textContent=`Average land army units made so far at ${C.t.slice(0,-1).join(', ')} and ${C.t[last]} minutes, from ${src}.`;
+ $('uTop').innerHTML=U.top.map(([n,c,w,l])=>{const d=w-l;return `<tr><td>${esc(unitN(n))}</td><td class="mute">${esc(c)}</td><td class="n">${f(w)}</td><td class="n">${f(l)}</td><td class="n ${d>=.5?'up':d<=-.5?'dn':'mute'}">${(d>0?'+':'')+d.toFixed(1)}</td></tr>`}).join('');
+ $('uTopNote').textContent=`Average made per game by 20 minutes, from ${src}. Gap is wins minus losses. The ${U.top.length} land units ${aP} made most.`;
+}
+function buildUp(el,C){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:40,r:14,t:12,b:28};
+ const all=[...C.win,...C.loss].filter(v=>v!=null);if(!all.length){el.innerHTML='<p class="empty">Not enough games yet.</p>';return}
+ const t1=C.t[C.t.length-1],y1=Math.max(...all)*1.1,x=t=>M.l+t/t1*(W-M.l-M.r),y=v=>H-M.b-v/y1*(H-M.t-M.b);
+ const step=[5,10,20,25,50,100].find(st=>st>=y1/5)||200;let g='';
+ for(let v=0;v<=y1;v+=step)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ [0,...C.t].forEach(t=>g+=`<text x="${x(t)}" y="${H-8}" text-anchor="middle">${t} min</text>`);
+ [['Wins',C.win,'var(--ok)'],['Losses',C.loss,'var(--bad)']].forEach(([n,v,c])=>{const pts=[[0,0],...C.t.map((t,i)=>[t,v[i]])].filter(p=>p[1]!=null);
+  g+=`<path d="${pts.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="2.5"/>`+pts.slice(1).map(p=>`<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="3.5" fill="${c}"><title>${n} at ${p[0]} min: ${p[1].toFixed(1)} units</title></circle>`).join('')});
+ const lt=C.t.length-1,wv=C.win[lt],lv=C.loss[lt];[[wv,'var(--ok)',lv],[lv,'var(--bad)',wv]].forEach(([v,c,o],k)=>{if(v!=null)g+=`<text x="${x(t1)-8}" y="${y(v)+((o!=null&&(v<o||(v===o&&k)))?18:-9)}" text-anchor="end" style="font-weight:600;fill:${c}">${v.toFixed(0)}</text>`});
+ el.innerHTML=`<svg role="img" aria-label="Average land army units made by minute, wins and losses">${g}</svg>`;
 }
 // ---------- game detail
 const MET={feudal:['Feudal Age time','t',-1],castle:['Castle Age time','t',-1],imperial:['Imperial Age time','t',-1],v5:['Villagers at 5 min','n',1],v10:['Villagers at 10 min','n',1],v15:['Villagers at 15 min','n',1],v20:['Villagers at 20 min','n',1],r10:['Gather rate at 10 min','r',1],r15:['Gather rate at 15 min','r',1],g10:['Gathered by 10 min','k',1],g15:['Gathered by 15 min','k',1],m10:['Military score at 10 min','n',1],m15:['Military score at 15 min','n',1],apm:['Actions per minute','n',1],kd:['Unit kills per unit lost','d',1],vlost:['Villagers lost','n',-1],r20:['Gather rate at 20 min','r',1],m20:['Military score at 20 min','n',1]};
