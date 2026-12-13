@@ -380,7 +380,7 @@ analysis["model"] = model
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
 RES_KEYS = ("food", "wood", "gold")
-CACHE_V = 10         # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings, v8: squad per-resource gather curves, v9: units made by 20 min, v10: buildings by 15 min and second build time)
+CACHE_V = 11         # bump when reduce_player stores new fields; old entries are re-fetched (v4: build orders, v5: landmark ages, v6: army curve, v7: squad upgrades and buildings, v8: squad per-resource gather curves, v9: units made by 20 min, v10: buildings by 15 min and second build time, v11: second build time across all entries of a building)
 DEATH_MIN = 40       # villager deaths are bucketed by minute, last bucket = 40+
 cache_fn = os.path.join(ROOT, "data", "game_metrics.json")
 cache = json.load(open(cache_fn)) if os.path.exists(cache_fn) else {}
@@ -423,7 +423,7 @@ def reduce_bo(p, ages=(), full=False):
     """Build order reduced to {unit: [made by 8 min, by 10, by 15, total, first time, by 20]} and landmarks [[age, name, time]].
     Landmark icons don't name the age reliably, so a landmark finished within 20 s of an age-up is that age's
     landmark (1 Feudal, 2 Castle, 3 Imperial); any other landmark gets age 0."""
-    units, lms, ups, bld = {}, [], {}, {}
+    units, lms, ups, bld, bts = {}, [], {}, {}, {}
     for b in p.get("buildOrder") or []:
         icon = b.get("icon") or ""
         typ = (b.get("type") or "").lower()
@@ -442,8 +442,7 @@ def reduce_bo(p, ages=(), full=False):
                 for i, lim in ((0, 300), (1, 480), (2, 600), (4, 900)):
                     u[i] += sum(1 for x in ts if x <= lim)
                 u[3] = ts[0] if u[3] is None else min(u[3], ts[0])
-                if len(ts) > 1:
-                    u[5] = ts[1] if u[5] is None else min(u[5], ts[1])
+                bts.setdefault(n, []).extend(ts)   # one building can have several entries (e.g. the starting town centre)
             continue
         if b.get("type") == "Unit":
             n = unit_name(icon)
@@ -464,6 +463,9 @@ def reduce_bo(p, ages=(), full=False):
                 t = min(ts)
                 age = next((i + 1 for i, a in enumerate(ages) if a is not None and abs(a - t) <= 20), 0)
                 lms.append([age, CIV_SFX.sub("", m.group(1)), t])
+    for n, ts in bts.items():
+        ts.sort()
+        bld[n][5] = ts[1] if len(ts) > 1 else None
     out = {"u": units, "lm": sorted(lms, key=lambda x: x[2])}
     if full:
         out["up"], out["bd"] = ups, bld
