@@ -59,7 +59,7 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 </style>
 <header class="top">
 <div class="wrap">
-<h1><a href="#squad" style="color:inherit;text-decoration:none">AoE Moneyball</a></h1>
+<h1><a href="#squad/overview" style="color:inherit;text-decoration:none">AoE Moneyball</a></h1>
 <nav class="tabs" id="tabs" aria-label="Main">
 <a href="#squad" data-g="squad">Summary</a>
 <a href="#before" data-g="before">Before Game</a>
@@ -1051,21 +1051,22 @@ function fill(D,A){
 const GROUPS={summary:[['recent','Last 10 games'],['trend','Summary']],before:[['insights','Matchup Insights']],
  squad:[['deep','Deep dive'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
 const OLDH={insights:'before',planner:'before',predictor:'before',recent:'summary',detail:'summary',leaks:'summary',tilt:'summary',review:'summary',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
-const lastSub={};
+const lastSub={},DEF={squad:'overview'};                                          // Summary opens on Overview (home); other tabs on their first section
+const def=g=>DEF[g]||GROUPS[g][0][0];
 function route(){
- let [g,sub]=(location.hash||'#squad').slice(1).toLowerCase().split('/');
+ let [g,sub]=(location.hash||'#squad/overview').slice(1).toLowerCase().split('/');
  if(g==='review')g='summary';else if(OLDH[g]){sub=g;g=OLDH[g]}                       // old single-page links (#leaks, #chew...) keep working
  if(!GROUPS[g])g='squad';
  if(g==='summary'&&(sub==='detail'||sub==='tilt'))sub='recent';
  if(g==='squad'&&sub==='armies')sub='overview';                                    // openings and armies now sit under Overview
- if(!GROUPS[g].some(x=>x[0]===sub))sub=lastSub[g]||GROUPS[g][0][0];
+ if(!GROUPS[g].some(x=>x[0]===sub))sub=lastSub[g]||def(g);
  document.querySelector('.subbar').hidden=GROUPS[g].length<2;
  lastSub[g]=sub;
  const isP=g==='players',v=isP?'player':sub;
  ['insights','overview','player','recent','trend','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
  $('v-armies').hidden=v!=='overview';$('v-armies').style.paddingTop=v==='overview'?'0':'';
  $('v-last').hidden=g!=='summary'||v==='trend';           // player cards and last session stay off the Summary sub tab
- document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||def(gg));gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
  if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='trend')recentTrend();if(v==='deep')deep();if(v==='insights')insights();
 }
