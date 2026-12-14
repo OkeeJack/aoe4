@@ -1064,7 +1064,7 @@ function route(){
  const isP=g==='players',v=isP?'player':sub;
  ['insights','overview','player','recent','trend','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
  $('v-armies').hidden=v!=='overview';$('v-armies').style.paddingTop=v==='overview'?'0':'';
- $('v-last').hidden=g!=='summary';
+ $('v-last').hidden=g!=='summary'||v==='trend';           // player cards and last session stay off the Summary sub tab
  document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
  if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='trend')recentTrend();if(v==='deep')deep();if(v==='insights')insights();
