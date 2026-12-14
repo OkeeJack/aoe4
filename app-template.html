@@ -438,6 +438,12 @@ table.g3{max-width:640px}
 <h2 style="font-size:clamp(26px,3.4vw,36px)">Last 10 games</h2>
 <p class="lead" id="rLead"></p>
 <div class="cols" id="rPat" style="margin:6px 0 22px"></div>
+<div id="rGames"></div>
+</section>
+
+<section class="view wrap" id="v-trend" hidden>
+<h2 style="font-size:clamp(26px,3.4vw,36px)">Last 10 summary</h2>
+<p class="lead" id="tLead"></p>
 <div class="panel" id="rTrend" hidden><div class="hd"><h3 class="h3" style="margin:0">Gather rate by resource: last 10 vs usual</h3><div class="legend rleg" style="margin:0"></div></div>
 <div class="grid2" style="margin-top:12px">
 <div><h4 class="h4" style="margin:0 0 4px">Total</h4><div class="fig2" id="rResTotal"></div></div>
@@ -445,7 +451,7 @@ table.g3{max-width:640px}
 <div><h4 class="h4" style="margin:0 0 4px">Wood</h4><div class="fig2" id="rResWood"></div></div>
 <div><h4 class="h4" style="margin:0 0 4px">Gold</h4><div class="fig2" id="rResGold"></div></div>
 </div><p class="note" id="rResNote"></p></div>
-<div class="panel sec" id="rGbg" hidden style="margin-bottom:22px"><div class="hd"><h3 class="h3" style="margin:0">Game by game</h3><div class="legend rleg" style="margin:0"></div></div>
+<div class="panel sec" id="rGbg" hidden><div class="hd"><h3 class="h3" style="margin:0">Game by game</h3><div class="legend rleg" style="margin:0"></div></div>
 <p class="note" style="margin:0 0 12px" id="rGbgNote"></p>
 <div class="minis">
 <div><h4>Gather rate at 15 min</h4><div class="gmini" data-k="r15"></div></div>
@@ -455,7 +461,6 @@ table.g3{max-width:640px}
 <div><h4>Army kill/death ratio</h4><div class="gmini" data-k="kd"></div></div>
 <div><h4>Feudal Age time <small>lower is better</small></h4><div class="gmini" data-k="feudal"></div></div>
 </div></div>
-<div id="rGames"></div>
 </section>
 
 <style>
@@ -760,7 +765,9 @@ function gmini(el,games,ser,fmt){
 }
 function recentTrend(){
  const T=DT&&DT.recentTrend,ps=T&&T.m?P.filter(p=>T.m[p]):[];
- $('rTrend').hidden=$('rGbg').hidden=!ps.length;if(!ps.length)return;
+ $('rTrend').hidden=$('rGbg').hidden=!ps.length;
+ if(!ps.length){$('tLead').textContent='Fills in after the next refresh.';return}
+ const w=T.games.filter(g=>g.win).length;$('tLead').innerHTML=`<b>${w}–${T.games.length-w}</b> over the last ${T.games.length} games. How each of you is trending in them, against your usual.`;
  const leg=ps.map(p=>`<span><i class="dot" style="background:${COL[p]}"></i>${esc(p)}</span>`).join('');
  document.querySelectorAll('.rleg').forEach(el=>el.innerHTML=leg+'<span><i class="ln"></i>Last 10</span><span><i class="ln d"></i>Usual</span>');
  // gather curves: players with 2+ of the last 10 that have the per-resource breakdown
@@ -777,7 +784,6 @@ function recentTrend(){
 }
 function recent(){
  const G=(DT&&DT.recent)||[],TK=Object.keys(DT.threeLabels||{});
- recentTrend();
  if(!G.length){$('rLead').textContent='Fills in after the next refresh.';$('rPat').innerHTML=$('rGames').innerHTML='';return}
  const w=G.filter(g=>g.win).length,tOf=g=>g.three['15']?'15':g.three['10']?'10':null;
  const scored=G.filter(g=>tOf(g)),allHit=scored.filter(g=>TK.every(k=>(g.three[tOf(g)][k]||[])[2]));
@@ -1042,7 +1048,7 @@ function fill(D,A){
 }
 
 // ---------- routing: four tabs by when you use them, each with sections
-const GROUPS={summary:[['recent','Last 10 games']],before:[['insights','Matchup Insights']],
+const GROUPS={summary:[['recent','Last 10 games'],['trend','Summary']],before:[['insights','Matchup Insights']],
  squad:[['deep','Deep dive'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
 const OLDH={insights:'before',planner:'before',predictor:'before',recent:'summary',detail:'summary',leaks:'summary',tilt:'summary',review:'summary',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
 const lastSub={};
@@ -1056,12 +1062,12 @@ function route(){
  document.querySelector('.subbar').hidden=GROUPS[g].length<2;
  lastSub[g]=sub;
  const isP=g==='players',v=isP?'player':sub;
- ['insights','overview','player','recent','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
+ ['insights','overview','player','recent','trend','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
  $('v-armies').hidden=v!=='overview';$('v-armies').style.paddingTop=v==='overview'?'0':'';
  $('v-last').hidden=g!=='summary';
  document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||GROUPS[gg][0][0]);gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
- if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='deep')deep();if(v==='insights')insights();
+ if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='trend')recentTrend();if(v==='deep')deep();if(v==='insights')insights();
 }
 window.addEventListener('hashchange',route);
 route();
