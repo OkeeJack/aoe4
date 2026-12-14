@@ -1534,6 +1534,45 @@ for r in sorted(games, key=lambda r: r["t"])[-10:][::-1]:
     recent.append(g)
 details["recent"] = recent
 
+# ---------------------------------------------------------------- last 10 games: what's trending
+# For the Summary tab's trend charts: each player's value of the head-to-head stats in each of the
+# last 10 games (oldest first), their usual (median of their earlier games with a summary), and
+# per-resource gather curves over their last-10 games against their earlier games.
+last_ids = [g["id"] for g in recent][::-1]
+last_set = set(last_ids)
+trend = {"games": [{"id": g["id"], "date": g["date"], "t": g["t"], "map": g["map"], "size": g["size"], "win": g["win"], "sum": g["sum"]} for g in recent[::-1]],
+         "m": {}, "usual": {}, "nUsual": {}, "res": {}, "resUsual": {}, "nRes": {}, "nResUsual": {}}
+
+
+def res_curves(ps):
+    out = {r: [med([p["rr"][r][m] for p in ps]) for m in range(CURVE_MIN + 1)] for r in RES_KEYS}
+    out["total"] = [med([tot_([p["rr"][r][m] for r in RES_KEYS]) for p in ps]) for m in range(CURVE_MIN + 1)]
+    return out
+
+
+for name in NAMES:
+    pid = str(ID_BY[name])
+    vals = {k: [] for k in OT_KEYS}
+    for gid in last_ids:
+        c = cache.get(str(gid))
+        me = (c.get("p") or {}).get(pid) if c and not c.get("missing") else None
+        for k in OT_KEYS:
+            vals[k].append(me["m"][IDX[k]] if me else None)
+    if not any(v is not None for k in OT_KEYS for v in vals[k]):
+        continue
+    earlier = [x[1] for x in summ[name] if x[0]["id"] not in last_set]
+    trend["m"][name] = vals
+    trend["usual"][name] = {k: med([m["m"][IDX[k]] for m in earlier]) for k in OT_KEYS}
+    trend["nUsual"][name] = len(earlier)
+    now_r = [x[1] for x in summ[name] if x[0]["id"] in last_set and "rr" in x[1]]
+    then_r = [m for m in earlier if "rr" in m]
+    trend["nRes"][name], trend["nResUsual"][name] = len(now_r), len(then_r)
+    if now_r:
+        trend["res"][name] = res_curves(now_r)
+    if then_r:
+        trend["resUsual"][name] = res_curves(then_r)
+details["recentTrend"] = trend
+
 # ---------------------------------------------------------------- since your last session
 last = list(by_sess.values())[-1] if by_sess else []
 if last:

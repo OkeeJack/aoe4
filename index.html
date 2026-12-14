@@ -438,6 +438,23 @@ table.g3{max-width:640px}
 <h2 style="font-size:clamp(26px,3.4vw,36px)">Last 10 games</h2>
 <p class="lead" id="rLead"></p>
 <div class="cols" id="rPat" style="margin:6px 0 22px"></div>
+<div class="panel" id="rTrend" hidden><div class="hd"><h3 class="h3" style="margin:0">Gather rate by resource: last 10 vs usual</h3><div class="legend rleg" style="margin:0"></div></div>
+<div class="grid2" style="margin-top:12px">
+<div><h4 class="h4" style="margin:0 0 4px">Total</h4><div class="fig2" id="rResTotal"></div></div>
+<div><h4 class="h4" style="margin:0 0 4px">Food</h4><div class="fig2" id="rResFood"></div></div>
+<div><h4 class="h4" style="margin:0 0 4px">Wood</h4><div class="fig2" id="rResWood"></div></div>
+<div><h4 class="h4" style="margin:0 0 4px">Gold</h4><div class="fig2" id="rResGold"></div></div>
+</div><p class="note" id="rResNote"></p></div>
+<div class="panel sec" id="rGbg" hidden style="margin-bottom:22px"><div class="hd"><h3 class="h3" style="margin:0">Game by game</h3><div class="legend rleg" style="margin:0"></div></div>
+<p class="note" style="margin:0 0 12px" id="rGbgNote"></p>
+<div class="minis">
+<div><h4>Gather rate at 15 min</h4><div class="gmini" data-k="r15"></div></div>
+<div><h4>Villagers at 15 min</h4><div class="gmini" data-k="v15"></div></div>
+<div><h4>Enemy units killed</h4><div class="gmini" data-k="kills"></div></div>
+<div><h4>Villagers lost <small>lower is better</small></h4><div class="gmini" data-k="vlost"></div></div>
+<div><h4>Army kill/death ratio</h4><div class="gmini" data-k="kd"></div></div>
+<div><h4>Feudal Age time <small>lower is better</small></h4><div class="gmini" data-k="feudal"></div></div>
+</div></div>
 <div id="rGames"></div>
 </section>
 
@@ -450,6 +467,11 @@ table.g3{max-width:640px}
 .mini{position:relative;height:170px}
 .mini svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .mini text{font:12px Inter,sans-serif;fill:var(--mute)}
+.gmini{position:relative;height:170px}
+.gmini svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gmini text{font:12px Inter,sans-serif;fill:var(--mute)}
+.gmini text.w{fill:var(--ok);font-weight:700}.gmini text.l{fill:var(--bad);font-weight:700}
+.legend .ln{display:inline-block;width:16px;border-top:2.5px solid var(--mute)}.legend .ln.d{border-top-style:dashed;border-top-width:2px}
 </style>
 <section class="view wrap" id="v-deep" hidden>
 <h2 style="font-size:clamp(26px,3.4vw,36px)" id="qHead">Squad deep dive</h2>
@@ -715,8 +737,47 @@ const R3L={gather:'Gather lead',trade:'Villager trade',army:'Army lead',vil:'Vil
 const s3=(k,v)=>v==null?'—':(v>0?'+':v<0?'−':'')+(k==='trade'||k==='vil'?(Math.round(Math.abs(v)*10)/10):Math.round(Math.abs(v)));
 const statTxt=(k,v,ref)=>`${MET[k][0]} ${fmtMet(k,v)} <span class="mute">(wins ${fmtMet(k,ref)})</span>`;
 const dayTxt=(d,t)=>{const [y,m,dd]=d.split('-').map(Number),hh=+t.slice(0,2);return new Date(y,m-1,dd).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+', '+((hh%12)||12)+':'+t.slice(3)+(hh<12?'am':'pm')};
+// trend charts for the last 10: gather curves against each player's usual, and each stat game by game
+const TRF={r15:v=>Math.round(v)+'',v15:v=>Math.round(v)+'',kills:v=>Math.round(v)+'',vlost:v=>Math.round(v)+'',kd:v=>(+v).toFixed(2),feudal:v=>mmss(v)};
+function gmini(el,games,ser,fmt){
+ const W=el.clientWidth,H=el.clientHeight;if(!W)return;const M={l:44,r:10,t:8,b:22};
+ const all=ser.flatMap(s=>[...s.v,s.u].filter(v=>v!=null));if(all.length<2){el.innerHTML='<p class="empty">Not enough games with a summary.</p>';return}
+ let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.12||Math.abs(hi)*.1||1;lo-=pad;hi+=pad;
+ const n=Math.max(1,games.length-1),x=i=>M.l+i/n*(W-M.l-M.r),y=v=>H-M.b-(v-lo)/(hi-lo)*(H-M.t-M.b);
+ let g='';[lo+pad,(lo+hi)/2,hi-pad].forEach(v=>g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-5}" y="${y(v)+4}" text-anchor="end">${esc(fmt(v))}</text>`);
+ games.forEach((gm,i)=>g+=`<text class="${gm.win?'w':'l'}" x="${x(i)}" y="${H-5}" text-anchor="middle">${gm.win?'W':'L'}</text>`);
+ ser.forEach(s=>{if(s.u!=null)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(s.u).toFixed(1)}" y2="${y(s.u).toFixed(1)}" stroke="${s.c}" stroke-width="1.6" stroke-dasharray="5 4" stroke-opacity=".6"/>`;
+  const pts=s.v.map((v,i)=>[v,i]).filter(([v])=>v!=null);
+  if(pts.length>1)g+=`<path d="${pts.map(([v,i],j)=>(j?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join('')}" fill="none" stroke="${s.c}" stroke-width="2"/>`;
+  g+=pts.map(([v,i])=>`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.2" fill="${s.c}"/>`).join('')});
+ g+=`<line class="gd" y1="${M.t}" y2="${H-M.b}" stroke="var(--mute)" visibility="hidden"/><rect class="hit" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}" fill="transparent"/>`;
+ el.innerHTML=`<svg role="img" aria-label="Each of the last ${games.length} games, oldest first, with each player's usual as a dashed line">${g}</svg><div class="tt" hidden></div>`;
+ const tt=el.querySelector('.tt'),gd=el.querySelector('.gd');
+ el.querySelector('.hit').addEventListener('pointermove',e=>{const bx=el.getBoundingClientRect();const i=Math.max(0,Math.min(games.length-1,Math.round((e.clientX-bx.left-M.l)/(W-M.l-M.r)*n)));const gm=games[i];gd.setAttribute('x1',x(i));gd.setAttribute('x2',x(i));gd.setAttribute('visibility','visible');
+  tt.innerHTML=`<b>${gm.win?'Win':'Loss'} · ${esc(gm.map)}</b><div class="mute">${esc(dayTxt(gm.date,gm.t))}</div>`+ser.map(s=>`<div><span class="dot" style="background:${s.c}"></span> ${esc(s.name)}: ${s.v[i]==null?'—':esc(fmt(s.v[i]))} <span class="mute">(usual ${s.u==null?'—':esc(fmt(s.u))})</span></div>`).join('');
+  tt.hidden=false;tt.style.left=Math.max(0,Math.min(x(i)+10,W-200))+'px';tt.style.top='4px'});
+ el.querySelector('.hit').addEventListener('pointerleave',()=>{tt.hidden=true;gd.setAttribute('visibility','hidden')});
+}
+function recentTrend(){
+ const T=DT&&DT.recentTrend,ps=T&&T.m?P.filter(p=>T.m[p]):[];
+ $('rTrend').hidden=$('rGbg').hidden=!ps.length;if(!ps.length)return;
+ const leg=ps.map(p=>`<span><i class="dot" style="background:${COL[p]}"></i>${esc(p)}</span>`).join('');
+ document.querySelectorAll('.rleg').forEach(el=>el.innerHTML=leg+'<span><i class="ln"></i>Last 10</span><span><i class="ln d"></i>Usual</span>');
+ // gather curves: players with 2+ of the last 10 that have the per-resource breakdown
+ const rp=ps.filter(p=>T.nRes[p]>=2&&T.res[p]);
+ [['total','Total'],['food','Food'],['wood','Wood'],['gold','Gold']].forEach(([r,lab])=>{const el=$('rRes'+lab);
+  if(!rp.length){el.innerHTML='<p class="empty">Needs 2 or more of the last 10 games with a summary.</p>';return}
+  lineChart(el,rp.flatMap(p=>[{name:p+', last 10',c:COL[p],v:T.res[p][r]},...(T.resUsual[p]?[{name:p+', usual',c:COL[p],v:T.resUsual[p][r],dash:1,op:.55}]:[])]),v=>Math.round(v)+'/min')});
+ const left=ps.filter(p=>!rp.includes(p));
+ $('rResNote').textContent=rp.length?`Median gather rate per minute in each player's games among the last 10 (${rp.map(p=>`${p} ${T.nRes[p]}`).join(', ')}), against the median of their earlier games (dashed; ${rp.map(p=>`${p} ${T.nResUsual[p]}`).join(', ')}). Wins and losses together; the total adds each game's three rates before taking the median. Late minutes come from fewer games, since short games drop out. Stone left out.${left.length?` ${left.join(' and ')} played fewer than 2 of these games with a summary.`:''}`:'';
+ // game by game
+ const gs=T.games,noSum=gs.filter(g=>!g.sum).length;
+ $('rGbgNote').textContent=`Each dot is one of the last ${gs.length} games, oldest on the left; W and L along the bottom are the results. The dashed line is each player's usual: their median over earlier games with a summary.${noSum?` ${noSum} of these games ${noSum>1?'have':'has'} no AoE4World summary yet, so ${noSum>1?'they have':'it has'} no dots.`:''} Hover for values.`;
+ document.querySelectorAll('.gmini').forEach(el=>{const k=el.dataset.k;gmini(el,gs,ps.map(p=>({name:p,c:COL[p],v:T.m[p][k],u:T.usual[p][k]})),TRF[k])});
+}
 function recent(){
  const G=(DT&&DT.recent)||[],TK=Object.keys(DT.threeLabels||{});
+ recentTrend();
  if(!G.length){$('rLead').textContent='Fills in after the next refresh.';$('rPat').innerHTML=$('rGames').innerHTML='';return}
  const w=G.filter(g=>g.win).length,tOf=g=>g.three['15']?'15':g.three['10']?'10':null;
  const scored=G.filter(g=>tOf(g)),allHit=scored.filter(g=>TK.every(k=>(g.three[tOf(g)][k]||[])[2]));
@@ -888,7 +949,7 @@ function lineChart(el,series,yFmt){
  let g='';const step=[10,20,25,50,100,200,250,500,1000,2000].find(st=>st>=y1/6)||5000;
  for(let v=0;v<=y1;v+=step)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
  for(let i=0;i<=n;i+=W<520?10:5)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${i} min</text>`;
- series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.dash?2:2.5}"${s.dash?' stroke-dasharray="5 4"':''}/>`});
+ series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.dash?2:2.5}"${s.dash?' stroke-dasharray="5 4"':''}${s.op?` stroke-opacity="${s.op}"`:''}/>`});
  g+=`<line class="gd" y1="${M.t}" y2="${H-M.b}" stroke="var(--mute)" visibility="hidden"/><rect class="hit" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}" fill="transparent"/>`;
  el.innerHTML=`<svg role="img" aria-label="Line chart by minute: wins, losses and opponents">${g}</svg><div class="tt" hidden></div>`;
  const tt=el.querySelector('.tt'),gd=el.querySelector('.gd');
