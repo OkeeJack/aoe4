@@ -2,8 +2,6 @@
 import json, sys
 tpl, mode, out = sys.argv[1], sys.argv[2], sys.argv[3]
 t = open(tpl).read()
-t = t.replace('content="A scouting web app for four Age of Empires IV players who queue ranked team games together. Pick a map',
-              'content="A scouting and coaching web app for four Age of Empires IV players who queue ranked team games together. It has a win predictor, a leaks report and a tilt check. Pick a map')
 if mode == "inline":
     d = json.dumps(json.load(open(sys.argv[4])), separators=(",", ":"))
     a = json.dumps(json.load(open(sys.argv[5])), separators=(",", ":"))

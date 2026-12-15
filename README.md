@@ -6,14 +6,14 @@ Scouting and coaching app for our Age of Empires IV ranked team squad: chew, Ros
 
 ## What's in it
 
-Four tabs, by when you use them:
+Four tabs:
 
+- **Summary:** opens on Overview (team MMR and game length by month, win rate by map, then openings and armies: landmark picks, unit mix, and what enemy armies look like when you lose). Deep dive is the team economy, head to head over time, and enemy-civ matchups.
 - **Before Game:** Matchup Insights. Pick the map you're about to play and which players to show; for each player you get benchmarks from your wins on that map (Feudal and Castle times, villagers and gather rate at 10 min) with win rates when you hit or miss them, a "hit the marks" view (win rate by how many of the four you hit), and the openings and civs that win there. Maps with too few games fall back to all maps and say so.
-- **Summary:** player cards (last 10, all-time win rate, favorite civs), a *Since your last session* card, and a review of the last 10 games: the three team marks per game and what went right and wrong for each player against their own wins.
-- **Squad:** the deep dive (team economy, head to head over time, enemy-civ matchups), openings and armies (openings, landmark picks and unit mix from each game's build order, and what enemy armies look like when you lose) and the overview.
-- **Players:** a self-scouting page per player. A two-line verdict (biggest strength, what costs the most games); strengths and weaknesses from how often the player beats the enemy team's median in the same game (same lobby, so similar rating), called only when that's too far from 50% to be chance; dot charts for the three stats that predict that player's wins most (you against your wins, your losses, the enemy team and the squad);. Then tracked targets (with why each was picked), civs, matchups that clearly stand out, and game length.
+- **Last Ten:** player cards (last 10, all-time win rate, favorite civs), a *Since your last session* card, a review of the last 10 games (the three team marks per game and what went right and wrong for each player against their own wins), and how those games compare with usual.
+- **Players:** a self-scouting page per player. A two-line verdict (biggest strength, what costs the most games); strengths and weaknesses from how often the player beats the enemy team's median in the same game (same lobby, so similar rating), called only when that's too far from 50% to be chance; dot charts for the stats that predict that player's wins most (you against your wins, your losses, the enemy team and the squad). Then tracked targets (with why each was picked), civs, matchups that clearly stand out, and game length.
 
-Old links like `#leaks` or `#chew` still work.
+Old links like `#leaks` or `#chew` still work. Summary opens on Overview.
 
 ### Self-scouting (Players tab)
 
@@ -37,7 +37,7 @@ Each open target card has a suggested build taken from the player's own games (m
 
 ## How it updates
 
-`.github/workflows/refresh.yml` runs every night around 3am Pacific (and on demand from the **Actions** tab). It runs `scripts/refresh.py`, which:
+`.github/workflows/refresh.yml` runs every night around 3am Pacific (and on demand from the **Actions** tab). It installs the pinned dependencies in `requirements.txt` and runs `scripts/refresh.py`, which:
 
 1. pulls every ranked team game for the players in `config.json` from the [AoE4World API](https://aoe4world.com/api),
 2. fetches each new game's summary once (cached in `data/game_metrics.json`, including a reduced build order),
@@ -48,7 +48,7 @@ Each open target card has a suggested build taken from the player's own games (m
 
 - **Add or swap players:** edit `config.json` (name and AoE4World profile ID, which is the number in the profile URL).
 - **Change the page:** edit `app-template.html`, then run `python scripts/build_app.py app-template.html fetch index.html`.
-- **Test without the API:** `python scripts/make_fixture.py /tmp/fx` writes synthetic AoE4World responses; then run `python scripts/refresh.py --fixture /tmp/fx` in a scratch copy of the repo (it rewrites `data/`).
+- **Test without the API:** `python scripts/make_fixture.py /tmp/fx` writes synthetic AoE4World responses; then `python scripts/refresh.py --fixture /tmp/fx --data-dir /tmp/aoe-data` rebuilds the JSON there and leaves `data/` alone. Pull requests run `python -m unittest discover -s scripts -p "test_*.py"` (those fixture tests, plus the replay tests).
 
 Data: AoE4World public API. Ranked 2v2, 3v3 and 4v4 only. Play styles are inferred from results, not replays.
 

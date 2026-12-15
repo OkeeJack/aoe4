@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AoE Moneyball</title>
-<meta name="claude:search" content="A scouting and coaching web app for four Age of Empires IV players who queue ranked team games together. It has a win predictor, a leaks report and a tilt check. Pick a map and which of them are on the enemy team to get a matchup plan: their win rate there, the civs they will likely play, and which civs and maps beat them. Player pages, rating history and win-rate grids work like an esports stats site or scouting dossier.">
+<meta name="claude:search" content="Coaching stats for chew, Rosemite and jMulla's Age of Empires IV ranked team games: a win predictor, tracked targets and a review of recent games. Tabs are Summary, Before Game, Last Ten and Players. Ranked 2v2, 3v3 and 4v4 from the AoE4World public API.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a scouting dossier for a ranked opponent, newspaper-graphics tidy
-   IDEA the war-council table: each enemy is a banner in their in-game player colour
-   PICTURE the matchup planner's live verdict board (map odds per player, counter-civ bars)
+/* VOICE work: coaching stats for a ranked team, newspaper-graphics tidy
+   IDEA player-colour banners, the same blue red yellow the game uses
+   PICTURE the Before Game board: benchmarks for the map you are about to play
    COLOUR white / near-black stone, AoE4 player colours blue red yellow green as banners, heraldic red accent
    TYPE Schibsted Grotesk 700-800 display + Inter text
-   LAYOUT laptop: title row, tab bar, planner controls left + verdict board right; phone: stacked, controls then board */
+   LAYOUT laptop: title row, tab bar, controls then the board; phone: stacked, controls then board */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--panel:light-dark(#f3f2ef,#1b1e21);--line:light-dark(#dcd9d3,#2e3236);--ink:light-dark(#141414,#ecebe8);--mute:light-dark(#5f5c57,#a3a19c);--acc:light-dark(#b3261e,#ff6b5e);--ok:light-dark(#1f7a44,#5fd08f);--bad:light-dark(#b3261e,#ff7a6e);--c0:#2f6fe0;--c1:#d63a2f;--c2:#d9a514;--c3:#2e9b50}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
