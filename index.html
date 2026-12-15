@@ -152,6 +152,7 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 .tc{text-align:center;min-width:0}
 .tc b{display:block;font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tc small{display:block;font-size:11px;color:var(--mute);white-space:nowrap}
+.tc .sub{display:block;font-size:11px;color:var(--mute);line-height:1.25;font-variant-numeric:tabular-nums}
 .tc em{display:block;font-style:normal;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tc .tt2{display:block;font-size:12px;color:var(--mute)}
 .tcard2{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:8px;padding:12px 14px}
@@ -566,8 +567,11 @@ function profile(p){
  const L=[],{str,wk,gap,gapAll}=swLists(p);let sk=null;
  const str2=(x=>x.length?x:str.filter(([k])=>k!=='apm'))(str.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()));if(str2.length){const [k,st]=str2.sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0];sk=scFam(k);L.push(`<b>Biggest strength:</b> ${esc(lowLab(k))}. You beat the enemy team in ${st.beat.toFixed(0)}% of ${st.beatN} games (${esc(fmtMet(k,st.all))} against their ${esc(fmtMet(k,st.opp))}).`)}
  else L.push(`<b>Biggest strength:</b> none clear yet. No early stat beats the enemy team often enough to rule out chance.`);
- const wk2=wk.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()),cost=wk2.length?wk2.sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0]:gapAll.find(([k])=>scFam(k)!==sk);
- if(cost){const [k,st]=cost,[ra,rb]=atRate(st);L.push(`<b>Costs you most:</b> ${esc(lowLab(k))}. ${st.cls==='weakness'?`You beat the enemy team in only ${st.beat.toFixed(0)}% of ${st.beatN} games. `:''}You win ${winSplit(k,st)}; over your last ${DT.recentN||20} you're at ${esc(fmtMet(k,st.now))}.`)}
+ const strengthFams=new Set(str.map(([k])=>scFam(k)));
+ const wk2=wk.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ());
+ const picked=wk2.length?wk2.slice().sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0]:gapAll.find(([k])=>scFam(k)!==sk);
+ if(picked){const [k,st]=picked,dip=!wk2.length&&(st.cls==='strength'||strengthFams.has(scFam(k)));
+  L.push(`<b>${dip?'Recent dip':'Costs you most'}:</b> ${esc(lowLab(k))}. ${st.cls==='weakness'?`You beat the enemy team in only ${st.beat.toFixed(0)}% of ${st.beatN} games. `:''}You win ${winSplit(k,st)}; over your last ${DT.recentN||20} you're at ${esc(fmtMet(k,st.now))}.${dip?' This is still a strength; these games are just behind your level in wins.':''}`);}
  L.push(`<b>Main civ:</b> ${esc(civ(main[0]))} in ${sh(main)}% of games, ${wr(main)} won.`);
  const F=((DT&&DT.focus)||{})[p]||[],act=F.filter(t=>!t.hit);
  L.push(act.length?`<b>Working on:</b> ${act.map(t=>{const cur=t.progMed!=null?t.progMed:t.sinceMed,n=t.nSince||0,need=t.need||10;return `${esc(lowLab(t.k))}, ${cur==null?'no games yet':esc(fmtMet(t.k,cur))} since ${esc(fmtD(t.set))} (${n} of ${need} games) against a target of ${esc(fmtMet(t.k,t.target))}`}).join('; ')}.`:'<b>Working on:</b> no tracked target yet.');
@@ -633,22 +637,31 @@ function insights(){
  const TW=['10','15','20'],pw=(x,lab)=>x&&x[0]?`${Math.round(pct(x[1],x[0]))}%`:'—';
  const tip=(b,f)=>`${b.opp!=null&&f?`Opponents: ${f(b.opp)}. `:''}Hit it: won ${b.hit[1]} of ${b.hit[0]}${b.hit[0]?` (${Math.round(pct(b.hit[1],b.hit[0]))}%)`:''}. Missed: won ${b.miss[1]} of ${b.miss[0]}${b.miss[0]?` (${Math.round(pct(b.miss[1],b.miss[0]))}%)`:''}.`;
  const fmtC=(k,v)=>k[0]==='r'&&!k.startsWith('r_')?String(Math.round(v)):fmtMet(k,v);
- const cell=(k,b,opp)=>!b||b.v==null?`<div class="tc"><span class="tt2">${k}</span><b>—</b></div>`:`<div class="tc" title="${esc(tip(b,v=>fmtC(b.key,v)))}"><b>${esc(fmtC(b.key,b.v))}</b></div>`;
+ // Same rule as statsutil.intervals_differ: non-overlapping 95% Wilson intervals.
+ const ratesDiffer=(h,m)=>{if(!h||!m||!h[0]||!m[0])return false;const a=wilson(h[1],h[0]),b=wilson(m[1],m[0]);return !!a&&!!b&&(a[1]<b[0]||b[1]<a[0])};
+ const splitLine=(h,m)=>`Hit ${h&&h[0]?Math.round(pct(h[1],h[0]))+'% of '+h[0]:'none'} · missed ${m&&m[0]?Math.round(pct(m[1],m[0]))+'% of '+m[0]:'none'}`;
+ const cell=(k,b,showTime)=>{const time=showTime?`<span class="tt2">${k} min</span>`:'';
+  if(!b||b.v==null)return {html:`<div class="tc">${time||`<span class="tt2">${k}</span>`}<b>—</b></div>`,mark:false};
+  if(!ratesDiffer(b.hit,b.miss))return {html:`<div class="tc" title="${esc(splitLine(b.hit,b.miss)+'. Not a different enough win rate to call it a mark.')}">${time||`<span class="tt2">${k}</span>`}<b>—</b></div>`,mark:false};
+  return {html:`<div class="tc" title="${esc(tip(b,v=>fmtC(b.key,v)))}">${time}<b>${esc(fmtC(b.key,b.v))}</b><span class="sub">${esc(splitLine(b.hit,b.miss))}</span></div>`,mark:true}};
  const head=`<div class="tl tlh"><span></span>${TW.map(t=>`<span>${t} min</span>`).join('')}</div>`;
  const tdesc={trade:['Villager trade','enemy villagers killed minus your villagers lost'],army:['Army lead','your team\'s military score minus theirs']};
  $('inTeam').innerHTML=['trade','army'].map(k=>{const xs=TW.map(t=>{const x=((M_.team||{})[t]||{})[k];return x?{...x,key:k+t}:null});if(xs.every(x=>!x||x.v==null))return '';
-  return `<div class="tcard2" title="${esc(tdesc[k][0]+': '+tdesc[k][1]+', whole team. Median in wins.')}"><p><b>${tdesc[k][0]}</b> <span class="mute">whole team</span></p><div class="trow">${xs.map((x,i)=>`<div class="tc" ${x&&x.v!=null?`title="${esc(tip(x))}"`:''}><span class="tt2">${TW[i]} min</span><b>${x&&x.v!=null?esc(fmtMet(x.key,x.v)):'—'}</b></div>`).join('')}</div></div>`}).join('');
+  return `<div class="tcard2" title="${esc(tdesc[k][0]+': '+tdesc[k][1]+', whole team. Median in wins.')}"><p><b>${tdesc[k][0]}</b> <span class="mute">whole team</span></p><div class="trow">${xs.map((x,i)=>cell(TW[i],x&&{...x,key:k+TW[i]},true).html).join('')}</div></div>`}).join('')+'<p class="note">A time is left blank when hitting that benchmark and missing it win about the same (95% Wilson intervals overlap).</p>';
  const ROWS=[['v','Villagers'],['r','Gather rate (per min)'],['m','Military score'],['vl','Villagers lost (at most)']];
- $('inBench').innerHTML=cols(d=>`${head}${ROWS.map(([p_,lab])=>`<div class="tl"><span>${lab}</span>${TW.map(t=>{const b=d.win[t].bench[p_+t];return cell(t,b&&{...b,key:p_+t},true)}).join('')}</div>`).join('')}${d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">Too few games with a summary here (${d.nS}), so these are from all maps.</p>`}`);
+ $('inBench').innerHTML=cols(d=>{const rows=ROWS.map(([p_,lab])=>{const cells=TW.map(t=>{const b=d.win[t].bench[p_+t];return cell(t,b&&{...b,key:p_+t},false)});if(cells.every(c=>!c.mark))return '';return `<div class="tl"><span>${lab}</span>${cells.map(c=>c.html).join('')}</div>`}).join('');
+  const src=d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">Too few games with a summary here (${d.nS}), so these are from all maps.</p>`;
+  return rows?head+rows+src:'<p class="mute">No benchmark here separates wins from losses.</p>'+src;});
  $('inAge').innerHTML=cols(d=>{const f=d.win['10'].bench.feudal,c=d.win['15'].bench.castle;
-   const r=(lab,k,b)=>!b||b.v==null?`<dt>${lab}</dt><dd>—</dd>`:`<dt>${lab}</dt><dd title="${esc(tip(b,v=>fmtMet(k,v)))}">${esc(fmtMet(k,b.v))}</dd>`;
-   return `<dl class="bm">${r('Feudal Age by','feudal',f)}${r('Castle Age by','castle',c)}</dl>${d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">From all maps: too few games here.</p>`}`});
+   const r=(lab,k,b)=>{if(!b||b.v==null||!ratesDiffer(b.hit,b.miss))return '';return `<dt>${lab}<small>${esc(splitLine(b.hit,b.miss))}</small></dt><dd title="${esc(tip(b,v=>fmtMet(k,v)))}">${esc(fmtMet(k,b.v))}</dd>`};
+   const body=r('Feudal Age by','feudal',f)+r('Castle Age by','castle',c);
+   return (body?`<dl class="bm">${body}</dl>`:'<p class="mute">No age-up here separates wins from losses.</p>')+(d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">From all maps: too few games here.</p>`)});
  const TH=M_.three||{},TK=Object.keys((DT.threeLabels)||{}),TL=DT.threeLabels||{};
  const UNIT={gather:'/min per player',trade:'villagers per player',army:'military per player',vil:'villagers per player',feudal:'s faster'};
  const sgn=(k,v)=>v==null?'—':(v>0?'+':v<0?'−':'')+(k==='trade'||k==='vil'?Math.abs(v).toFixed(1).replace(/\.0$/,''):Math.round(Math.abs(v)));
- $('inThree').innerHTML=TK.map(k=>`<div class="tcard2"><p><b>${esc(TL[k])}</b> <span class="mute">${esc(UNIT[k]||'')}, your team vs theirs</span></p><div class="trow">${TW.map(t=>{const x=((TH[t]||{}).stats||{})[k];return `<div class="tc"${x&&x.v!=null?` title="${esc(`Median in wins; in losses ${sgn(k,x.loss)}. Hit it: won ${x.hit[1]} of ${x.hit[0]}${x.hit[0]?` (${Math.round(pct(x.hit[1],x.hit[0]))}%)`:''}. Missed: won ${x.miss[1]} of ${x.miss[0]}${x.miss[0]?` (${Math.round(pct(x.miss[1],x.miss[0]))}%)`:''}.`)}"`:''}><span class="tt2">${t} min</span><b>${x&&x.v!=null?esc(sgn(k,x.v)):'—'}</b></div>`}).join('')}</div></div>`).join('')||'<p class="mute">The three fill in after the next refresh.</p>';
+ $('inThree').innerHTML=TK.map(k=>`<div class="tcard2"><p><b>${esc(TL[k])}</b> <span class="mute">${esc(UNIT[k]||'')}, your team vs theirs</span></p><div class="trow">${TW.map(t=>{const x=((TH[t]||{}).stats||{})[k];if(!x||x.v==null)return `<div class="tc"><span class="tt2">${t} min</span><b>—</b></div>`;const mark=ratesDiffer(x.hit,x.miss);const title=`Median in wins; in losses ${sgn(k,x.loss)}. ${splitLine(x.hit,x.miss)}.${mark?'':' Not a different enough win rate to call it a mark.'}`;return `<div class="tc" title="${esc(title)}"><span class="tt2">${t} min</span><b>${mark?esc(sgn(k,x.v)):'—'}</b>${mark?`<span class="sub">${esc(splitLine(x.hit,x.miss))}</span>`:''}</div>`}).join('')}</div></div>`).join('')||'<p class="mute">The three fill in after the next refresh.</p>';
  const allSrc=TW.every(t=>(TH[t]||{}).src==='all');
- $('inThreeNote').innerHTML=TK.length?`Targets are your team's median in wins${allSrc?' across all maps (too few games here)':' on this map'}, per player, against the enemy team. Hover a number for win rates.`:'';
+ $('inThreeNote').innerHTML=TK.length?`A target is shown when hitting it and missing it have different win rates (95% Wilson intervals do not overlap)${allSrc?', from all maps because this map has too few games':''}. A blank means they win about the same. Hover a number for the counts.`:'';
  $('inMarks').innerHTML=TK.length?`<table class="mk mk3"><thead><tr><th></th><th>All 3</th><th>2 of 3</th><th>0–1</th></tr></thead><tbody>${TW.map(t=>{const MK=(TH[t]||{}).marks||[],g=l=>MK.find(x=>x[0]===l)||[l,0,0],c=(l,cls)=>{const x=g(l),b=rateBits(x[2],x[1]);return `<td class="${b.few?'few':''}" title="${esc(b.title)}"><b class="${b.few?'':cls}">${x[1]?b.point:'—'}</b> <small class="mute">${b.span||'0 games'}</small></td>`};
    return `<tr><td>${t} min</td>${c('3','up')}${c('2','')}${c('0-1','dn')}</tr>`}).join('')}</tbody></table><p class="note">Each rate is a 95% Wilson interval. Under ${MIN_GAMES} games is marked too few games; the count stays.</p>`:'';
  $('inOpen').innerHTML=cols((d,p)=>{const c=pc[p],here=(d.openCiv||{})[c]||[],nh=sum(here,r=>r[1]),all=((DT.openCivAll||{})[p]||{})[c]||[];

@@ -58,6 +58,18 @@ def wilson_interval(wins, n, z=WILSON_Z):
     return (max(0.0, centre - margin), min(1.0, centre + margin))
 
 
+def intervals_differ(wins_a, n_a, wins_b, n_b, z=WILSON_Z):
+    """True when two win rates have non-overlapping Wilson intervals.
+
+    A benchmark is worth showing as a mark only when hitting it and missing it
+    separate like this. Equal rates, or either side with no games, do not.
+    """
+    a, b = wilson_interval(wins_a, n_a, z), wilson_interval(wins_b, n_b, z)
+    if not a or not b:
+        return False
+    return a[1] < b[0] or b[1] < a[0]
+
+
 def pct(w, n):
     return 100.0 * w / n if n else 0.0
 

@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from refresh import main  # noqa: E402
 from refreshlib.statsutil import (  # noqa: E402
-    FDR_Q, MIN_GAMES, benjamini_hochberg, med, too_few_games, two_sided_p, wilson_interval)
+    FDR_Q, MIN_GAMES, benjamini_hochberg, intervals_differ, med, too_few_games, two_sided_p, wilson_interval)
 from refreshlib.summaries import M_KEYS  # noqa: E402
 from refreshlib.targets import apply_targets, measure_target  # noqa: E402
 
@@ -234,3 +234,13 @@ class FalseDiscoveryTests(unittest.TestCase):
         self.assertEqual(benjamini_hochberg([0.001] + [0.5] * 99), [False] + [False] * 99)
         flagged = benjamini_hochberg([0.001, 0.5])
         self.assertEqual(flagged, [True, False])
+
+    def test_a_benchmark_needs_a_real_win_rate_gap(self):
+        # 12 of 18 either way (the Dry Arabia Feudal split) is not a mark.
+        self.assertFalse(intervals_differ(12, 18, 12, 18))
+        # A clean split is.
+        self.assertTrue(intervals_differ(10, 10, 0, 10))
+        # No games on one side is not a comparison.
+        self.assertFalse(intervals_differ(0, 0, 5, 5))
+        # Close rates on small samples overlap.
+        self.assertFalse(intervals_differ(6, 9, 5, 8))
