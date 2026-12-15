@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from refresh import main  # noqa: E402
-from refreshlib.statsutil import med  # noqa: E402
+from refreshlib.statsutil import MIN_GAMES, med, too_few_games, wilson_interval  # noqa: E402
 from refreshlib.summaries import M_KEYS  # noqa: E402
 from refreshlib.targets import apply_targets, measure_target  # noqa: E402
 
@@ -197,3 +197,21 @@ class SummaryCoverageTests(unittest.TestCase):
             calls.clear()
             refresh_summaries(mixed, young, now, "fixture", str(path), {"1"})
             self.assertEqual(len(calls), 2)
+
+
+class WinRateTests(unittest.TestCase):
+    def test_wilson_interval_and_the_sample_cutoff(self):
+        self.assertEqual(MIN_GAMES, 10)
+        self.assertTrue(too_few_games(9))
+        self.assertFalse(too_few_games(10))
+        self.assertIsNone(wilson_interval(0, 0))
+        # 3 wins in 3 games is not a precise 100%: the 95% Wilson lower bound sits near 44%.
+        lo, hi = wilson_interval(3, 3)
+        self.assertAlmostEqual(lo, 0.4385, places=3)
+        self.assertEqual(hi, 1.0)
+        # 12 of 18 is the same rate on both sides of a split, so the intervals match.
+        self.assertEqual(wilson_interval(12, 18), wilson_interval(12, 18))
+        mid = wilson_interval(12, 18)
+        self.assertLess(mid[0], 12 / 18)
+        self.assertGreater(mid[1], 12 / 18)
+        self.assertEqual(wilson_interval(0, 5)[0], 0.0)
