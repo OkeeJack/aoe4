@@ -25,7 +25,7 @@ Each open target card has a suggested build taken from the player's own games (m
 
 ### Tracked targets
 
-`refresh.py` picks up to two early-game stats per player to work on: stats where the player's wins and losses clearly differ and they're below their own win median or the opponents' median. Weaknesses and stats that predict wins strongly rank first. The target is the better of those two, rounded (for example gather rate at 10 min, 1,021 now, target 1,150). Targets are saved in `data/targets.json` so they stay fixed and progress can be tracked; edit or delete entries there to change them. A target counts as hit when the median of 10 games since it was set reaches it, and the next refresh then picks a new one.
+`refresh.py` picks up to two early-game stats per player to work on: stats where the player's wins and losses clearly differ and they're below their own win median or the opponents' median. Weaknesses and stats that predict wins strongly rank first. The target is the better of those two, rounded (for example gather rate at 10 min, 1,021 now, target 1,150). Targets are saved in `data/targets.json` so they stay fixed and progress can be tracked; edit or delete entries there to change them. The progress bar and the hit check use the same median: games since the target was set, and the latest 10 of those once there are more. The card says how many of the 10 games are in (for example "3 of 10 games needed"). A target counts as hit when that window is full and the median reaches it, and the next refresh then picks a new one.
 
 ## Replay reviews (on your own PC)
 
@@ -40,7 +40,7 @@ Each open target card has a suggested build taken from the player's own games (m
 `.github/workflows/refresh.yml` runs every night around 3am Pacific (and on demand from the **Actions** tab). It installs the pinned dependencies in `requirements.txt` and runs `scripts/refresh.py`, which:
 
 1. pulls every ranked team game for the players in `config.json` from the [AoE4World API](https://aoe4world.com/api),
-2. fetches each new game's summary once (cached in `data/game_metrics.json`, including a reduced build order),
+2. fetches each new game's summary once (cached in `data/game_metrics.json`, including a reduced build order). One that is not up yet is retried every run for 3 days; older misses are retried a few at a time, with a backoff. The site shows how many games have a summary, by quarter, and why the others are missing,
 3. writes `data/summary.json` (per-player stats), `data/analysis.json` (leaks, tilt check, predictor model, last session), `data/details.json` (game detail, targets, openings and armies) and `data/targets.json`,
 4. commits the changes. GitHub Pages then serves the updated site.
 

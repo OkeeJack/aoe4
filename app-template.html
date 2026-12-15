@@ -509,7 +509,7 @@ table.g3{max-width:640px}
 footer{border-top:1px solid var(--line);padding:18px 0 28px;font-size:13px;color:var(--mute)}
 footer a{color:inherit}
 </style>
-<footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>.<br>Ranked 2v2, 3v3 and 4v4 only; none of the three plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
+<footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>.<br id="covBr" hidden><span id="cov"></span><br>Ranked 2v2, 3v3 and 4v4 only; none of the three plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
 
 <script>
 function run(D,A,DT){
@@ -553,7 +553,7 @@ function profile(p){
  if(cost){const [k,st]=cost,[ra,rb]=atRate(st);L.push(`<b>Costs you most:</b> ${esc(lowLab(k))}. ${st.cls==='weakness'?`You beat the enemy team in only ${st.beat.toFixed(0)}% of ${st.beatN} games. `:''}You win ${winSplit(k,st)}; over your last ${DT.recentN||20} you're at ${esc(fmtMet(k,st.now))}.`)}
  L.push(`<b>Main civ:</b> ${esc(civ(main[0]))} in ${sh(main)}% of games, ${wr(main)} won.`);
  const F=((DT&&DT.focus)||{})[p]||[],act=F.filter(t=>!t.hit);
- L.push(act.length?`<b>Working on:</b> ${act.map(t=>`${esc(lowLab(t.k))}, ${esc(fmtMet(t.k,t.now))} now against a target of ${esc(fmtMet(t.k,t.target))}`).join('; ')}.`:'<b>Working on:</b> no tracked target yet.');
+ L.push(act.length?`<b>Working on:</b> ${act.map(t=>{const cur=t.progMed!=null?t.progMed:t.sinceMed,n=t.nSince||0,need=t.need||10;return `${esc(lowLab(t.k))}, ${cur==null?'no games yet':esc(fmtMet(t.k,cur))} since ${esc(fmtD(t.set))} (${n} of ${need} games) against a target of ${esc(fmtMet(t.k,t.target))}`}).join('; ')}.`:'<b>Working on:</b> no tracked target yet.');
  return {tag,lines:L};
 }
 const row=(label,w,n,color,mode)=>{const r=pct(w,n);const lo=n<5;const width=mode==='games'?w:r;return `<div class="row"${lo?' style="opacity:.55"':''}><span>${esc(label)}</span><span class="bar"><i style="width:${Math.max(0,Math.min(100,width)).toFixed(1)}%;background:${color}"></i>${mode==='games'?'':'<u></u>'}</span><span class="v">${mode==='games'?`${n} <small>games ·</small> ${f1(pct(w2(label),n))}`:`${f1(r)} <small>· ${n}</small>`}</span></div>`;};
@@ -808,11 +808,13 @@ function recent(){
 function focusCards(name){
  const F=DT&&DT.focus&&DT.focus[name];
  if(!F||!F.length)return '<p class="mute" style="margin:0">No tracked targets yet. One is set once a player has 30+ games with a summary and an early-game stat that clearly separates their wins from their losses.</p>';
- return F.slice().sort((a,b)=>(a.hit?1:0)-(b.hit?1:0)).map(t=>{const f=v=>fmtMet(t.k,v),span=t.target-t.base,cur=t.now,prog=t.hit?1:span&&cur!=null?Math.max(0,Math.min(1,(cur-t.base)/span)):0;
-  return `<div class="fc${t.hit?' hit':''}"><div class="fc-h"><b>${esc(MET[t.k][0])}</b>${t.hit?`<span class="badge real">Hit ${esc(fmtD(t.hit))}</span>`:`<span class="badge">${Math.round(prog*100)}% of the way</span>`}</div>
-  <div class="fc-n"><span><small>Now</small>${esc(f(cur))}</span><span class="arrow" aria-hidden="true">→</span><span><small>Target</small>${esc(f(t.target))}</span></div>
-  <div class="fc-bar" role="img" aria-label="${Math.round(prog*100)}% of the way from ${esc(f(t.base))} to ${esc(f(t.target))}"><i style="width:${(prog*100).toFixed(0)}%"></i></div>
-  <div class="fc-why">${t.why?(()=>{const lv=lvlTxt(t.k,{win:t.win,dir:t.target>=t.base?1:-1});return `<p><span class="mute">Why:</span> ${t.why.cls==='weakness'?`behind the enemy in ${Math.round(100-t.why.beat)}% of games; `:''}you win ${Math.round(pct(t.why.atW[1],t.why.atW[0]))}% ${lv==='none lost'?'with':'at'} ${esc(lv)}, ${Math.round(pct(t.why.belowW[1],t.why.belowW[0]))}% otherwise.</p>`})():''}${TIP[t.k]?`<p><span class="mute">How:</span> ${esc(TIP[t.k])}</p>`:''}<p><span class="mute">Since ${esc(fmtD(t.set))}:</span> ${t.nSince?`${t.nSince} game${t.nSince>1?'s':''}, median ${esc(f(t.sinceMed))}.`:'no new games yet.'}</p></div>${t.build?buildGuide(t):''}</div>`}).join('');
+ return F.slice().sort((a,b)=>(a.hit?1:0)-(b.hit?1:0)).map(t=>{const f=v=>fmtMet(t.k,v),need=t.need||10,n=t.nSince||0,cur=t.progMed!=null?t.progMed:t.sinceMed,span=t.target-t.base,prog=t.hit?1:span&&cur!=null?Math.max(0,Math.min(1,(cur-t.base)/span)):0;
+  const pctTxt=`${Math.round(prog*100)}% of the way`,sample=n>=need?`last ${need} of ${n} games since ${fmtD(t.set)}`:`${n} of ${need} games needed`;
+  const aria=`${t.hit?'Hit':pctTxt}. Median of games since ${fmtD(t.set)}, ${sample}${cur!=null?`, ${f(cur)}`:''}.`;
+  return `<div class="fc${t.hit?' hit':''}"><div class="fc-h"><b>${esc(MET[t.k][0])}</b>${t.hit?`<span class="badge real">Hit ${esc(fmtD(t.hit))}</span>`:`<span class="badge">${pctTxt} · ${n} of ${need}</span>`}</div>
+  <div class="fc-n"><span><small>Since ${esc(fmtD(t.set))}</small>${cur==null?'—':esc(f(cur))}</span><span class="arrow" aria-hidden="true">→</span><span><small>Target</small>${esc(f(t.target))}</span></div>
+  <div class="fc-bar" role="img" aria-label="${esc(aria)}"><i style="width:${(prog*100).toFixed(0)}%"></i></div>
+  <div class="fc-why">${t.why?(()=>{const lv=lvlTxt(t.k,{win:t.win,dir:t.target>=t.base?1:-1});return `<p><span class="mute">Why:</span> ${t.why.cls==='weakness'?`behind the enemy in ${Math.round(100-t.why.beat)}% of games; `:''}you win ${Math.round(pct(t.why.atW[1],t.why.atW[0]))}% ${lv==='none lost'?'with':'at'} ${esc(lv)}, ${Math.round(pct(t.why.belowW[1],t.why.belowW[0]))}% otherwise.</p>`})():''}${TIP[t.k]?`<p><span class="mute">How:</span> ${esc(TIP[t.k])}</p>`:''}<p><span class="mute">${esc(sample)}.</span>${n&&cur!=null?` Median ${esc(f(cur))}.`:''}</p></div>${t.build?buildGuide(t):''}</div>`}).join('');
 }
 // suggested build: medians from the player's own games that reached the target, against their other games
 function buildGuide(t){
@@ -1038,10 +1040,22 @@ function deep(){
 }
 
 // ---------- data-driven text
+function coverageText(c){
+ if(!c||!c.total)return '';
+ const p=Math.round(100*c.withSummary/c.total);
+ let s=`Game summaries: ${c.withSummary} of ${c.total} (${p}%).`;
+ if(c.periods&&c.periods.length)s+=` By quarter: ${c.periods.map(x=>`${x.period} ${x.withSummary}/${x.total}`).join(', ')}.`;
+ const lab={not_available:'not on AoE4World',rate_limited:'rate limited',timeout:'timed out',parse_error:'parse error',http_error:'HTTP error',not_fetched:'not fetched yet'};
+ const bits=Object.entries(lab).filter(([k])=>c.reasons&&c.reasons[k]).map(([k,l])=>`${c.reasons[k]} ${l}`);
+ if(bits.length)s+=` Missing: ${bits.join(', ')}.`;
+ return s;
+}
 function fill(D,A){
  // exact pull time in the visitor's own time zone; older data only has the date
  let pt=D.pulled_at;try{if(D.pulled_ts)pt=new Date(D.pulled_ts).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}catch(e){}
  $('pulled').textContent=pt;
+ const covTxt=coverageText(D.summaryCoverage),covEl=$('cov');
+ if(covEl){covEl.textContent=covTxt;covEl.hidden=$('covBr').hidden=!covTxt;}
  const agg=(k)=>{let n=0,w=0;['chew','Rosemite','jMulla'].forEach(p=>{const r=D.players[p].diff.find(x=>x[0]===k);if(r){n+=r[1];w+=r[2]}});return f1(pct(w,n))};
 
 

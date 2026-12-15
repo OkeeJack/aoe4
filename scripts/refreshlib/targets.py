@@ -1,7 +1,9 @@
 """Tracked targets, self-scouting and the suggested build for each target.
 
-A target counts as hit when the median of the last 10 games since it was set
-reaches it. The next refresh then picks a new one.
+Progress and the hit check use one window: the games since the target was set,
+the most recent 10 of them once there are more. A target counts as hit when
+that window is full and its median reaches the target. The next refresh then
+picks a new one.
 """
 import collections, math, statistics
 from collections import defaultdict
@@ -13,6 +15,21 @@ from refreshlib.summaries import M_KEYS
 
 FOCUS_KEYS = {"feudal": (-1, 5), "castle": (-1, 5), "v10": (1, 1), "v15": (1, 1), "r10": (1, 50), "r15": (1, 50), "m15": (1, 25)}
 RECENT = 20
+HIT_N = 10
+
+
+def measure_target(values, target, direction, need=HIT_N):
+    """Median that drives both the progress bar and the hit check.
+
+    values are the stat in games since the target was set, oldest first.
+    The window is the most recent `need` of those games, or all of them when
+    fewer have been played. The target is hit only once the window is full
+    and that median has reached it (direction 1: higher, -1: lower).
+    """
+    window = values[-need:]
+    m = med(window)
+    reached = m is not None and (m - target) * direction >= 0
+    return {"med": m, "n": len(window), "since": len(values), "need": need, "hit": len(values) >= need and reached}
 
 
 def apply_targets(names, games, cache, targets, now, tz, id_by, details):
@@ -147,7 +164,7 @@ def apply_targets(names, games, cache, targets, now, tz, id_by, details):
         for t in T:
             if not t.get("hit"):
                 pv = [mval(x, t["k"]) for x in a if x[0]["local"].strftime("%Y-%m-%d") >= t["set"] and mval(x, t["k"]) is not None]
-                if len(pv) >= 10 and (med(pv[-10:]) - t["target"]) * t["dir"] >= 0:
+                if measure_target(pv, t["target"], t["dir"])["hit"]:
                     t["hit"] = today
         active = [t for t in T if not t.get("hit")]
         cands = []
@@ -180,8 +197,11 @@ def apply_targets(names, games, cache, targets, now, tz, id_by, details):
             k = t["k"]
             pv = [(x[0]["local"].strftime("%Y-%m-%d"), mval(x, k)) for x in a if x[0]["local"].strftime("%Y-%m-%d") >= t["set"] and mval(x, k) is not None]
             blocks = [[pv[min(len(pv) - 1, i + 9)][0], med([v for _, v in pv[i:i + 10]]), len(pv[i:i + 10])] for i in range(0, len(pv), 10)]
+            vals = [v for _, v in pv]
+            meas = measure_target(vals, t["target"], t["dir"])
             out.append({**t, "now": KST[name][k]["now"] if KST[name][k] else None, "nSince": len(pv),
-                        "sinceMed": med([v for _, v in pv]), "blocks": blocks, "last": None})
+                        "sinceMed": med(vals), "progMed": meas["med"], "progN": meas["n"], "need": meas["need"],
+                        "blocks": blocks, "last": None})
         focus[name] = out
     details["focus"] = focus
     # tie targets to the scouting: say why each was picked, and chart every active target's stat

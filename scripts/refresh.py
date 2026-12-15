@@ -17,7 +17,7 @@ from refreshlib.fetch import fetch_games
 from refreshlib.http import make_getter
 from refreshlib.metrics import build_details, build_pre_summary
 from refreshlib.output import write_outputs
-from refreshlib.summaries import refresh_summaries
+from refreshlib.summaries import coverage_report, refresh_summaries
 
 
 def _arg(argv, flag):
@@ -47,13 +47,15 @@ def main(argv=None, now=None):
     summary, analysis, by_sess = build_pre_summary(games, per_player, profiles, names, tz, now)
     cache_path = os.path.join(data_dir, "game_metrics.json")
     targets_path = os.path.join(data_dir, "targets.json")
-    cache = refresh_summaries(get, games, now, fixture, cache_path, {str(i) for i in by_id})
+    cache, _summary_report = refresh_summaries(get, games, now, fixture, cache_path, {str(i) for i in by_id})
     if os.path.exists(targets_path):
         with open(targets_path) as f:
             targets = json.load(f)
     else:
         targets = {}
     details = build_details(games, per_player, profiles, names, by_id, tz, now, cache, targets, data_dir, by_sess, analysis)
+    summary["summaryCoverage"] = details["summaryCoverage"] = coverage_report(games, cache)
+    details["coverage"] = [summary["summaryCoverage"]["withSummary"], summary["summaryCoverage"]["total"]]
     write_outputs(data_dir, cache_path, targets_path, cache, targets, summary, analysis, details)
     print(f"{len(games)} unique ranked team games; {len(by_sess)} sessions; model on {analysis['model']['n']} games")
     return summary, analysis, details

@@ -1,10 +1,12 @@
 """Fetch each game summary once and reduce it into data/game_metrics.json.
 
-Missing summaries (AoE4World 404/410) are remembered. A summary that was not up
-yet is retried on every run for 3 days; older misses are left for a later run.
+A summary that is not on AoE4World yet is retried every run for 3 days. Older
+misses are retried a few at a time, with a backoff, and each miss is recorded
+as not available, rate limited, timed out, or a parse error.
 """
-import json, os, re, time, urllib.error
-from datetime import timedelta
+import json, os, re, sys, time, traceback, urllib.error
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 
 M_KEYS = ["feudal", "castle", "imperial", "v5", "v10", "v15", "v20", "r10", "r15", "g10", "g15", "m10", "m15", "apm", "kd", "vlost", "kills"]
 CURVE_MIN = 25
@@ -143,8 +145,111 @@ def reduce_player(p, dur, full=False):
     return out
 
 
+# A summary AoE4World has not posted yet is retried every run for this long.
+RECENT_RETRY_DAYS = 3
+# Older misses are retried this many per run, then left until `next`.
+OLD_RETRY_CAP = 15
+REASON_KEYS = ("not_available", "rate_limited", "timeout", "parse_error", "http_error", "not_fetched")
+
+
+def quarter_label(d):
+    """Same quarter labels as the head-to-head chart (UTC start time)."""
+    return f"{d.year} Q{(d.month - 1) // 3 + 1}"
+
+
+def classify_summary_error(exc, fixture=False):
+    """Why a summary fetch failed, or None when the error is a bug to re-raise.
+
+    JSON that does not parse is a parse error. FileNotFoundError is 'not
+    available' only in fixture mode, where a missing file stands in for a 404.
+    """
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code in (404, 410):
+            return "not_available"
+        if exc.code == 429:
+            return "rate_limited"
+        return "http_error"
+    if isinstance(exc, json.JSONDecodeError):
+        return "parse_error"
+    if isinstance(exc, FileNotFoundError) and fixture:
+        return "not_available"
+    if isinstance(exc, urllib.error.URLError) or isinstance(exc, (TimeoutError, ConnectionError)):
+        return "timeout"
+    if isinstance(exc, OSError) and getattr(exc, "errno", None) in (110, 111):  # ETIMEDOUT, ECONNREFUSED
+        return "timeout"
+    return None
+
+
+def backoff_days(tries, reason):
+    """Days to wait after an older miss. 404s back off further than blips."""
+    step = 2 ** max(0, tries - 1)
+    if reason == "not_available":
+        return min(30, 7 * step)
+    if reason == "parse_error":
+        return min(14, step)
+    return min(7, step)
+
+
+def backoff_due(entry, now):
+    nxt = (entry or {}).get("next")
+    if not nxt:
+        return True
+    due = datetime.fromisoformat(nxt.replace("Z", "+00:00"))
+    if due.tzinfo is None:
+        due = due.replace(tzinfo=timezone.utc)
+    return now >= due
+
+
+def _remember_failure(cache, gid, prev, reason, now, game_time):
+    """Record a miss. Games newer than 3 days stay due every run; older ones wait out the backoff."""
+    entry = {"missing": True, "v": CACHE_V, "reason": reason}
+    if now - game_time > timedelta(days=RECENT_RETRY_DAYS):
+        tries = ((prev or {}).get("tries") or 0) + 1
+        entry["tries"] = tries
+        entry["next"] = (now + timedelta(days=backoff_days(tries, reason))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    cache[gid] = entry
+
+
+def _log_failure(game_id, reason, exc):
+    if reason == "parse_error":
+        print(f"PARSE ERROR game {game_id}: {type(exc).__name__}: {exc}", file=sys.stderr)
+        traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)
+        return
+    if reason == "not_available":
+        print(f"summary {game_id}: not available ({getattr(exc, 'code', 'missing')})")
+    elif reason == "rate_limited":
+        print(f"summary {game_id}: rate limited (429)")
+    elif reason == "timeout":
+        print(f"summary {game_id}: timeout ({exc})")
+    else:
+        print(f"summary {game_id}: {reason} ({type(exc).__name__}: {exc})", file=sys.stderr)
+
+
+def coverage_report(games, cache):
+    """Games with a summary over games played, overall and by quarter, plus why the rest are missing."""
+    periods, reasons = {}, Counter()
+    with_summary = 0
+    for r in games:
+        c = cache.get(str(r["id"]))
+        bucket = periods.setdefault(quarter_label(r["t"]), {"period": quarter_label(r["t"]), "withSummary": 0, "total": 0})
+        bucket["total"] += 1
+        if c and not c.get("missing"):
+            with_summary += 1
+            bucket["withSummary"] += 1
+        elif c and c.get("missing"):
+            reasons[c.get("reason") or "not_available"] += 1
+        else:
+            reasons["not_fetched"] += 1
+    return {
+        "withSummary": with_summary,
+        "total": len(games),
+        "periods": sorted(periods.values(), key=lambda p: (int(p["period"][:4]), int(p["period"][-1]))),
+        "reasons": {k: reasons[k] for k in REASON_KEYS},
+    }
+
+
 def refresh_summaries(get, games, now, fixture, cache_path, squad_ids):
-    """Fill the summary cache. Returns the cache dict (also written to cache_path)."""
+    """Fill the summary cache. Returns (cache, report). The cache is also written to cache_path."""
     FIXTURE = fixture
     cache_fn = cache_path
     SQUAD_IDS = squad_ids
@@ -157,45 +262,72 @@ def refresh_summaries(get, games, now, fixture, cache_path, squad_ids):
         for _p in (_c.get("p") or {}).values():
             _p["m"] = (_p.get("m") or []) + [None] * (len(M_KEYS) - len(_p.get("m") or []))
     fetched = 0
+    old_retries = 0
+    counts = Counter()
     MAX_FETCH = int(os.environ.get("MAX_SUMMARY_FETCH", "900"))
     BUDGET = float(os.environ.get("SUMMARY_BUDGET_SEC", "1500"))   # stop fetching after ~25 min; the next run continues
     t_start = time.time()
-    os.makedirs(os.path.dirname(cache_fn) or '.', exist_ok=True)
-    missing, failed = 0, 0
+    os.makedirs(os.path.dirname(cache_fn) or ".", exist_ok=True)
     for r in reversed(games):          # newest first, so recent games are always covered
-        c = cache.get(str(r["id"]))
-        # a summary that wasn't there yet is retried every run for 3 days (AoE4World often posts it late)
-        fresh = c and ((c.get("missing") and now - r["t"] > timedelta(days=3)) or (not c.get("missing") and c.get("v") == CACHE_V))
-        if fresh or fetched >= MAX_FETCH:
+        gid = str(r["id"])
+        c = cache.get(gid)
+        if c and not c.get("missing") and c.get("v") == CACHE_V:
+            continue
+        if fetched >= MAX_FETCH:
+            continue
+        # Already known to be missing, and old enough that AoE4World has had its 3 days.
+        old_missing = bool(c and c.get("missing") and now - r["t"] > timedelta(days=RECENT_RETRY_DAYS))
+        if old_missing and (old_retries >= OLD_RETRY_CAP or not backoff_due(c, now)):
             continue
         if time.time() - t_start > BUDGET:
             print("summary time budget reached; continuing next run")
             break
+        if old_missing:
+            old_retries += 1
         try:
             s = get(f"/players/{r['pid']}/games/{r['id']}/summary?camelize=true", base="https://aoe4world.com", tries=2, timeout=20)
-        except urllib.error.HTTPError as e:
-            if e.code in (404, 410):
-                if c and c.get("p"):           # summary gone since we cached it: keep the old numbers, stop retrying
-                    c["v"] = CACHE_V
-                else:
-                    cache[str(r["id"])] = {"missing": True, "v": CACHE_V}
-                missing += 1
+        except Exception as exc:
+            reason = classify_summary_error(exc, bool(fixture))
+            if reason is None:
+                print(f"summary {gid}: unexpected error", file=sys.stderr)
+                traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)
+                raise
+            # A summary we already stored that has since 404'd: keep the numbers, stop retrying.
+            if reason == "not_available" and c and c.get("p"):
+                c["v"] = CACHE_V
             else:
-                failed += 1
+                _remember_failure(cache, gid, c, reason, now, r["t"])
+            counts[reason] += 1
+            if reason != "not_available" or old_missing:
+                _log_failure(gid, reason, exc)
+            if not FIXTURE:
+                time.sleep(0.5)
             continue
-        except Exception:
-            failed += 1
-            continue
+        try:
+            dur = s.get("duration") or r["dur"]
+            players = {str(p["profileId"]): reduce_player(p, dur, str(p["profileId"]) in SQUAD_IDS) for p in s.get("players", [])}
+        except Exception as exc:
+            counts["parse_error"] += 1
+            _log_failure(gid, "parse_error", exc)
+            raise
         fetched += 1
+        cache[gid] = {"v": CACHE_V, "wr": s.get("winReason"), "p": players}
         if fetched % 50 == 0:
             print(f"  {fetched} summaries fetched ({time.time() - t_start:.0f}s)", flush=True)
-        dur = s.get("duration") or r["dur"]
-        cache[str(r["id"])] = {"v": CACHE_V, "wr": s.get("winReason"), "p": {str(p["profileId"]): reduce_player(p, dur, str(p["profileId"]) in SQUAD_IDS) for p in s.get("players", [])}}
-        if fetched % 50 == 0:
             with open(cache_fn, "w") as f:
                 json.dump(cache, f, separators=(",", ":"))
         if not FIXTURE:
             time.sleep(0.5)
-    print(f"summaries: fetched {fetched} new, {missing} not available, {failed} failed, {len(cache)} in cache")
-
-    return cache
+    parts = [f"fetched {fetched} new"]
+    labels = {"not_available": "not available", "rate_limited": "rate limited", "timeout": "timeout",
+              "parse_error": "parse error", "http_error": "http error"}
+    parts += [f"{counts[k]} {labels[k]}" for k in labels if counts[k]]
+    if old_retries:
+        parts.append(f"{old_retries} older retried")
+    parts.append(f"{len(cache)} in cache")
+    print("summaries: " + ", ".join(parts))
+    if counts["parse_error"]:
+        print(f"summary parse errors: {counts['parse_error']} (tracebacks above)", file=sys.stderr)
+    with open(cache_fn, "w") as f:
+        json.dump(cache, f, separators=(",", ":"))
+    return cache, {"fetched": fetched, "byReason": {k: counts[k] for k in labels}, "oldRetries": old_retries}

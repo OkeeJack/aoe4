@@ -7,13 +7,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from refresh import main  # noqa: E402
+from refreshlib.statsutil import med  # noqa: E402
+from refreshlib.summaries import M_KEYS  # noqa: E402
+from refreshlib.targets import apply_targets, measure_target  # noqa: E402
 
 
 class RefreshFixtureTests(unittest.TestCase):
@@ -36,3 +39,161 @@ class RefreshFixtureTests(unittest.TestCase):
             self.assertLessEqual(details["coverage"][0], details["coverage"][1])
             self.assertEqual(summary["pulled_ts"], "2026-12-15T20:00:00Z")
             self.assertIn("chew", summary["players"])
+            cov = summary["summaryCoverage"]
+            self.assertEqual(cov["withSummary"] + sum(cov["reasons"].values()), cov["total"])
+            self.assertEqual(details["summaryCoverage"], cov)
+            self.assertEqual(details["coverage"], [cov["withSummary"], cov["total"]])
+            self.assertTrue(cov["periods"])
+
+
+class TargetMeasureTests(unittest.TestCase):
+    def test_progress_and_hit_share_one_window(self):
+        short = measure_target([1800, 1900, 1850], 1750, 1)
+        self.assertFalse(short["hit"])
+        self.assertEqual((short["since"], short["n"], short["need"]), (3, 3, 10))
+        self.assertEqual(short["med"], med([1800, 1900, 1850]))
+        # Games before the latest 10 are not the measure, even when they pull the longer median down.
+        early = [1000] * 12 + [1800] * 10
+        long = measure_target(early, 1750, 1)
+        self.assertTrue(long["hit"])
+        self.assertEqual(long["med"], 1800)
+        self.assertEqual(long["n"], 10)
+        self.assertEqual(med(early), 1000)
+        self.assertFalse(measure_target([1700] * 10, 1750, 1)["hit"])
+        self.assertTrue(measure_target([250] * 10, 280, -1)["hit"])
+        self.assertFalse(measure_target([300] * 9, 280, -1)["hit"])
+
+    def test_focus_card_uses_games_since_the_target_was_set(self):
+        """A since-set median can clear the target before 10 games, without counting as hit.
+        The last-20 median (the old progress number) stays on `now` and can disagree."""
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("America/Los_Angeles")
+        now = datetime(2026, 12, 15, 20, tzinfo=timezone.utc)
+        idx = M_KEYS.index("r15")
+        names, pid = ["chew"], "4054175"
+        games, cache = [], {}
+        for i in range(35):
+            day = datetime(2026, 12, 1, 12, tzinfo=tz) + timedelta(days=0 if i < 29 else 11)
+            # 29 games on Dec 1 at 1400/min, then 6 on Dec 12 at 1900/min. Target was set Dec 10.
+            local = day if i < 29 else datetime(2026, 12, 12, 12, tzinfo=tz)
+            gid = 1000 + i
+            games.append({"id": gid, "t": local.astimezone(timezone.utc), "local": local, "dur": 1200,
+                          "win": i % 2, "tm": 1200, "om": 1200, "map": "Dry Arabia", "mem": {"chew": "french"}})
+            me = {"m": [None] * len(M_KEYS), "team": 0, "civ": "french"}
+            opp = {"m": [None] * len(M_KEYS), "team": 1, "civ": "english"}
+            me["m"][idx] = 1900 if i >= 29 else 1400
+            opp["m"][idx] = 1500
+            cache[str(gid)] = {"v": 11, "p": {pid: me, "9": opp}}
+        targets = {"chew": [{"k": "r15", "dir": 1, "base": 1600.0, "target": 1750, "set": "2026-12-10",
+                             "win": 1720, "loss": 1475, "opp": 1500}]}
+        details = {}
+        apply_targets(names, games, cache, targets, now, tz, {"chew": 4054175}, details)
+        card = next(t for t in details["focus"]["chew"] if t["set"] == "2026-12-10")
+        self.assertFalse(card.get("hit"))
+        self.assertEqual(card["nSince"], 6)
+        self.assertEqual((card["progN"], card["need"], card["progMed"]), (6, 10, 1900))
+        self.assertGreater(card["progMed"], card["target"])
+        self.assertEqual(card["now"], 1400)
+
+
+class SummaryCoverageTests(unittest.TestCase):
+    def test_errors_are_classified_and_parse_errors_are_not_swallowed(self):
+        import io
+        import urllib.error
+        from contextlib import redirect_stderr
+        from email.message import EmailMessage
+        from refreshlib.summaries import classify_summary_error, refresh_summaries
+
+        def http(code):
+            return urllib.error.HTTPError("http://aoe4world.com", code, "no", EmailMessage(), io.BytesIO())
+
+        self.assertEqual(classify_summary_error(http(404)), "not_available")
+        self.assertEqual(classify_summary_error(http(410)), "not_available")
+        self.assertEqual(classify_summary_error(http(429)), "rate_limited")
+        self.assertEqual(classify_summary_error(http(500)), "http_error")
+        self.assertEqual(classify_summary_error(TimeoutError("timed out")), "timeout")
+        self.assertEqual(classify_summary_error(urllib.error.URLError(TimeoutError("timed out"))), "timeout")
+        self.assertEqual(classify_summary_error(json.JSONDecodeError("Expecting value", "", 0)), "parse_error")
+        self.assertEqual(classify_summary_error(FileNotFoundError("x"), fixture=True), "not_available")
+        self.assertIsNone(classify_summary_error(FileNotFoundError("x"), fixture=False))
+        self.assertIsNone(classify_summary_error(RuntimeError("bug")))
+
+        now = datetime(2026, 12, 15, 20, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            game = {"id": 7, "t": now - timedelta(days=1), "dur": 1000, "pid": 1}
+            err = io.StringIO()
+
+            def bad_json(path, **kw):
+                raise json.JSONDecodeError("Expecting value", "doc", 0)
+
+            with redirect_stderr(err):
+                cache, report = refresh_summaries(bad_json, [game], now, "fixture", str(data / "game_metrics.json"), {"1"})
+            self.assertIn("PARSE ERROR game 7", err.getvalue())
+            self.assertEqual(report["byReason"]["parse_error"], 1)
+            self.assertEqual(cache["7"]["reason"], "parse_error")
+            self.assertNotIn("p", cache["7"])
+
+            def bad_shape(path, **kw):
+                return {"players": [1], "duration": 1000, "winReason": "surrender"}
+
+            err = io.StringIO()
+            with redirect_stderr(err):
+                with self.assertRaises(TypeError):
+                    refresh_summaries(bad_shape, [game], now, "fixture", str(data / "other.json"), {"1"})
+            self.assertIn("PARSE ERROR game 7", err.getvalue())
+            self.assertIn("TypeError", err.getvalue())
+
+    def test_older_misses_retry_in_a_capped_batch_with_backoff(self):
+        import io
+        import urllib.error
+        from email.message import EmailMessage
+        from refreshlib.summaries import OLD_RETRY_CAP, refresh_summaries
+
+        now = datetime(2026, 12, 15, 20, tzinfo=timezone.utc)
+        # i=0 is 50 days old; i=39 is 11 days old, so the newest of these is still past the 3-day window.
+        games = [{"id": i, "t": now - timedelta(days=50 - i), "dur": 1000, "pid": 1} for i in range(40)]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "game_metrics.json"
+            path.write_text(json.dumps({str(g["id"]): {"missing": True, "v": 11} for g in games}))
+            calls = []
+
+            def missing(path, **kw):
+                calls.append(path)
+                raise urllib.error.HTTPError("http://aoe4world.com", 404, "no", EmailMessage(), io.BytesIO())
+
+            cache, report = refresh_summaries(missing, games, now, "fixture", str(path), {"1"})
+            self.assertEqual(len(calls), OLD_RETRY_CAP)
+            self.assertEqual(report["oldRetries"], OLD_RETRY_CAP)
+            self.assertEqual(report["byReason"]["not_available"], OLD_RETRY_CAP)
+            retried = [g for g in games if cache[str(g["id"])].get("next")]
+            self.assertEqual(len(retried), OLD_RETRY_CAP)
+            # Newest first, and not again until the backoff date.
+            self.assertEqual(sorted(int(g["id"]) for g in retried), list(range(40 - OLD_RETRY_CAP, 40)))
+            first = list(calls)
+            calls.clear()
+            refresh_summaries(missing, games, now, "fixture", str(path), {"1"})
+            self.assertEqual(len(calls), OLD_RETRY_CAP)
+            self.assertTrue(set(first).isdisjoint(calls))
+
+            def mixed(path, **kw):
+                calls.append(path)
+                if "/games/1/" in path:
+                    raise urllib.error.HTTPError("http://aoe4world.com", 429, "slow", EmailMessage(), io.BytesIO())
+                raise TimeoutError("timed out")
+
+            young = [
+                {"id": 1, "t": now - timedelta(days=1), "dur": 1000, "pid": 1},
+                {"id": 2, "t": now - timedelta(days=1), "dur": 1000, "pid": 1},
+            ]
+            path.write_text("{}")
+            calls.clear()
+            _, report = refresh_summaries(mixed, young, now, "fixture", str(path), {"1"})
+            self.assertEqual(report["byReason"]["rate_limited"], 1)
+            self.assertEqual(report["byReason"]["timeout"], 1)
+            self.assertEqual(report["byReason"]["not_available"], 0)
+            # Still inside the 3-day window, so the next run tries them again.
+            calls.clear()
+            refresh_summaries(mixed, young, now, "fixture", str(path), {"1"})
+            self.assertEqual(len(calls), 2)
