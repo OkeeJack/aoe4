@@ -261,6 +261,7 @@ td.lo{color:var(--mute)}
 <div class="panel"><h3 class="h3">Weaknesses</h3><div id="pvWk"></div></div>
 </div>
 <p class="note" id="pvSwNote"></p>
+<div class="panel sec" id="pvTrends" hidden><h3 class="h3">What actually moves your win rate</h3><div id="pvTrendBody"></div><p class="note" id="pvTrendNote"></p></div>
 <div class="panel sec"><h3 class="h3">Working on</h3><div class="fcs" id="pvFocus"></div></div>
 <div class="panel sec"><h3 class="h3">Buildings by 15 minutes</h3><div class="grid2" style="margin-top:4px" id="pvBld"></div><p class="note" id="pvBldNote"></p></div>
 <div class="grid3 sec">
@@ -517,7 +518,8 @@ footer a{color:inherit}
 <footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>.<br id="covBr" hidden><span id="cov"></span><br>Ranked 2v2, 3v3 and 4v4 only; none of the three plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
 
 <script>
-function run(D,A,DT){
+function run(D,A,DT,CFG){
+const FEAT=(CFG&&CFG.features)||{};
 const P=['chew','Rosemite','jMulla'];
 const COL={chew:'var(--c0)',Rosemite:'var(--c1)',jMulla:'var(--c2)',Mophat21:'var(--c3)'};
 const SLUG={chew:'chew',rosemite:'Rosemite',jmulla:'jMulla'};
@@ -560,6 +562,15 @@ function swLists(p){
  const gapAll=famPick(S.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()&&st.now!=null&&st.win!=null&&(st.win-st.now)*st.dir>0),([,st])=>(st.win-st.now)*st.dir/st.iqr*(st.impZ||0));
  return {str,wk,gap:gapAll.filter(([,st])=>st.cls!=='strength'),gapAll};
 }
+function trendSentence(e){
+ const sd=e.sd==null?'':e.unit==='s'?mmss(e.sd):`${Math.round(e.sd)}${e.unit||''}`;
+ const cmp=e.dir>0?'at or above':'at or below';
+ const thr=e.thr==null?'':e.unit==='s'?mmss(e.thr):`${Math.round(e.thr)}${e.unit||''}`;
+ let s=`After the MMR gap, one standard deviation ${e.dir>0?'higher':'lower'}${sd?` (about ${sd})`:''} goes with <b>${e.or.toFixed(2)}×</b> the odds of winning (${e.lo.toFixed(2)}–${e.hi.toFixed(2)}), in ${e.nG} games.`;
+ if(thr)s+=` Starting-point split, not a proven target: ${cmp} ${thr} won ${e.wA}% of ${e.nA}, otherwise ${e.wB}% of ${e.nB}.`;
+ if(e.outcome)s+=` ${esc(e.outcome)}`;
+ return s;
+}
 function profile(p){
  const d=D.players[p],tot=d.total[0],sh=x=>Math.round(100*x[1]/tot),wr=x=>f1(pct(x[2],x[1]));
  const cv=d.civ,main=cv[0];
@@ -570,7 +581,11 @@ function profile(p){
  const strengthFams=new Set(str.map(([k])=>scFam(k)));
  const wk2=wk.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ());
  const picked=wk2.length?wk2.slice().sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0]:gapAll.find(([k])=>scFam(k)!==sk);
- if(picked){const [k,st]=picked,dip=!wk2.length&&(st.cls==='strength'||strengthFams.has(scFam(k)));
+ const trendFam=k=>scFam(k.replace(/^d_/,'').replace(/^vl1[05]$/,'vl15'));
+ const trendHit=FEAT.trends&&DT&&DT.trends&&(DT.trends.players[p]||[]).filter(e=>e.clear&&e.badSide&&!e.outcome).sort((a,b)=>b.lo-a.lo)[0];
+ if(FEAT.trends&&trendHit){const dip=trendHit&&(strengthFams.has(trendFam(trendHit.k))||(scOf(p).stats[trendHit.k]||{}).cls==='strength');
+  L.push(`<b>${dip?'Recent dip':'Costs you most'}:</b> ${esc(trendHit.label)}. ${trendSentence(trendHit)}${dip?' This is still a strength; the recent games are just on the worse side of the starting-point split.':''}`);}
+ else if(picked){const [k,st]=picked,dip=!wk2.length&&(st.cls==='strength'||strengthFams.has(scFam(k)));
   L.push(`<b>${dip?'Recent dip':'Costs you most'}:</b> ${esc(lowLab(k))}. ${st.cls==='weakness'?`You beat the enemy team in only ${st.beat.toFixed(0)}% of ${st.beatN} games. `:''}You win ${winSplit(k,st)}; over your last ${DT.recentN||20} you're at ${esc(fmtMet(k,st.now))}.${dip?' This is still a strength; these games are just behind your level in wins.':''}`);}
  L.push(`<b>Main civ:</b> ${esc(civ(main[0]))} in ${sh(main)}% of games, ${wr(main)} won.`);
  const F=((DT&&DT.focus)||{})[p]||[],act=F.filter(t=>!t.hit);
@@ -753,6 +768,13 @@ function player(p){
  $('pvWk').innerHTML=nS?(wk.length?wk.slice(0,4).map(([k,st])=>swItem(k,st,'dn')).join(''):`<p class="mute" style="margin:0 0 12px">No early stat loses to the enemy team often enough to rule out chance.</p>`+(gap[0]?`<p class="mute" style="margin:0 0 6px;font-size:13px">Biggest gap to your level in wins:</p>`+(([k,st])=>{const [ra,rb]=atRate(st);return `<div class="sw dn"><b>${esc(MET[k][0])}</b>${mk(k,st)}<p>${esc(fmtMet(k,st.now))} lately; you win ${ra.toFixed(0)}% ${lvlTxt(k,st)==='none lost'?'with':'at'} ${esc(lvlTxt(k,st))}, ${rb.toFixed(0)}% otherwise.</p></div>`})(gap[0]):'')):'';
  $('pvSwNote').textContent=nS?`Strength or weakness: how often you beat the enemy team's median in the same game (same lobby, so similar rating), when that's far enough from 50% not to be chance. Related stats (gather rate at 10 and 15 min, or villagers and villagers lost) are shown once. In each chart, further right is better; the dashed line marks your level in wins (medians over games with a summary).`:'';
  $('pvFocus').innerHTML=focusCards(p);
+ const tr=FEAT.trends&&DT&&DT.trends&&DT.trends.players&&DT.trends.players[p];
+ $('pvTrends').hidden=!tr;
+ if(tr){const clear=tr.filter(e=>e.clear),rest=tr.filter(e=>!e.clear);
+  const card=e=>`<div class="sw${e.outcome?'':e.badSide?' dn':' up'}"><b>${esc(e.label)}${e.outcome?' <span class="badge">Mostly a result</span>':''}</b><p>${trendSentence(e)}</p></div>`;
+  $('pvTrendBody').innerHTML=(clear.length?clear.map(card).join(''):'<p class="mute">No stat has an MMR-adjusted interval that excludes no effect.</p>')+(rest.length?`<details class="more"><summary class="mute">${rest.length} more whose interval includes no effect</summary>${rest.map(card).join('')}</details>`:'');
+  $('pvTrendNote').textContent=`Odds ratios are per 1 standard deviation, holding the team MMR gap fixed, from ${tr[0]?tr.reduce((a,e)=>Math.max(a,e.n||0),0):0} games with a summary. A threshold is the split in the middle half of games with the biggest win-rate gap. It is a starting point, not a target.`;
+ }
  pvBuildings(p);
  const maxG=Math.max(...d.civ.map(x=>x[1]));
  $('pvCiv').innerHTML=d.civ.filter(x=>x[1]>=3).map(([cv,n,w])=>`<div class="row"><span>${esc(civ(cv))}</span><span class="bar"><i style="width:${(100*n/maxG).toFixed(1)}%;background:${c}"></i></span><span class="v">${n} <small>games ·</small> ${f1(pct(w,n))}</span></div>`).join('')+'<p class="note">Bar: games played. None of these win rates is clearly different from your usual unless it shows under Matchups that stand out.</p>';

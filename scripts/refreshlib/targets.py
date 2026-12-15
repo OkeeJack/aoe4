@@ -32,7 +32,7 @@ def measure_target(values, target, direction, need=HIT_N):
     return {"med": m, "n": len(window), "since": len(values), "need": need, "hit": len(values) >= need and reached}
 
 
-def apply_targets(names, games, cache, targets, now, tz, id_by, details):
+def apply_targets(names, games, cache, targets, now, tz, id_by, details, trend_focus=None):
     """Update targets in place and attach focus, scout and recentN to details.
 
     Returns (summ, KST, focus, IDX, mval) for the later metric stages.
@@ -178,6 +178,8 @@ def apply_targets(names, games, cache, targets, now, tz, id_by, details):
                 continue
             sc_ = scout[name]["stats"].get(k) or {}
             bonus = (.3 if sc_.get("cls") == "weakness" else 0) + .1 * max(0, min(4, sc_.get("impZ") or 0))   # weaknesses that decide games first
+            if trend_focus and k in trend_focus.get(name, ()):   # features.trends: MMR-adjusted interval excludes no effect
+                bonus += 0.35
             cands.append((sep + .5 * d * (st_["opp"] - st_["now"]) / st_["iqr"] + bonus, k, st_, tgt))
         early = {fam(k): k for _, k, _, _ in sorted(cands, key=lambda x: x[1][-2:] if x[1][-2:].isdigit() else "99", reverse=True)}
         cands = [x for x in cands if fam(x[1]) not in "rv" or early[fam(x[1])] == x[1]]    # 10-min stat over 15-min when both qualify

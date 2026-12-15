@@ -1,5 +1,9 @@
 {
   "timezone": "America/Los_Angeles",
+  "features": {
+    "trends": false,
+    "windows": false
+  },
   "players": [
     {
       "name": "chew",

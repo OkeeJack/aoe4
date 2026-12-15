@@ -17,7 +17,9 @@ from refreshlib.fetch import fetch_games
 from refreshlib.http import make_getter
 from refreshlib.metrics import build_details, build_pre_summary
 from refreshlib.output import write_outputs
-from refreshlib.summaries import coverage_report, refresh_summaries
+from refreshlib.summaries import M_KEYS, coverage_report, refresh_summaries
+from refreshlib.targets import FOCUS_KEYS
+from refreshlib.trendstats import build_report, slim_for_page
 
 
 def _arg(argv, flag):
@@ -53,7 +55,17 @@ def main(argv=None, now=None):
             targets = json.load(f)
     else:
         targets = {}
-    details = build_details(games, per_player, profiles, names, by_id, tz, now, cache, targets, data_dir, by_sess, analysis)
+    features = cfg.get("features") or {}
+    # Off unless config.json features.trends is true. The gap is team MMR, the same control as trends.py.
+    trend_page = None
+    trend_focus = None
+    if features.get("trends"):
+        gap = {str(r["id"]): r["tm"] - r["om"] for r in games if r.get("tm") is not None and r.get("om") is not None}
+        trend_page = slim_for_page(build_report(cache, M_KEYS, players, gap), FOCUS_KEYS)
+        trend_focus = {name: set(keys) for name, keys in trend_page["focus"].items()}
+    details = build_details(games, per_player, profiles, names, by_id, tz, now, cache, targets, data_dir, by_sess, analysis, trend_focus)
+    if trend_page:
+        details["trends"] = {"minSide": trend_page["minSide"], "players": trend_page["players"]}
     summary["summaryCoverage"] = details["summaryCoverage"] = coverage_report(games, cache)
     details["coverage"] = [summary["summaryCoverage"]["withSummary"], summary["summaryCoverage"]["total"]]
     write_outputs(data_dir, cache_path, targets_path, cache, targets, summary, analysis, details)

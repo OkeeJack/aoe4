@@ -3,6 +3,8 @@
     python -m unittest discover -s scripts -p test_refresh.py
 """
 import json
+import math
+import random
 import subprocess
 import sys
 import tempfile
@@ -40,6 +42,8 @@ class RefreshFixtureTests(unittest.TestCase):
             self.assertLessEqual(details["coverage"][0], details["coverage"][1])
             self.assertEqual(summary["pulled_ts"], "2026-12-15T20:00:00Z")
             self.assertIn("chew", summary["players"])
+            self.assertNotIn("trends", details)
+            self.assertNotIn("windows", details)
             cov = summary["summaryCoverage"]
             self.assertEqual(cov["withSummary"] + sum(cov["reasons"].values()), cov["total"])
             self.assertEqual(details["summaryCoverage"], cov)
@@ -244,3 +248,27 @@ class FalseDiscoveryTests(unittest.TestCase):
         self.assertFalse(intervals_differ(0, 0, 5, 5))
         # Close rates on small samples overlap.
         self.assertFalse(intervals_differ(6, 9, 5, 8))
+
+
+class TrendStatTests(unittest.TestCase):
+    def test_a_real_effect_is_clear_and_a_late_stat_is_flagged(self):
+        from refreshlib.trendstats import OUTCOME, bad_side, effect_clear, evaluate, slim_effect
+        rng = random.Random(1)
+        rows = []
+        for i in range(200):
+            x = float(i)
+            p = 1 / (1 + math.exp(-(x - 100) / 30))
+            rows.append({"f": {"r10": x}, "win": 1 if rng.random() < p else 0, "gap": rng.uniform(-30, 30)})
+        found = evaluate(rows, "r10", 1)
+        self.assertIsNotNone(found)
+        self.assertTrue(effect_clear(found))
+        self.assertGreater(found["lo"], 1)
+        late = slim_effect({"k": "vl15", "label": "Villagers lost by 15 min", "unit": "", "dir": -1, "n": 100,
+                            "or": 2.7, "lo": 1.6, "hi": 4.5, "nG": 80, "sd": 2, "thr": 2, "now": 4,
+                            "wA": 60, "wB": 30, "nA": 50, "nB": 50})
+        self.assertIn("already going against you", late["outcome"])
+        self.assertTrue(late["clear"])
+        self.assertTrue(bad_side({"dir": -1, "now": 4, "thr": 2}))
+        self.assertFalse(effect_clear({"lo": 0.8, "hi": 1.3}))
+        self.assertIn("vl15", OUTCOME)
+        self.assertIn("m15", OUTCOME)

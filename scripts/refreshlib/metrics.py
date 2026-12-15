@@ -274,7 +274,7 @@ def build_pre_summary(games, per_player, profiles, names, tz, now):
     return summary, analysis, by_sess
 
 
-def build_details(games, per_player, profiles, names, by_id, tz, now, cache, targets, data_dir, by_sess, analysis):
+def build_details(games, per_player, profiles, names, by_id, tz, now, cache, targets, data_dir, by_sess, analysis, trend_focus=None):
     """details.json, mutating targets. Also writes game_features.csv into data_dir."""
     NAMES = names
     BY_ID = by_id
@@ -430,7 +430,7 @@ def build_details(games, per_player, profiles, names, by_id, tz, now, cache, tar
         "m": {k: {n: [qmed(qrows[q][n], k) for q in qs] for n in NAMES} for k in OT_KEYS},
     }
 
-    summ, KST, focus, IDX, mval = apply_targets(NAMES, games, cache, targets, now, TZ, ID_BY, details)
+    summ, KST, focus, IDX, mval = apply_targets(NAMES, games, cache, targets, now, TZ, ID_BY, details, trend_focus)
     # ---------------------------------------------------------------- openings and army composition
     ARMY = ("Infantry", "Ranged", "Cavalry", "Siege", "Other")
     CLASSES = ("Infantry", "Ranged", "Cavalry", "Siege", "Navy", "Religious", "Other")
