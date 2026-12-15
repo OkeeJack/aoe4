@@ -272,3 +272,30 @@ class TrendStatTests(unittest.TestCase):
         self.assertFalse(effect_clear({"lo": 0.8, "hi": 1.3}))
         self.assertIn("vl15", OUTCOME)
         self.assertIn("m15", OUTCOME)
+
+
+class WindowTests(unittest.TestCase):
+    def test_season_and_ninety_days_and_small_civs_drop_out(self):
+        from zoneinfo import ZoneInfo
+        from refreshlib.windows import build_windows
+        tz = ZoneInfo("America/Los_Angeles")
+        now = datetime(2026, 12, 15, 20, tzinfo=timezone.utc)
+        games = []
+        for i in range(12):
+            local = datetime(2026, 12, 10, 12, tzinfo=tz)
+            games.append({"id": i, "local": local, "t": local, "season": 9, "win": i % 2, "map": "Dry Arabia",
+                          "mem": {"chew": "french"}, "oc": ["english"], "dur": 1200, "tm": 1000, "om": 1000})
+        for i in range(12, 21):
+            local = datetime(2026, 12, 10, 12, tzinfo=tz)
+            games.append({"id": i, "local": local, "t": local, "season": 9, "win": 1, "map": "Dry Arabia",
+                          "mem": {"chew": "ottomans"}, "oc": ["english"], "dur": 1200, "tm": 1000, "om": 1000})
+        old = datetime(2025, 1, 1, 12, tzinfo=tz)
+        games.append({"id": 99, "local": old, "t": old, "season": 3, "win": 0, "map": "Lipany",
+                      "mem": {"chew": "french"}, "oc": ["rus"], "dur": 1000, "tm": 1000, "om": 1000})
+        built = build_windows(games, {}, ["chew"], {"chew": 1}, now, tz)
+        self.assertEqual([x["id"] for x in built["order"]], ["all", "season", "d90"])
+        self.assertEqual(built["season"]["label"], "This season")
+        self.assertEqual(list(built["all"]["players"]["chew"]["byCiv"]), ["french"])
+        self.assertNotIn("ottomans", built["all"]["players"]["chew"]["byCiv"])
+        self.assertEqual(built["d90"]["players"]["chew"]["total"][0], 21)
+        self.assertNotIn("Lipany", built["d90"]["maps"])

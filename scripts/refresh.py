@@ -20,6 +20,7 @@ from refreshlib.output import write_outputs
 from refreshlib.summaries import M_KEYS, coverage_report, refresh_summaries
 from refreshlib.targets import FOCUS_KEYS
 from refreshlib.trendstats import build_report, slim_for_page
+from refreshlib.windows import build_windows
 
 
 def _arg(argv, flag):
@@ -66,6 +67,8 @@ def main(argv=None, now=None):
     details = build_details(games, per_player, profiles, names, by_id, tz, now, cache, targets, data_dir, by_sess, analysis, trend_focus)
     if trend_page:
         details["trends"] = {"minSide": trend_page["minSide"], "players": trend_page["players"]}
+    if features.get("windows"):
+        details["windows"] = build_windows(games, cache, names, {name: pid for pid, name in by_id.items()}, now, tz)
     summary["summaryCoverage"] = details["summaryCoverage"] = coverage_report(games, cache)
     details["coverage"] = [summary["summaryCoverage"]["withSummary"], summary["summaryCoverage"]["total"]]
     write_outputs(data_dir, cache_path, targets_path, cache, targets, summary, analysis, details)

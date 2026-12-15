@@ -47,7 +47,7 @@ Each open target card has a suggested build taken from the player's own games (m
 ## Changing things
 
 - **Add or swap players:** edit `config.json` (name and AoE4World profile ID, which is the number in the profile URL).
-- **Optional features:** `config.json` → `features`, both `false` by default. Set one to `false` and run the refresh again to leave its extra JSON out; the page hides it as soon as it reads the flag. `trends` adds "What actually moves your win rate" on Players (the MMR-adjusted odds from `scripts/trends.py`) and lets a clear effect influence new targets and the Costs-you-most line.
+- **Optional features:** `config.json` → `features`, both `false` by default. Set one to `false` and run the refresh again to leave its extra JSON out; the page hides it as soon as it reads the flag. `trends` adds "What actually moves your win rate" on Players (the MMR-adjusted odds from `scripts/trends.py`) and lets a clear effect influence new targets and the Costs-you-most line. `windows` adds an All time / This season (or last 6 months) / Last 90 days toggle, and per-civ benchmarks where the civ has at least 10 games with a summary; otherwise the page says it is showing all civs.
 - **Change the page:** edit `app-template.html`, then run `python scripts/build_app.py app-template.html fetch index.html`.
 - **Test without the API:** `python scripts/make_fixture.py /tmp/fx` writes synthetic AoE4World responses; then `python scripts/refresh.py --fixture /tmp/fx --data-dir /tmp/aoe-data` rebuilds the JSON there and leaves `data/` alone. Pull requests run `python -m unittest discover -s scripts -p "test_*.py"` (those fixture tests, plus the replay tests).
 
