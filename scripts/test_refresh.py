@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from refresh import main  # noqa: E402
-from refreshlib.statsutil import MIN_GAMES, med, too_few_games, wilson_interval  # noqa: E402
+from refreshlib.statsutil import (  # noqa: E402
+    FDR_Q, MIN_GAMES, benjamini_hochberg, med, too_few_games, two_sided_p, wilson_interval)
 from refreshlib.summaries import M_KEYS  # noqa: E402
 from refreshlib.targets import apply_targets, measure_target  # noqa: E402
 
@@ -215,3 +216,21 @@ class WinRateTests(unittest.TestCase):
         self.assertLess(mid[0], 12 / 18)
         self.assertGreater(mid[1], 12 / 18)
         self.assertEqual(wilson_interval(0, 5)[0], 0.0)
+
+
+class FalseDiscoveryTests(unittest.TestCase):
+    def test_benjamini_hochberg_keeps_the_step_up_set(self):
+        self.assertEqual(FDR_Q, 0.05)
+        self.assertAlmostEqual(two_sided_p(0), 1.0)
+        self.assertAlmostEqual(two_sided_p(1.959963984540054), 0.05, places=4)
+        self.assertEqual(two_sided_p(float("nan")), 1.0)
+        self.assertEqual(benjamini_hochberg([]), [])
+        self.assertEqual(benjamini_hochberg([0.04]), [True])
+        self.assertEqual(benjamini_hochberg([0.06]), [False])
+        # Step-up: the larger p-value clears q*2/2, so the smaller one is kept too.
+        self.assertEqual(benjamini_hochberg([0.04, 0.04]), [True, True])
+        self.assertEqual(benjamini_hochberg([0.04, 0.9]), [False, False])
+        # One real signal among many nulls does not get a free pass.
+        self.assertEqual(benjamini_hochberg([0.001] + [0.5] * 99), [False] + [False] * 99)
+        flagged = benjamini_hochberg([0.001, 0.5])
+        self.assertEqual(flagged, [True, False])

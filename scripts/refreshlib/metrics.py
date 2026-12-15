@@ -9,7 +9,7 @@ from datetime import timedelta
 
 import numpy as np
 
-from refreshlib.statsutil import agg, med, wl
+from refreshlib.statsutil import FDR_Q, agg, benjamini_hochberg, med, two_sided_p, wl
 from refreshlib.summaries import CURVE_MIN, DEATH_MIN, M_KEYS, RES_KEYS, unit_class
 from refreshlib.targets import FOCUS_KEYS, RECENT, apply_targets
 
@@ -141,7 +141,7 @@ def build_pre_summary(games, per_player, profiles, names, tz, now):
 
     # ---------------------------------------------------------------- leaks
     base = analysis["base"][1] / max(1, analysis["base"][0])
-    leaks = []
+    tested = []          # every split with 8+ games; Benjamini-Hochberg runs across this family
     CIVN = lambda c: " ".join(w.capitalize() if w not in ("of", "the") else w for w in c.split("_")).replace("Zhu Xis", "Zhu Xi's").replace("Jeanne Darc", "Jeanne d'Arc")
 
 
@@ -152,8 +152,7 @@ def build_pre_summary(games, per_player, profiles, names, tz, now):
             return
         lost = n * p - w
         z = (w - n * p) / math.sqrt(n * p * (1 - p))
-        if abs(lost) >= 2:
-            leaks.append([typ, label, n, w, round(p * 100, 1), round(lost, 1), round(z, 2)])
+        tested.append([typ, label, n, w, round(p * 100, 1), round(lost, 1), round(z, 2), two_sided_p(z)])
 
 
     for m in {r["map"] for r in games}:
@@ -187,8 +186,12 @@ def build_pre_summary(games, per_player, profiles, names, tz, now):
     trio = sel(lambda r: set(r["mem"]) == set(core))
     for k in {" / ".join(CIVN(r["mem"][n]) for n in core) for r in trio}:
         add("Team comp", k, [r for r in trio if " / ".join(CIVN(r["mem"][n]) for n in core) == k], base)
-    leaks.sort(key=lambda x: -x[5])
+    keep = benjamini_hochberg([row[7] for row in tested], FDR_Q)
+    # Flagged only when the split survives the correction and is at least ~2 games off the baseline.
+    leaks = [row[:7] for row, flag in zip(tested, keep) if flag and abs(row[5]) >= 2]
+    leaks.sort(key=lambda x: (-x[5], x[0], str(x[1])))
     analysis["leaks"] = leaks
+    analysis["leakScan"] = {"tested": len(tested), "flagged": len(leaks), "q": FDR_Q}
 
     # ---------------------------------------------------------------- win predictor
     G = [r for r in games if r["tm"] and r["om"]]

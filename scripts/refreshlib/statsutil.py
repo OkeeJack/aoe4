@@ -8,10 +8,42 @@ import math
 
 MIN_GAMES = 10
 WILSON_Z = 1.96  # 95% Wilson score interval
+FDR_Q = 0.05     # Benjamini-Hochberg false-discovery rate for a family of splits
 
 
 def too_few_games(n, minimum=MIN_GAMES):
     return n < minimum
+
+
+def two_sided_p(z):
+    """Two-sided p-value for a standard normal z. 0 maps to 1."""
+    if z is None or math.isnan(z):
+        return 1.0
+    tail = 0.5 * (1 + math.erf(abs(z) / math.sqrt(2)))
+    return min(1.0, 2 * (1 - tail))
+
+
+def benjamini_hochberg(p_values, q=FDR_Q):
+    """Which tests survive a Benjamini-Hochberg correction at false-discovery rate q.
+
+    Returns a bool per input, in the input order. The largest rank k with
+    p(k) <= q*k/m keeps every test of that rank or better.
+    """
+    m = len(p_values)
+    keep = [False] * m
+    if not m or q <= 0:
+        return keep
+    order = sorted(range(m), key=lambda i: (p_values[i], i))
+    cutoff = -1
+    for rank, i in enumerate(order, start=1):
+        if p_values[i] <= q * rank / m:
+            cutoff = rank
+    if cutoff < 0:
+        return keep
+    for rank, i in enumerate(order, start=1):
+        if rank <= cutoff:
+            keep[i] = True
+    return keep
 
 
 def wilson_interval(wins, n, z=WILSON_Z):

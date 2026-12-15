@@ -743,10 +743,16 @@ function player(p){
  pvBuildings(p);
  const maxG=Math.max(...d.civ.map(x=>x[1]));
  $('pvCiv').innerHTML=d.civ.filter(x=>x[1]>=3).map(([cv,n,w])=>`<div class="row"><span>${esc(civ(cv))}</span><span class="bar"><i style="width:${(100*n/maxG).toFixed(1)}%;background:${c}"></i></span><span class="v">${n} <small>games ·</small> ${f1(pct(w,n))}</span></div>`).join('')+'<p class="note">Bar: games played. None of these win rates is clearly different from your usual unless it shows under Matchups that stand out.</p>';
- // matchups that stand out: records too far from the player's usual win rate to be chance
- const base=d.total[1]/d.total[0],zz=(n,w)=>(w-base*n)/Math.sqrt(base*(1-base)*n);
- const outl=[...d.map.filter(x=>x[1]>=8).map(x=>['On '+x[0],x[1],x[2]]),...d.oppCiv.filter(x=>x[1]>=15).map(x=>['Against '+civ(x[0]),x[1],x[2]]),...d.civ.filter(x=>x[1]>=10).map(x=>['Playing '+civ(x[0]),x[1],x[2]])].map(x=>[...x,zz(x[1],x[2])]).filter(x=>Math.abs(x[3])>=z).sort((a,b)=>b[3]-a[3]);
- $('pvOut').innerHTML=(outl.length?outl.map(x=>wrRow(x[0],x[2],x[1],x[3]>0?'var(--ok)':'var(--bad)')).join(''):`<p class="mute" style="margin:0">No map, civ or enemy civ is clearly better or worse than your usual ${f1(100*base)}.</p>`)+`<p class="note">Only records too far from your usual ${f1(100*base)} to be chance (8+ games on a map, 10+ on a civ, 15+ meetings with an enemy civ).</p>`;
+ // matchups that stand out: two-sided z against the player's usual rate, then Benjamini-Hochberg
+ // across that family (same rule as refreshlib.statsutil.benjamini_hochberg, q = 0.05)
+ const base=d.total[1]/d.total[0],zz=(n,w)=>!n||base<=0||base>=1?NaN:(w-base*n)/Math.sqrt(base*(1-base)*n);
+ const z2p=zv=>Math.min(1,2*(1-0.5*(1+Math.erf(Math.abs(zv)/Math.SQRT2))));
+ const rows=[...d.map.filter(x=>x[1]>=8).map(x=>['On '+x[0],x[1],x[2]]),...d.oppCiv.filter(x=>x[1]>=15).map(x=>['Against '+civ(x[0]),x[1],x[2]]),...d.civ.filter(x=>x[1]>=10).map(x=>['Playing '+civ(x[0]),x[1],x[2]])].map(x=>[...x,zz(x[1],x[2])]).filter(x=>Number.isFinite(x[3]));
+ const ps=rows.map(x=>z2p(x[3])),m=ps.length,order=ps.map((p,i)=>[p,i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ let cut=-1;order.forEach(([p],rank)=>{if(p<=0.05*(rank+1)/m)cut=rank});
+ const keep=ps.map(()=>false);if(cut>=0)order.forEach(([,i],rank)=>{if(rank<=cut)keep[i]=true});
+ const outl=rows.filter((_,i)=>keep[i]).sort((a,b)=>b[3]-a[3]);
+ $('pvOut').innerHTML=(outl.length?outl.map(x=>wrRow(x[0],x[2],x[1],x[3]>0?'var(--ok)':'var(--bad)')).join(''):`<p class="mute" style="margin:0">No map, civ or enemy civ is clearly better or worse than your usual ${f1(100*base)} after correcting for how many were tested.</p>`)+`<p class="note">${outl.length} of ${m} tested stand out (5% false-discovery rate). Maps need 8 games, civs 10, enemy civs 15. Usual win rate ${f1(100*base)}.</p>`;
  $('pvLen').innerHTML=['<15','15-30','>30'].map(k=>{const x=lenOf(p,k);return wrRow(LEN[k],x[2],x[1],c)}).join('');
 }
 // ---------- leaks
