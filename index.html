@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AoE Moneyball</title>
-<meta name="claude:search" content="A scouting and coaching web app for four Age of Empires IV players who queue ranked team games together. It has a win predictor, a leaks report and a tilt check. Pick a map and which of them are on the enemy team to get a matchup plan: their win rate there, the civs they will likely play, and which civs and maps beat them. Player pages, rating history and win-rate grids work like an esports stats site or scouting dossier.">
+<meta name="claude:search" content="Coaching stats for chew, Rosemite and jMulla's Age of Empires IV ranked team games: a win predictor, tracked targets and a review of recent games. Tabs are Summary, Before Game, Last Ten and Players. Ranked 2v2, 3v3 and 4v4 from the AoE4World public API.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a scouting dossier for a ranked opponent, newspaper-graphics tidy
-   IDEA the war-council table: each enemy is a banner in their in-game player colour
-   PICTURE the matchup planner's live verdict board (map odds per player, counter-civ bars)
+/* VOICE work: coaching stats for a ranked team, newspaper-graphics tidy
+   IDEA player-colour banners, the same blue red yellow the game uses
+   PICTURE the Before Game board: benchmarks for the map you are about to play
    COLOUR white / near-black stone, AoE4 player colours blue red yellow green as banners, heraldic red accent
    TYPE Schibsted Grotesk 700-800 display + Inter text
-   LAYOUT laptop: title row, tab bar, planner controls left + verdict board right; phone: stacked, controls then board */
+   LAYOUT laptop: title row, tab bar, controls then the board; phone: stacked, controls then board */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--panel:light-dark(#f3f2ef,#1b1e21);--line:light-dark(#dcd9d3,#2e3236);--ink:light-dark(#141414,#ecebe8);--mute:light-dark(#5f5c57,#a3a19c);--acc:light-dark(#b3261e,#ff6b5e);--ok:light-dark(#1f7a44,#5fd08f);--bad:light-dark(#b3261e,#ff7a6e);--c0:#2f6fe0;--c1:#d63a2f;--c2:#d9a514;--c3:#2e9b50}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -41,6 +41,10 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 @media(max-width:480px){.tabs{gap:0}.tabs a{padding:12px 9px;font-size:15px}}
 .tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--acc)}
 .tabs a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#winBar{display:flex;gap:8px;padding:0 0 10px}
+#winBar button{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--mute);cursor:pointer}
+#winBar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#pvCivPick{display:block;margin-top:8px;font:inherit;font-size:14px;min-height:36px;max-width:16em}
 .dot{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
 .roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin:14px 0 18px}
 .rc{display:block;border:1px solid var(--line);border-top:5px solid;border-radius:0 0 8px 8px;padding:10px 14px 12px;color:inherit;text-decoration:none}
@@ -66,6 +70,7 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 <a href="#summary" data-g="summary">Last Ten</a>
 <a href="#players" data-g="players">Players</a>
 </nav>
+<div id="winBar" hidden></div>
 </div>
 </header>
 <div class="subbar"><nav class="wrap sub" id="sub" aria-label="Section"></nav></div>
@@ -101,6 +106,10 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 .bar u{position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed var(--mute);opacity:.7}
 .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:7.5em}
 .v small{color:var(--mute)}
+.v.rate{white-space:normal}
+.v.rate small{display:block;font-size:11px;line-height:1.3}
+.row.few,.wt.few,td.few{opacity:.55}
+.wt.few b{font-weight:600}
 ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 </style>
@@ -148,6 +157,7 @@ ul.tips{margin:0;padding-left:1.1em}ul.tips li{margin:6px 0}
 .tc{text-align:center;min-width:0}
 .tc b{display:block;font-family:"Schibsted Grotesk",sans-serif;font-weight:800;font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tc small{display:block;font-size:11px;color:var(--mute);white-space:nowrap}
+.tc .sub{display:block;font-size:11px;color:var(--mute);line-height:1.25;font-variant-numeric:tabular-nums}
 .tc em{display:block;font-style:normal;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tc .tt2{display:block;font-size:12px;color:var(--mute)}
 .tcard2{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:8px;padding:12px 14px}
@@ -249,13 +259,14 @@ td.lo{color:var(--mute)}
 .read p{margin:0 0 8px;max-width:70ch}
 </style>
 <section class="view wrap" id="v-player" hidden>
-<div class="pv-head" id="pvHead"><div><h2 id="pvName"></h2><span class="tag" id="pvTag"></span></div><a class="mute" id="pvLink" rel="noopener" target="_blank">AoE4World profile</a></div>
+<div class="pv-head" id="pvHead"><div><h2 id="pvName"></h2><span class="tag" id="pvTag"></span><select id="pvCivPick" hidden aria-label="Civ"></select></div><a class="mute" id="pvLink" rel="noopener" target="_blank">AoE4World profile</a></div>
 <div class="panel read" id="pvRead" style="margin-top:16px"></div>
 <div class="grid2">
 <div class="panel"><h3 class="h3">Strengths</h3><div id="pvStr"></div></div>
 <div class="panel"><h3 class="h3">Weaknesses</h3><div id="pvWk"></div></div>
 </div>
 <p class="note" id="pvSwNote"></p>
+<div class="panel sec" id="pvTrends" hidden><h3 class="h3">What actually moves your win rate</h3><div id="pvTrendBody"></div><p class="note" id="pvTrendNote"></p></div>
 <div class="panel sec"><h3 class="h3">Working on</h3><div class="fcs" id="pvFocus"></div></div>
 <div class="panel sec"><h3 class="h3">Buildings by 15 minutes</h3><div class="grid2" style="margin-top:4px" id="pvBld"></div><p class="note" id="pvBldNote"></p></div>
 <div class="grid3 sec">
@@ -509,10 +520,11 @@ table.g3{max-width:640px}
 footer{border-top:1px solid var(--line);padding:18px 0 28px;font-size:13px;color:var(--mute)}
 footer a{color:inherit}
 </style>
-<footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>.<br>Ranked 2v2, 3v3 and 4v4 only; none of the three plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
+<footer><div class="wrap">Data: <a href="https://aoe4world.com/" rel="noopener" target="_blank">AoE4World</a> public API, pulled <span id="pulled"></span>.<br id="covBr" hidden><span id="cov"></span><br>Ranked 2v2, 3v3 and 4v4 only; none of the three plays ranked 1v1. Play styles are inferred from civ picks and results, not replays.</div></footer>
 
 <script>
-function run(D,A,DT){
+function run(D,A,DT,CFG){
+const FEAT=(CFG&&CFG.features)||{};
 const P=['chew','Rosemite','jMulla'];
 const COL={chew:'var(--c0)',Rosemite:'var(--c1)',jMulla:'var(--c2)',Mophat21:'var(--c3)'};
 const SLUG={chew:'chew',rosemite:'Rosemite',jmulla:'jMulla'};
@@ -521,10 +533,36 @@ const civ=c=>CIV[c]||c.replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase());
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=(w,n)=>n?100*w/n:0;
 const f1=x=>x.toFixed(1)+'%';
+const MIN_GAMES=10;   // same cutoff as refreshlib.statsutil.MIN_GAMES
+// 95% Wilson score interval, in percentage points. Same formula as wilson_interval.
+function wilson(w,n,z=1.96){
+ if(!n||w<0||w>n)return null;
+ const p=w/n,z2=z*z,den=1+z2/n,centre=(p+z2/(2*n))/den,margin=z*Math.sqrt(p*(1-p)/n+z2/(4*n*n))/den;
+ return [Math.max(0,centre-margin)*100,Math.min(1,centre+margin)*100];
+}
+function rateBits(w,n){
+ if(!n)return {point:'—',span:'',few:true,title:'No games',n:0};
+ const iv=wilson(w,n).map(x=>Math.round(x)),few=n<MIN_GAMES;
+ const span=`${iv[0]}–${iv[1]}% · ${n} game${n===1?'':'s'}${few?' · too few games':''}`;
+ return {point:f1(pct(w,n)),span,few,title:`Wilson 95% interval ${iv[0]}–${iv[1]}%`,n};
+}
 const $=id=>document.getElementById(id);
 // player profile: every line computed from the data, so it can't go stale
 const SCK=['feudal','castle','v10','r10','m10','v15','r15','m15','vl15','apm'];
-const scOf=p=>((DT&&DT.scout&&DT.scout.players)||{})[p]||{stats:{},charts:[]};
+let WIN='all',PCIV='';
+const scOf=p=>{
+ if(FEAT.windows&&DT&&DT.windows){
+  const node=civNode(p);
+  if(PCIV&&node&&node.scout)return node.scout;
+  if(WIN!=='all'){const w=DT.windows[WIN]&&DT.windows[WIN].players&&DT.windows[WIN].players[p];if(w&&w.scout)return w.scout;}
+ }
+ return ((DT&&DT.scout&&DT.scout.players)||{})[p]||{stats:{},charts:[]};
+};
+function civNode(p){
+ if(!FEAT.windows||!DT||!DT.windows||!PCIV)return null;
+ const src=WIN==='all'?DT.windows.all:DT.windows[WIN];
+ return src&&src.players&&src.players[p]&&src.players[p].byCiv&&src.players[p].byCiv[PCIV];
+}
 const scZ=()=>(DT&&DT.scout&&DT.scout.z)||2;
 const scFam=k=>k==='vl15'?'v':/^(r|v|m)\d+$/.test(k)?k[0]:k;   // villagers lost goes with villager count: both are about villagers
 const atRate=st=>[pct(st.atW[1],st.atW[0]),pct(st.belowW[1],st.belowW[0])];
@@ -542,23 +580,39 @@ function swLists(p){
  const gapAll=famPick(S.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()&&st.now!=null&&st.win!=null&&(st.win-st.now)*st.dir>0),([,st])=>(st.win-st.now)*st.dir/st.iqr*(st.impZ||0));
  return {str,wk,gap:gapAll.filter(([,st])=>st.cls!=='strength'),gapAll};
 }
-function profile(p){
- const d=D.players[p],tot=d.total[0],sh=x=>Math.round(100*x[1]/tot),wr=x=>f1(pct(x[2],x[1]));
+function trendSentence(e){
+ const sd=e.sd==null?'':e.unit==='s'?mmss(e.sd):`${Math.round(e.sd)}${e.unit||''}`;
+ const cmp=e.dir>0?'at or above':'at or below';
+ const thr=e.thr==null?'':e.unit==='s'?mmss(e.thr):`${Math.round(e.thr)}${e.unit||''}`;
+ let s=`After the MMR gap, one standard deviation ${e.dir>0?'higher':'lower'}${sd?` (about ${sd})`:''} goes with <b>${e.or.toFixed(2)}×</b> the odds of winning (${e.lo.toFixed(2)}–${e.hi.toFixed(2)}), in ${e.nG} games.`;
+ if(thr)s+=` Starting-point split, not a proven target: ${cmp} ${thr} won ${e.wA}% of ${e.nA}, otherwise ${e.wB}% of ${e.nB}.`;
+ if(e.outcome)s+=` ${esc(e.outcome)}`;
+ return s;
+}
+function profile(p,dOver){
+ const d=dOver||D.players[p],tot=d.total[0],sh=x=>Math.round(100*x[1]/tot),wr=x=>f1(pct(x[2],x[1]));
  const cv=d.civ,main=cv[0];
  const tag=`${civ(main[0])} ${sh(main)}% · ${tot} games`;
  const L=[],{str,wk,gap,gapAll}=swLists(p);let sk=null;
  const str2=(x=>x.length?x:str.filter(([k])=>k!=='apm'))(str.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()));if(str2.length){const [k,st]=str2.sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0];sk=scFam(k);L.push(`<b>Biggest strength:</b> ${esc(lowLab(k))}. You beat the enemy team in ${st.beat.toFixed(0)}% of ${st.beatN} games (${esc(fmtMet(k,st.all))} against their ${esc(fmtMet(k,st.opp))}).`)}
  else L.push(`<b>Biggest strength:</b> none clear yet. No early stat beats the enemy team often enough to rule out chance.`);
- const wk2=wk.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ()),cost=wk2.length?wk2.sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0]:gapAll.find(([k])=>scFam(k)!==sk);
- if(cost){const [k,st]=cost,[ra,rb]=atRate(st);L.push(`<b>Costs you most:</b> ${esc(lowLab(k))}. ${st.cls==='weakness'?`You beat the enemy team in only ${st.beat.toFixed(0)}% of ${st.beatN} games. `:''}You win ${winSplit(k,st)}; over your last ${DT.recentN||20} you're at ${esc(fmtMet(k,st.now))}.`)}
+ const strengthFams=new Set(str.map(([k])=>scFam(k)));
+ const wk2=wk.filter(([k,st])=>k!=='apm'&&st.impZ>=scZ());
+ const picked=wk2.length?wk2.slice().sort((a,b)=>(b[1].impZ||0)-(a[1].impZ||0))[0]:gapAll.find(([k])=>scFam(k)!==sk);
+ const trendFam=k=>scFam(k.replace(/^d_/,'').replace(/^vl1[05]$/,'vl15'));
+ const trendHit=FEAT.trends&&DT&&DT.trends&&(DT.trends.players[p]||[]).filter(e=>e.clear&&e.badSide&&!e.outcome).sort((a,b)=>b.lo-a.lo)[0];
+ if(FEAT.trends&&trendHit){const dip=trendHit&&(strengthFams.has(trendFam(trendHit.k))||(scOf(p).stats[trendHit.k]||{}).cls==='strength');
+  L.push(`<b>${dip?'Recent dip':'Costs you most'}:</b> ${esc(trendHit.label)}. ${trendSentence(trendHit)}${dip?' This is still a strength; the recent games are just on the worse side of the starting-point split.':''}`);}
+ else if(picked){const [k,st]=picked,dip=!wk2.length&&(st.cls==='strength'||strengthFams.has(scFam(k)));
+  L.push(`<b>${dip?'Recent dip':'Costs you most'}:</b> ${esc(lowLab(k))}. ${st.cls==='weakness'?`You beat the enemy team in only ${st.beat.toFixed(0)}% of ${st.beatN} games. `:''}You win ${winSplit(k,st)}; over your last ${DT.recentN||20} you're at ${esc(fmtMet(k,st.now))}.${dip?' This is still a strength; these games are just behind your level in wins.':''}`);}
  L.push(`<b>Main civ:</b> ${esc(civ(main[0]))} in ${sh(main)}% of games, ${wr(main)} won.`);
  const F=((DT&&DT.focus)||{})[p]||[],act=F.filter(t=>!t.hit);
- L.push(act.length?`<b>Working on:</b> ${act.map(t=>`${esc(lowLab(t.k))}, ${esc(fmtMet(t.k,t.now))} now against a target of ${esc(fmtMet(t.k,t.target))}`).join('; ')}.`:'<b>Working on:</b> no tracked target yet.');
+ L.push(act.length?`<b>Working on:</b> ${act.map(t=>{const cur=t.progMed!=null?t.progMed:t.sinceMed,n=t.nSince||0,need=t.need||10;return `${esc(lowLab(t.k))}, ${cur==null?'no games yet':esc(fmtMet(t.k,cur))} since ${esc(fmtD(t.set))} (${n} of ${need} games) against a target of ${esc(fmtMet(t.k,t.target))}`}).join('; ')}.`:'<b>Working on:</b> no tracked target yet.');
  return {tag,lines:L};
 }
 const row=(label,w,n,color,mode)=>{const r=pct(w,n);const lo=n<5;const width=mode==='games'?w:r;return `<div class="row"${lo?' style="opacity:.55"':''}><span>${esc(label)}</span><span class="bar"><i style="width:${Math.max(0,Math.min(100,width)).toFixed(1)}%;background:${color}"></i>${mode==='games'?'':'<u></u>'}</span><span class="v">${mode==='games'?`${n} <small>games ·</small> ${f1(pct(w2(label),n))}`:`${f1(r)} <small>· ${n}</small>`}</span></div>`;};
 let w2=()=>0;
-const wrRow=(label,w,n,color)=>{const r=pct(w,n),lo=n<5;return `<div class="row"${lo?' style="opacity:.55"':''}><span>${esc(label)}</span><span class="bar"><i style="width:${r.toFixed(1)}%;background:${color}"></i><u></u></span><span class="v">${f1(r)} <small>· ${n} games</small></span></div>`;};
+const wrRow=(label,w,n,color)=>{const r=pct(w,n),b=rateBits(w,n);return `<div class="row${b.few?' few':''}" title="${esc(b.title)}"><span>${esc(label)}</span><span class="bar"><i style="width:${Math.max(0,Math.min(100,r)).toFixed(1)}%;background:${color}"></i><u></u></span><span class="v rate">${b.point} <small>${b.span}</small></span></div>`;};
 const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0);
 
 // header
@@ -606,33 +660,53 @@ function insights(){
  const map=$('inMap').value,who=inBoxes.filter(b=>b.checked).map(b=>b.value);
  const pc={};P.forEach(p=>{pc[p]=civSel(p).value;civSel(p).disabled=!who.includes(p)});
  try{localStorage.setItem('sq-ins',JSON.stringify({map,who,civ:pc}))}catch(e){}
- const M_=DT.maps[map],ps=who.filter(p=>M_.players[p]);
+ const M_=(!FEAT.windows||!DT.windows||WIN==='all')?DT.maps[map]:((DT.windows[WIN].maps||{})[map]||{n:0,w:0,players:{},team:{},three:{}});
+ const ps=who.filter(p=>M_.players&&M_.players[p]);
+ function withCiv(p,entry){
+  if(!FEAT.windows||!DT.windows||!entry)return {entry:entry,note:''};
+  const civId=pc[p],pack=WIN==='all'?((((DT.windows.all||{}).maps||{})[map]||{}).players||{})[p]:entry;
+  const slice=pack&&pack.byCiv&&pack.byCiv[civId];
+  if(slice&&slice.win&&(slice.nS||0)>=MIN_GAMES)return {entry:Object.assign({},entry,{win:slice.win,openCiv:slice.openCiv||entry.openCiv,bsrc:'map',nS:slice.nS}),note:`As ${civ(civId)} (${slice.nS} games with a summary).`};
+  return {entry:entry,note:civId?`Only ${slice?slice.nS||slice.n||0:0} games as ${civ(civId)} with a summary in this view, so benchmarks are all civs.`:''};
+ }
  $('inTitle').textContent=map;
  if(!who.length){$('inTiles').innerHTML='<p class="mute">Pick at least one player.</p>';$('inTeam').innerHTML='';['inBench','inMarks','inAge','inThree','inOpen','inCivs'].forEach(i=>$(i).innerHTML='');return}
  const missing=who.filter(p=>!M_.players[p]);
- $('inTiles').innerHTML=`<div class="wt"><b>${f1(pct(M_.w,M_.n))}</b><span>Squad · ${M_.n} games here</span></div>`+ps.map(p=>`<div class="wt" style="border-left-color:${COL[p]}"><b>${f1(pct(M_.players[p].w,M_.players[p].n))}</b><span>${esc(p)} · ${M_.players[p].n} games</span></div>`).join('')+missing.map(p=>`<div class="wt" style="border-left-color:${COL[p]}"><b>—</b><span>${esc(p)} · no games here</span></div>`).join('');
+ const tile=(w,n,whoLabel,edge)=>{const b=rateBits(w,n);return `<div class="wt${b.few?' few':''}" style="${edge||''}" title="${esc(b.title)}"><b>${b.point}</b><span>${whoLabel} · ${b.span||'no games'}</span></div>`};
+ $('inTiles').innerHTML=tile(M_.w,M_.n,'Squad')+ps.map(p=>tile(M_.players[p].w,M_.players[p].n,esc(p),`border-left-color:${COL[p]}`)).join('')+missing.map(p=>`<div class="wt" style="border-left-color:${COL[p]}"><b>—</b><span>${esc(p)} · no games here</span></div>`).join('');
  const cols=(f)=>ps.length?ps.map(p=>col(p,f(M_.players[p],p))).join(''):'<p class="mute">No games here for the selected players.</p>';
  const TW=['10','15','20'],pw=(x,lab)=>x&&x[0]?`${Math.round(pct(x[1],x[0]))}%`:'—';
  const tip=(b,f)=>`${b.opp!=null&&f?`Opponents: ${f(b.opp)}. `:''}Hit it: won ${b.hit[1]} of ${b.hit[0]}${b.hit[0]?` (${Math.round(pct(b.hit[1],b.hit[0]))}%)`:''}. Missed: won ${b.miss[1]} of ${b.miss[0]}${b.miss[0]?` (${Math.round(pct(b.miss[1],b.miss[0]))}%)`:''}.`;
  const fmtC=(k,v)=>k[0]==='r'&&!k.startsWith('r_')?String(Math.round(v)):fmtMet(k,v);
- const cell=(k,b,opp)=>!b||b.v==null?`<div class="tc"><span class="tt2">${k}</span><b>—</b></div>`:`<div class="tc" title="${esc(tip(b,v=>fmtC(b.key,v)))}"><b>${esc(fmtC(b.key,b.v))}</b></div>`;
+ // Same rule as statsutil.intervals_differ: non-overlapping 95% Wilson intervals.
+ const ratesDiffer=(h,m)=>{if(!h||!m||!h[0]||!m[0])return false;const a=wilson(h[1],h[0]),b=wilson(m[1],m[0]);return !!a&&!!b&&(a[1]<b[0]||b[1]<a[0])};
+ const splitLine=(h,m)=>`Hit ${h&&h[0]?Math.round(pct(h[1],h[0]))+'% of '+h[0]:'none'} · missed ${m&&m[0]?Math.round(pct(m[1],m[0]))+'% of '+m[0]:'none'}`;
+ const cell=(k,b,showTime)=>{const time=showTime?`<span class="tt2">${k} min</span>`:'';
+  if(!b||b.v==null)return {html:`<div class="tc">${time||`<span class="tt2">${k}</span>`}<b>—</b></div>`,mark:false};
+  if(!ratesDiffer(b.hit,b.miss))return {html:`<div class="tc" title="${esc(splitLine(b.hit,b.miss)+'. Not a different enough win rate to call it a mark.')}">${time||`<span class="tt2">${k}</span>`}<b>—</b></div>`,mark:false};
+  return {html:`<div class="tc" title="${esc(tip(b,v=>fmtC(b.key,v)))}">${time}<b>${esc(fmtC(b.key,b.v))}</b><span class="sub">${esc(splitLine(b.hit,b.miss))}</span></div>`,mark:true}};
  const head=`<div class="tl tlh"><span></span>${TW.map(t=>`<span>${t} min</span>`).join('')}</div>`;
  const tdesc={trade:['Villager trade','enemy villagers killed minus your villagers lost'],army:['Army lead','your team\'s military score minus theirs']};
  $('inTeam').innerHTML=['trade','army'].map(k=>{const xs=TW.map(t=>{const x=((M_.team||{})[t]||{})[k];return x?{...x,key:k+t}:null});if(xs.every(x=>!x||x.v==null))return '';
-  return `<div class="tcard2" title="${esc(tdesc[k][0]+': '+tdesc[k][1]+', whole team. Median in wins.')}"><p><b>${tdesc[k][0]}</b> <span class="mute">whole team</span></p><div class="trow">${xs.map((x,i)=>`<div class="tc" ${x&&x.v!=null?`title="${esc(tip(x))}"`:''}><span class="tt2">${TW[i]} min</span><b>${x&&x.v!=null?esc(fmtMet(x.key,x.v)):'—'}</b></div>`).join('')}</div></div>`}).join('');
+  return `<div class="tcard2" title="${esc(tdesc[k][0]+': '+tdesc[k][1]+', whole team. Median in wins.')}"><p><b>${tdesc[k][0]}</b> <span class="mute">whole team</span></p><div class="trow">${xs.map((x,i)=>cell(TW[i],x&&{...x,key:k+TW[i]},true).html).join('')}</div></div>`}).join('')+'<p class="note">A time is left blank when hitting that benchmark and missing it win about the same (95% Wilson intervals overlap).</p>';
  const ROWS=[['v','Villagers'],['r','Gather rate (per min)'],['m','Military score'],['vl','Villagers lost (at most)']];
- $('inBench').innerHTML=cols(d=>`${head}${ROWS.map(([p_,lab])=>`<div class="tl"><span>${lab}</span>${TW.map(t=>{const b=d.win[t].bench[p_+t];return cell(t,b&&{...b,key:p_+t},true)}).join('')}</div>`).join('')}${d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">Too few games with a summary here (${d.nS}), so these are from all maps.</p>`}`);
- $('inAge').innerHTML=cols(d=>{const f=d.win['10'].bench.feudal,c=d.win['15'].bench.castle;
-   const r=(lab,k,b)=>!b||b.v==null?`<dt>${lab}</dt><dd>—</dd>`:`<dt>${lab}</dt><dd title="${esc(tip(b,v=>fmtMet(k,v)))}">${esc(fmtMet(k,b.v))}</dd>`;
-   return `<dl class="bm">${r('Feudal Age by','feudal',f)}${r('Castle Age by','castle',c)}</dl>${d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">From all maps: too few games here.</p>`}`});
+ $('inBench').innerHTML=cols((d,p)=>{const v=withCiv(p,d);d=v.entry;const rows=ROWS.map(([p_,lab])=>{const cells=TW.map(t=>{const b=d.win[t]&&d.win[t].bench[p_+t];return cell(t,b&&{...b,key:p_+t},false)});if(cells.every(c=>!c.mark))return '';return `<div class="tl"><span>${lab}</span>${cells.map(c=>c.html).join('')}</div>`}).join('');
+  const src=d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">Too few games with a summary here (${d.nS}), so these are from all maps.</p>`;
+  const civNote=v.note?`<p class="note" style="margin:6px 0 0">${esc(v.note)}</p>`:'';
+  return (rows?head+rows:'<p class="mute">No benchmark here separates wins from losses.</p>')+src+civNote;});
+ $('inAge').innerHTML=cols((d,p)=>{const v=withCiv(p,d);d=v.entry;const f=d.win['10']&&d.win['10'].bench.feudal,c=d.win['15']&&d.win['15'].bench.castle;
+   const r=(lab,k,b)=>{if(!b||b.v==null||!ratesDiffer(b.hit,b.miss))return '';return `<dt>${lab}<small>${esc(splitLine(b.hit,b.miss))}</small></dt><dd title="${esc(tip(b,v=>fmtMet(k,v)))}">${esc(fmtMet(k,b.v))}</dd>`};
+   const body=r('Feudal Age by','feudal',f)+r('Castle Age by','castle',c);
+   return (body?`<dl class="bm">${body}</dl>`:'<p class="mute">No age-up here separates wins from losses.</p>')+(d.bsrc==='map'?'':`<p class="note" style="margin:6px 0 0">From all maps: too few games here.</p>`)+(v.note?`<p class="note">${esc(v.note)}</p>`:'');});
  const TH=M_.three||{},TK=Object.keys((DT.threeLabels)||{}),TL=DT.threeLabels||{};
  const UNIT={gather:'/min per player',trade:'villagers per player',army:'military per player',vil:'villagers per player',feudal:'s faster'};
  const sgn=(k,v)=>v==null?'—':(v>0?'+':v<0?'−':'')+(k==='trade'||k==='vil'?Math.abs(v).toFixed(1).replace(/\.0$/,''):Math.round(Math.abs(v)));
- $('inThree').innerHTML=TK.map(k=>`<div class="tcard2"><p><b>${esc(TL[k])}</b> <span class="mute">${esc(UNIT[k]||'')}, your team vs theirs</span></p><div class="trow">${TW.map(t=>{const x=((TH[t]||{}).stats||{})[k];return `<div class="tc"${x&&x.v!=null?` title="${esc(`Median in wins; in losses ${sgn(k,x.loss)}. Hit it: won ${x.hit[1]} of ${x.hit[0]}${x.hit[0]?` (${Math.round(pct(x.hit[1],x.hit[0]))}%)`:''}. Missed: won ${x.miss[1]} of ${x.miss[0]}${x.miss[0]?` (${Math.round(pct(x.miss[1],x.miss[0]))}%)`:''}.`)}"`:''}><span class="tt2">${t} min</span><b>${x&&x.v!=null?esc(sgn(k,x.v)):'—'}</b></div>`}).join('')}</div></div>`).join('')||'<p class="mute">The three fill in after the next refresh.</p>';
+ $('inThree').innerHTML=TK.map(k=>`<div class="tcard2"><p><b>${esc(TL[k])}</b> <span class="mute">${esc(UNIT[k]||'')}, your team vs theirs</span></p><div class="trow">${TW.map(t=>{const x=((TH[t]||{}).stats||{})[k];if(!x||x.v==null)return `<div class="tc"><span class="tt2">${t} min</span><b>—</b></div>`;const mark=ratesDiffer(x.hit,x.miss);const title=`Median in wins; in losses ${sgn(k,x.loss)}. ${splitLine(x.hit,x.miss)}.${mark?'':' Not a different enough win rate to call it a mark.'}`;return `<div class="tc" title="${esc(title)}"><span class="tt2">${t} min</span><b>${mark?esc(sgn(k,x.v)):'—'}</b>${mark?`<span class="sub">${esc(splitLine(x.hit,x.miss))}</span>`:''}</div>`}).join('')}</div></div>`).join('')||'<p class="mute">The three fill in after the next refresh.</p>';
  const allSrc=TW.every(t=>(TH[t]||{}).src==='all');
- $('inThreeNote').innerHTML=TK.length?`Targets are your team's median in wins${allSrc?' across all maps (too few games here)':' on this map'}, per player, against the enemy team. Hover a number for win rates.`:'';
- $('inMarks').innerHTML=TK.length?`<table class="mk mk3"><thead><tr><th></th><th>All 3</th><th>2 of 3</th><th>0–1</th></tr></thead><tbody>${TW.map(t=>{const MK=(TH[t]||{}).marks||[],g=l=>MK.find(x=>x[0]===l)||[l,0,0],c=(l,cls)=>{const x=g(l);return `<td><b class="${cls}">${x[1]?Math.round(pct(x[2],x[1]))+'%':'—'}</b> <small class="mute">${x[1]} games</small></td>`};
-   return `<tr><td>${t} min</td>${c('3','up')}${c('2','')}${c('0-1','dn')}</tr>`}).join('')}</tbody></table>`:'';
+ $('inThreeNote').innerHTML=TK.length?`A target is shown when hitting it and missing it have different win rates (95% Wilson intervals do not overlap)${allSrc?', from all maps because this map has too few games':''}. A blank means they win about the same. Hover a number for the counts.`:'';
+ if(FEAT.windows&&DT.windows&&WIN!=='all'){$('inThree').innerHTML='<p class="mute">The three team marks stay on All time. The benchmarks above follow this window.</p>';$('inThreeNote').textContent='';$('inMarks').innerHTML='';}
+ else $('inMarks').innerHTML=TK.length?`<table class="mk mk3"><thead><tr><th></th><th>All 3</th><th>2 of 3</th><th>0–1</th></tr></thead><tbody>${TW.map(t=>{const MK=(TH[t]||{}).marks||[],g=l=>MK.find(x=>x[0]===l)||[l,0,0],c=(l,cls)=>{const x=g(l),b=rateBits(x[2],x[1]);return `<td class="${b.few?'few':''}" title="${esc(b.title)}"><b class="${b.few?'':cls}">${x[1]?b.point:'—'}</b> <small class="mute">${b.span||'0 games'}</small></td>`};
+   return `<tr><td>${t} min</td>${c('3','up')}${c('2','')}${c('0-1','dn')}</tr>`}).join('')}</tbody></table><p class="note">Each rate is a 95% Wilson interval. Under ${MIN_GAMES} games is marked too few games; the count stays.</p>`:'';
  $('inOpen').innerHTML=cols((d,p)=>{const c=pc[p],here=(d.openCiv||{})[c]||[],nh=sum(here,r=>r[1]),all=((DT.openCivAll||{})[p]||{})[c]||[];
    const useAll=nh<5&&all.length,src=useAll?all:here,o=src.filter(r=>r[1]>=3).sort(bySample).slice(0,5);
    return `<p class="csub">As ${esc(civ(c))}: ${useAll?`only ${nh} game${nh===1?'':'s'} with a build order here, so these are from all maps`:`${nh} game${nh===1?'':'s'} with a build order here`}</p>`+(o.length?o.map(([k,nn,ww])=>wrRow(openLabel(k),ww,nn,COL[p])).join(''):'<p class="mute" style="font-size:14px">No opening played 3+ times with this civ yet.</p>')});
@@ -705,8 +779,20 @@ new ResizeObserver(drawLen).observe($('lenFig'));
 const LEN={'<15':'Under 15 min','15-30':'15 to 30 min','>30':'Over 30 min'};
 const DIF=[['opp -50+','50+ weaker'],['opp -15..-50','15–50 weaker'],['even','Even'],['opp +15..50','15–50 stronger'],['opp +50+','50+ stronger']];
 function player(p){
- const d=D.players[p],pr=D.profiles[p],c=COL[p];
- $('pvHead').style.borderTopColor=c;$('pvName').textContent=p;const pf=profile(p);$('pvTag').textContent=pf.tag;
+ let d=D.players[p];const pr=D.profiles[p],c=COL[p];
+ const pick=$('pvCivPick');
+ if(FEAT.windows&&DT&&DT.windows){
+  const src=WIN==='all'?DT.windows.all:DT.windows[WIN];
+  const civs=(src&&src.players&&src.players[p]&&src.players[p].byCiv)||{};
+  const ids=Object.keys(civs).sort((a,b)=>(civs[b].n||0)-(civs[a].n||0));
+  if(PCIV&&!civs[PCIV])PCIV='';
+  pick.hidden=!ids.length;pick.innerHTML='<option value="">All civs</option>'+ids.map(id=>`<option value="${esc(id)}"${id===PCIV?' selected':''}>${esc(civ(id))} (${civs[id].n})</option>`).join('');
+  pick.onchange=()=>{PCIV=pick.value;player(p)};
+  const node=civNode(p);
+  if(node&&node.n>=MIN_GAMES)d=Object.assign({},d,{total:node.total||[node.n,node.w],map:node.map||d.map,civ:node.civ||d.civ,oppCiv:node.oppCiv||d.oppCiv});
+  else if(WIN!=='all'&&src&&src.players&&src.players[p]){const w=src.players[p];d=Object.assign({},d,{total:w.total,map:w.map,civ:w.civ,oppCiv:w.oppCiv});}
+ }else if(pick){pick.hidden=true;PCIV='';}
+ $('pvHead').style.borderTopColor=c;$('pvName').textContent=p;const pf=profile(p,d);$('pvTag').textContent=pf.tag;
  $('pvLink').href='https://aoe4world.com/players/'+pr.id;
  $('pvRead').innerHTML=`<ul class="pfl">${pf.lines.map(t=>`<li>${t}</li>`).join('')}</ul>`;
  // strengths and weaknesses
@@ -720,15 +806,29 @@ function player(p){
  const nS=Object.keys(SC.stats).length;
  $('pvStr').innerHTML=nS?(str.length?str.slice(0,4).map(([k,st])=>swItem(k,st,'up')).join(''):'<p class="mute" style="margin:0">No early stat beats the enemy team often enough to rule out chance yet.</p>'):'<p class="mute" style="margin:0">Needs 30+ games with a summary.</p>';
  $('pvWk').innerHTML=nS?(wk.length?wk.slice(0,4).map(([k,st])=>swItem(k,st,'dn')).join(''):`<p class="mute" style="margin:0 0 12px">No early stat loses to the enemy team often enough to rule out chance.</p>`+(gap[0]?`<p class="mute" style="margin:0 0 6px;font-size:13px">Biggest gap to your level in wins:</p>`+(([k,st])=>{const [ra,rb]=atRate(st);return `<div class="sw dn"><b>${esc(MET[k][0])}</b>${mk(k,st)}<p>${esc(fmtMet(k,st.now))} lately; you win ${ra.toFixed(0)}% ${lvlTxt(k,st)==='none lost'?'with':'at'} ${esc(lvlTxt(k,st))}, ${rb.toFixed(0)}% otherwise.</p></div>`})(gap[0]):'')):'';
- $('pvSwNote').textContent=nS?`Strength or weakness: how often you beat the enemy team's median in the same game (same lobby, so similar rating), when that's far enough from 50% not to be chance. Related stats (gather rate at 10 and 15 min, or villagers and villagers lost) are shown once. In each chart, further right is better; the dashed line marks your level in wins (medians over games with a summary).`:'';
+ const fewCiv=FEAT.windows&&PCIV&&!(civNode(p)&&civNode(p).scout);
+ $('pvSwNote').textContent=(fewCiv?`Only ${civNode(p)?civNode(p).n:0} games as ${civ(PCIV)} in this view, so strengths and weaknesses are all civs. `:'')+(nS?`Strength or weakness: how often you beat the enemy team's median in the same game (same lobby, so similar rating), when that's far enough from 50% not to be chance. Related stats (gather rate at 10 and 15 min, or villagers and villagers lost) are shown once. In each chart, further right is better; the dashed line marks your level in wins (medians over games with a summary).`:'');
  $('pvFocus').innerHTML=focusCards(p);
+ const tr=FEAT.trends&&DT&&DT.trends&&DT.trends.players&&DT.trends.players[p];
+ $('pvTrends').hidden=!tr;
+ if(tr){const clear=tr.filter(e=>e.clear),rest=tr.filter(e=>!e.clear);
+  const card=e=>`<div class="sw${e.outcome?'':e.badSide?' dn':' up'}"><b>${esc(e.label)}${e.outcome?' <span class="badge">Mostly a result</span>':''}</b><p>${trendSentence(e)}</p></div>`;
+  $('pvTrendBody').innerHTML=(clear.length?clear.map(card).join(''):'<p class="mute">No stat has an MMR-adjusted interval that excludes no effect.</p>')+(rest.length?`<details class="more"><summary class="mute">${rest.length} more whose interval includes no effect</summary>${rest.map(card).join('')}</details>`:'');
+  $('pvTrendNote').textContent=`Odds ratios are per 1 standard deviation, holding the team MMR gap fixed, from ${tr[0]?tr.reduce((a,e)=>Math.max(a,e.n||0),0):0} games with a summary. A threshold is the split in the middle half of games with the biggest win-rate gap. It is a starting point, not a target.`;
+ }
  pvBuildings(p);
  const maxG=Math.max(...d.civ.map(x=>x[1]));
  $('pvCiv').innerHTML=d.civ.filter(x=>x[1]>=3).map(([cv,n,w])=>`<div class="row"><span>${esc(civ(cv))}</span><span class="bar"><i style="width:${(100*n/maxG).toFixed(1)}%;background:${c}"></i></span><span class="v">${n} <small>games ·</small> ${f1(pct(w,n))}</span></div>`).join('')+'<p class="note">Bar: games played. None of these win rates is clearly different from your usual unless it shows under Matchups that stand out.</p>';
- // matchups that stand out: records too far from the player's usual win rate to be chance
- const base=d.total[1]/d.total[0],zz=(n,w)=>(w-base*n)/Math.sqrt(base*(1-base)*n);
- const outl=[...d.map.filter(x=>x[1]>=8).map(x=>['On '+x[0],x[1],x[2]]),...d.oppCiv.filter(x=>x[1]>=15).map(x=>['Against '+civ(x[0]),x[1],x[2]]),...d.civ.filter(x=>x[1]>=10).map(x=>['Playing '+civ(x[0]),x[1],x[2]])].map(x=>[...x,zz(x[1],x[2])]).filter(x=>Math.abs(x[3])>=z).sort((a,b)=>b[3]-a[3]);
- $('pvOut').innerHTML=(outl.length?outl.map(x=>wrRow(x[0],x[2],x[1],x[3]>0?'var(--ok)':'var(--bad)')).join(''):`<p class="mute" style="margin:0">No map, civ or enemy civ is clearly better or worse than your usual ${f1(100*base)}.</p>`)+`<p class="note">Only records too far from your usual ${f1(100*base)} to be chance (8+ games on a map, 10+ on a civ, 15+ meetings with an enemy civ).</p>`;
+ // matchups that stand out: two-sided z against the player's usual rate, then Benjamini-Hochberg
+ // across that family (same rule as refreshlib.statsutil.benjamini_hochberg, q = 0.05)
+ const base=d.total[1]/d.total[0],zz=(n,w)=>!n||base<=0||base>=1?NaN:(w-base*n)/Math.sqrt(base*(1-base)*n);
+ const z2p=zv=>Math.min(1,2*(1-0.5*(1+Math.erf(Math.abs(zv)/Math.SQRT2))));
+ const rows=[...d.map.filter(x=>x[1]>=8).map(x=>['On '+x[0],x[1],x[2]]),...d.oppCiv.filter(x=>x[1]>=15).map(x=>['Against '+civ(x[0]),x[1],x[2]]),...d.civ.filter(x=>x[1]>=10).map(x=>['Playing '+civ(x[0]),x[1],x[2]])].map(x=>[...x,zz(x[1],x[2])]).filter(x=>Number.isFinite(x[3]));
+ const ps=rows.map(x=>z2p(x[3])),m=ps.length,order=ps.map((p,i)=>[p,i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ let cut=-1;order.forEach(([p],rank)=>{if(p<=0.05*(rank+1)/m)cut=rank});
+ const keep=ps.map(()=>false);if(cut>=0)order.forEach(([,i],rank)=>{if(rank<=cut)keep[i]=true});
+ const outl=rows.filter((_,i)=>keep[i]).sort((a,b)=>b[3]-a[3]);
+ $('pvOut').innerHTML=(outl.length?outl.map(x=>wrRow(x[0],x[2],x[1],x[3]>0?'var(--ok)':'var(--bad)')).join(''):`<p class="mute" style="margin:0">No map, civ or enemy civ is clearly better or worse than your usual ${f1(100*base)} after correcting for how many were tested.</p>`)+`<p class="note">${outl.length} of ${m} tested stand out (5% false-discovery rate). Maps need 8 games, civs 10, enemy civs 15. Usual win rate ${f1(100*base)}.</p>`;
  $('pvLen').innerHTML=['<15','15-30','>30'].map(k=>{const x=lenOf(p,k);return wrRow(LEN[k],x[2],x[1],c)}).join('');
 }
 // ---------- leaks
@@ -808,11 +908,13 @@ function recent(){
 function focusCards(name){
  const F=DT&&DT.focus&&DT.focus[name];
  if(!F||!F.length)return '<p class="mute" style="margin:0">No tracked targets yet. One is set once a player has 30+ games with a summary and an early-game stat that clearly separates their wins from their losses.</p>';
- return F.slice().sort((a,b)=>(a.hit?1:0)-(b.hit?1:0)).map(t=>{const f=v=>fmtMet(t.k,v),span=t.target-t.base,cur=t.now,prog=t.hit?1:span&&cur!=null?Math.max(0,Math.min(1,(cur-t.base)/span)):0;
-  return `<div class="fc${t.hit?' hit':''}"><div class="fc-h"><b>${esc(MET[t.k][0])}</b>${t.hit?`<span class="badge real">Hit ${esc(fmtD(t.hit))}</span>`:`<span class="badge">${Math.round(prog*100)}% of the way</span>`}</div>
-  <div class="fc-n"><span><small>Now</small>${esc(f(cur))}</span><span class="arrow" aria-hidden="true">→</span><span><small>Target</small>${esc(f(t.target))}</span></div>
-  <div class="fc-bar" role="img" aria-label="${Math.round(prog*100)}% of the way from ${esc(f(t.base))} to ${esc(f(t.target))}"><i style="width:${(prog*100).toFixed(0)}%"></i></div>
-  <div class="fc-why">${t.why?(()=>{const lv=lvlTxt(t.k,{win:t.win,dir:t.target>=t.base?1:-1});return `<p><span class="mute">Why:</span> ${t.why.cls==='weakness'?`behind the enemy in ${Math.round(100-t.why.beat)}% of games; `:''}you win ${Math.round(pct(t.why.atW[1],t.why.atW[0]))}% ${lv==='none lost'?'with':'at'} ${esc(lv)}, ${Math.round(pct(t.why.belowW[1],t.why.belowW[0]))}% otherwise.</p>`})():''}${TIP[t.k]?`<p><span class="mute">How:</span> ${esc(TIP[t.k])}</p>`:''}<p><span class="mute">Since ${esc(fmtD(t.set))}:</span> ${t.nSince?`${t.nSince} game${t.nSince>1?'s':''}, median ${esc(f(t.sinceMed))}.`:'no new games yet.'}</p></div>${t.build?buildGuide(t):''}</div>`}).join('');
+ return F.slice().sort((a,b)=>(a.hit?1:0)-(b.hit?1:0)).map(t=>{const f=v=>fmtMet(t.k,v),need=t.need||10,n=t.nSince||0,cur=t.progMed!=null?t.progMed:t.sinceMed,span=t.target-t.base,prog=t.hit?1:span&&cur!=null?Math.max(0,Math.min(1,(cur-t.base)/span)):0;
+  const pctTxt=`${Math.round(prog*100)}% of the way`,sample=n>=need?`last ${need} of ${n} games since ${fmtD(t.set)}`:`${n} of ${need} games needed`;
+  const aria=`${t.hit?'Hit':pctTxt}. Median of games since ${fmtD(t.set)}, ${sample}${cur!=null?`, ${f(cur)}`:''}.`;
+  return `<div class="fc${t.hit?' hit':''}"><div class="fc-h"><b>${esc(MET[t.k][0])}</b>${t.hit?`<span class="badge real">Hit ${esc(fmtD(t.hit))}</span>`:`<span class="badge">${pctTxt} · ${n} of ${need}</span>`}</div>
+  <div class="fc-n"><span><small>Since ${esc(fmtD(t.set))}</small>${cur==null?'—':esc(f(cur))}</span><span class="arrow" aria-hidden="true">→</span><span><small>Target</small>${esc(f(t.target))}</span></div>
+  <div class="fc-bar" role="img" aria-label="${esc(aria)}"><i style="width:${(prog*100).toFixed(0)}%"></i></div>
+  <div class="fc-why">${t.why?(()=>{const lv=lvlTxt(t.k,{win:t.win,dir:t.target>=t.base?1:-1});return `<p><span class="mute">Why:</span> ${t.why.cls==='weakness'?`behind the enemy in ${Math.round(100-t.why.beat)}% of games; `:''}you win ${Math.round(pct(t.why.atW[1],t.why.atW[0]))}% ${lv==='none lost'?'with':'at'} ${esc(lv)}, ${Math.round(pct(t.why.belowW[1],t.why.belowW[0]))}% otherwise.</p>`})():''}${TIP[t.k]?`<p><span class="mute">How:</span> ${esc(TIP[t.k])}</p>`:''}<p><span class="mute">${esc(sample)}.</span>${n&&cur!=null?` Median ${esc(f(cur))}.`:''}</p></div>${t.build?buildGuide(t):''}</div>`}).join('');
 }
 // suggested build: medians from the player's own games that reached the target, against their other games
 function buildGuide(t){
@@ -1038,10 +1140,22 @@ function deep(){
 }
 
 // ---------- data-driven text
+function coverageText(c){
+ if(!c||!c.total)return '';
+ const p=Math.round(100*c.withSummary/c.total);
+ let s=`Game summaries: ${c.withSummary} of ${c.total} (${p}%).`;
+ if(c.periods&&c.periods.length)s+=` By quarter: ${c.periods.map(x=>`${x.period} ${x.withSummary}/${x.total}`).join(', ')}.`;
+ const lab={not_available:'not on AoE4World',rate_limited:'rate limited',timeout:'timed out',parse_error:'parse error',http_error:'HTTP error',not_fetched:'not fetched yet'};
+ const bits=Object.entries(lab).filter(([k])=>c.reasons&&c.reasons[k]).map(([k,l])=>`${c.reasons[k]} ${l}`);
+ if(bits.length)s+=` Missing: ${bits.join(', ')}.`;
+ return s;
+}
 function fill(D,A){
  // exact pull time in the visitor's own time zone; older data only has the date
  let pt=D.pulled_at;try{if(D.pulled_ts)pt=new Date(D.pulled_ts).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}catch(e){}
  $('pulled').textContent=pt;
+ const covTxt=coverageText(D.summaryCoverage),covEl=$('cov');
+ if(covEl){covEl.textContent=covTxt;covEl.hidden=$('covBr').hidden=!covTxt;}
  const agg=(k)=>{let n=0,w=0;['chew','Rosemite','jMulla'].forEach(p=>{const r=D.players[p].diff.find(x=>x[0]===k);if(r){n+=r[1];w+=r[2]}});return f1(pct(w,n))};
 
 
@@ -1070,11 +1184,20 @@ function route(){
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
  if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='trend')recentTrend();if(v==='deep')deep();if(v==='insights')insights();
 }
+function setupWindows(){
+ const bar=$('winBar');if(!bar)return;
+ if(!FEAT.windows||!DT||!DT.windows){bar.hidden=true;return;}
+ bar.hidden=false;
+ const order=DT.windows.order||[{id:'all',label:'All time'}];
+ bar.innerHTML=order.map(w=>`<button type="button" data-w="${esc(w.id)}" aria-pressed="${w.id===WIN}">${esc(w.label)}</button>`).join('');
+ bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{WIN=b.dataset.w;setupWindows();route()});
+}
 window.addEventListener('hashchange',route);
+setupWindows();
 route();
 fill(D,A);lastCard();
 }
-Promise.all(['data/summary.json','data/analysis.json','data/details.json'].map((u,i)=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok){if(i===2)return null;throw new Error(u+' '+r.status)}return r.json()}))).then(([d,a,dt])=>run(d,a,dt)).catch(e=>{document.querySelector('main').insertAdjacentHTML('afterbegin','<p class="wrap" style="padding:24px 0">Could not load the data yet. If this is a new setup, run the Refresh data workflow once.</p>');console.error(e)});
+Promise.all(['data/summary.json','data/analysis.json','data/details.json'].map((u,i)=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok){if(i===2)return null;throw new Error(u+' '+r.status)}return r.json()})).concat([fetch('config.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}))])).then(([d,a,dt,cfg])=>run(d,a,dt,cfg)).catch(e=>{document.querySelector('main').insertAdjacentHTML('afterbegin','<p class="wrap" style="padding:24px 0">Could not load the data yet. If this is a new setup, run the Refresh data workflow once.</p>');console.error(e)});
 </script>
 </body>
 </html>

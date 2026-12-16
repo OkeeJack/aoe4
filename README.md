@@ -6,14 +6,14 @@ Scouting and coaching app for our Age of Empires IV ranked team squad: chew, Ros
 
 ## What's in it
 
-Four tabs, by when you use them:
+Four tabs:
 
-- **Before Game:** Matchup Insights. Pick the map you're about to play and which players to show; for each player you get benchmarks from your wins on that map (Feudal and Castle times, villagers and gather rate at 10 min) with win rates when you hit or miss them, a "hit the marks" view (win rate by how many of the four you hit), and the openings and civs that win there. Maps with too few games fall back to all maps and say so.
-- **Summary:** player cards (last 10, all-time win rate, favorite civs), a *Since your last session* card, and a review of the last 10 games: the three team marks per game and what went right and wrong for each player against their own wins.
-- **Squad:** the deep dive (team economy, head to head over time, enemy-civ matchups), openings and armies (openings, landmark picks and unit mix from each game's build order, and what enemy armies look like when you lose) and the overview.
-- **Players:** a self-scouting page per player. A two-line verdict (biggest strength, what costs the most games); strengths and weaknesses from how often the player beats the enemy team's median in the same game (same lobby, so similar rating), called only when that's too far from 50% to be chance; dot charts for the three stats that predict that player's wins most (you against your wins, your losses, the enemy team and the squad);. Then tracked targets (with why each was picked), civs, matchups that clearly stand out, and game length.
+- **Summary:** opens on Overview (team MMR and game length by month, win rate by map, then openings and armies: landmark picks, unit mix, and what enemy armies look like when you lose). Deep dive is the team economy, head to head over time, and enemy-civ matchups.
+- **Before Game:** Matchup Insights. Pick the map you're about to play and which players to show; for each player you get benchmarks from your wins on that map (Feudal and Castle times, villagers and gather rate at 10 min) with win rates when you hit or miss them, a "hit the marks" view (win rate by how many of the three you hit), and the openings and civs that win there. Each win rate shows a 95% Wilson interval, and a split under 10 games is marked too few games (the count stays). A benchmark is shown as a mark only when hitting it and missing it have non-overlapping Wilson intervals, with both game counts. Maps with too few games fall back to all maps and say so.
+- **Last Ten:** player cards (last 10, all-time win rate, favorite civs), a *Since your last session* card, a review of the last 10 games (the three team marks per game and what went right and wrong for each player against their own wins), and how those games compare with usual.
+- **Players:** a self-scouting page per player. A two-line verdict (biggest strength, and either what costs the most games or, when the gap is a recent dip in a strength, a "Recent dip" rather than a cost); strengths and weaknesses from how often the player beats the enemy team's median in the same game (same lobby, so similar rating), called only when that's too far from 50% to be chance; dot charts for the stats that predict that player's wins most (you against your wins, your losses, the enemy team and the squad). Then tracked targets (with why each was picked), civs, matchups that still stand out after a false-discovery correction across the maps, civs and enemy civs tested, and game length.
 
-Old links like `#leaks` or `#chew` still work.
+Old links like `#leaks` or `#chew` still work. Summary opens on Overview.
 
 ### Self-scouting (Players tab)
 
@@ -25,7 +25,7 @@ Each open target card has a suggested build taken from the player's own games (m
 
 ### Tracked targets
 
-`refresh.py` picks up to two early-game stats per player to work on: stats where the player's wins and losses clearly differ and they're below their own win median or the opponents' median. Weaknesses and stats that predict wins strongly rank first. The target is the better of those two, rounded (for example gather rate at 10 min, 1,021 now, target 1,150). Targets are saved in `data/targets.json` so they stay fixed and progress can be tracked; edit or delete entries there to change them. A target counts as hit when the median of 10 games since it was set reaches it, and the next refresh then picks a new one.
+`refresh.py` picks up to two early-game stats per player to work on: stats where the player's wins and losses clearly differ and they're below their own win median or the opponents' median. Weaknesses and stats that predict wins strongly rank first. The target is the better of those two, rounded (for example gather rate at 10 min, 1,021 now, target 1,150). Targets are saved in `data/targets.json` so they stay fixed and progress can be tracked; edit or delete entries there to change them. The progress bar and the hit check use the same median: games since the target was set, and the latest 10 of those once there are more. The card says how many of the 10 games are in (for example "3 of 10 games needed"). A target counts as hit when that window is full and the median reaches it, and the next refresh then picks a new one.
 
 ## Replay reviews (on your own PC)
 
@@ -37,18 +37,19 @@ Each open target card has a suggested build taken from the player's own games (m
 
 ## How it updates
 
-`.github/workflows/refresh.yml` runs every night around 3am Pacific (and on demand from the **Actions** tab). It runs `scripts/refresh.py`, which:
+`.github/workflows/refresh.yml` runs every night around 3am Pacific (and on demand from the **Actions** tab). It installs the pinned dependencies in `requirements.txt` and runs `scripts/refresh.py`, which:
 
 1. pulls every ranked team game for the players in `config.json` from the [AoE4World API](https://aoe4world.com/api),
-2. fetches each new game's summary once (cached in `data/game_metrics.json`, including a reduced build order),
+2. fetches each new game's summary once (cached in `data/game_metrics.json`, including a reduced build order). One that is not up yet is retried every run for 3 days; older misses are retried a few at a time, with a backoff. The site shows how many games have a summary, by quarter, and why the others are missing,
 3. writes `data/summary.json` (per-player stats), `data/analysis.json` (leaks, tilt check, predictor model, last session), `data/details.json` (game detail, targets, openings and armies) and `data/targets.json`,
 4. commits the changes. GitHub Pages then serves the updated site.
 
 ## Changing things
 
 - **Add or swap players:** edit `config.json` (name and AoE4World profile ID, which is the number in the profile URL).
+- **Optional features:** `config.json` → `features`, both `false` by default. Set one to `false` and run the refresh again to leave its extra JSON out; the page hides it as soon as it reads the flag. `trends` adds "What actually moves your win rate" on Players (the MMR-adjusted odds from `scripts/trends.py`) and lets a clear effect influence new targets and the Costs-you-most line. `windows` adds an All time / This season (or last 6 months) / Last 90 days toggle, and per-civ benchmarks where the civ has at least 10 games with a summary; otherwise the page says it is showing all civs.
 - **Change the page:** edit `app-template.html`, then run `python scripts/build_app.py app-template.html fetch index.html`.
-- **Test without the API:** `python scripts/make_fixture.py /tmp/fx` writes synthetic AoE4World responses; then run `python scripts/refresh.py --fixture /tmp/fx` in a scratch copy of the repo (it rewrites `data/`).
+- **Test without the API:** `python scripts/make_fixture.py /tmp/fx` writes synthetic AoE4World responses; then `python scripts/refresh.py --fixture /tmp/fx --data-dir /tmp/aoe-data` rebuilds the JSON there and leaves `data/` alone. Pull requests run `python -m unittest discover -s scripts -p "test_*.py"` (those fixture tests, plus the replay tests).
 
 Data: AoE4World public API. Ranked 2v2, 3v3 and 4v4 only. Play styles are inferred from results, not replays.
 
