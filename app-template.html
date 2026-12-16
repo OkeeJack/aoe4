@@ -1146,8 +1146,8 @@ function fill(D,A){
 }
 
 // ---------- routing: four tabs by when you use them, each with sections
-const GROUPS={summary:[['recent','Last 10 games'],['trend','Summary']],before:[['insights','Matchup Insights']],
- squad:[['deep','Deep dive'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
+const GROUPS={summary:[['recent','Last 10 Games'],['trend','Summary']],before:[['insights','Matchup Insights']],
+ squad:[['deep','Deep Dive'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
 const OLDH={insights:'before',planner:'before',predictor:'before',recent:'summary',detail:'summary',leaks:'summary',tilt:'summary',review:'summary',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
 const lastSub={},DEF={squad:'overview'};                                          // Summary opens on Overview (home); other tabs on their first section
 const def=g=>DEF[g]||GROUPS[g][0][0];
