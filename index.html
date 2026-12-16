@@ -805,7 +805,9 @@ function player(p){
  // matchups that stand out: two-sided z against the player's usual rate, then Benjamini-Hochberg
  // across that family (same rule as refreshlib.statsutil.benjamini_hochberg, q = 0.05)
  const base=d.total[1]/d.total[0],zz=(n,w)=>!n||base<=0||base>=1?NaN:(w-base*n)/Math.sqrt(base*(1-base)*n);
- const z2p=zv=>Math.min(1,2*(1-0.5*(1+Math.erf(Math.abs(zv)/Math.SQRT2))));
+ // JavaScript has no Math.erf; this is the Abramowitz & Stegun 7.1.26 approximation of 1-erf(x) (error under 1.5e-7)
+ const erfc=x=>{const t=1/(1+0.3275911*x);return t*(0.254829592+t*(-0.284496736+t*(1.421413741+t*(-1.453152027+t*1.061405429))))*Math.exp(-x*x)};
+ const z2p=zv=>Math.min(1,erfc(Math.abs(zv)/Math.SQRT2));
  const rows=[...d.map.filter(x=>x[1]>=8).map(x=>['On '+x[0],x[1],x[2]]),...d.oppCiv.filter(x=>x[1]>=15).map(x=>['Against '+civ(x[0]),x[1],x[2]]),...d.civ.filter(x=>x[1]>=10).map(x=>['Playing '+civ(x[0]),x[1],x[2]])].map(x=>[...x,zz(x[1],x[2])]).filter(x=>Number.isFinite(x[3]));
  const ps=rows.map(x=>z2p(x[3])),m=ps.length,order=ps.map((p,i)=>[p,i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
  let cut=-1;order.forEach(([p],rank)=>{if(p<=0.05*(rank+1)/m)cut=rank});
