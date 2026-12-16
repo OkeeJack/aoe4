@@ -1144,7 +1144,6 @@ function coverageText(c){
  if(!c||!c.total)return '';
  const p=Math.round(100*c.withSummary/c.total);
  let s=`Game summaries: ${c.withSummary} of ${c.total} (${p}%).`;
- if(c.periods&&c.periods.length)s+=` By quarter: ${c.periods.map(x=>`${x.period} ${x.withSummary}/${x.total}`).join(', ')}.`;
  const lab={not_available:'not on AoE4World',rate_limited:'rate limited',timeout:'timed out',parse_error:'parse error',http_error:'HTTP error',not_fetched:'not fetched yet'};
  const bits=Object.entries(lab).filter(([k])=>c.reasons&&c.reasons[k]).map(([k,l])=>`${c.reasons[k]} ${l}`);
  if(bits.length)s+=` Missing: ${bits.join(', ')}.`;
