@@ -12,7 +12,7 @@ h1,h2,.n{font-family:"Schibsted Grotesk",Inter,system-ui,sans-serif;font-weight:
 #bars{position:fixed;top:0;left:0;right:0;display:flex;gap:4px;padding:12px max(16px,2vw);z-index:3}#bars button{flex:1;height:20px;padding:8px 0;border:0;background:none;cursor:pointer}#bars button::before{content:"";display:block;height:4px;border-radius:2px;background:var(--i);opacity:.3}#bars button.on::before{opacity:1}
 #nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(16px,3vw);z-index:3}
 .b{font:600 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:22px;border:2px solid var(--i);background:var(--f);color:var(--i);cursor:pointer}.b.p{background:var(--a);color:var(--ai);border-color:var(--a)}.b[disabled]{visibility:hidden}:focus-visible{outline:3px solid var(--a);outline-offset:3px}
-main{height:100%;overflow:auto;padding:60px max(5vw,20px) 92px;display:grid;align-content:safe center}
+main{height:100%;overflow:auto;padding:84px max(5vw,20px) 50px;display:grid;align-content:safe center}
 .s{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px max(5vw,32px);align-items:center;max-width:1320px;width:100%;margin:auto}.s.one{grid-template-columns:minmax(0,1fr)}
 h1{font-size:clamp(64px,15vw,230px)}h2{font-size:clamp(34px,5vw,72px)}.n{padding-bottom:.1em;font-size:min(210px,calc(62vw/max(var(--l),3)));color:var(--a)}
 p{margin:18px 0 0;max-width:46ch;font-size:clamp(18px,1.6vw,23px)}.src{font-size:14px;margin-top:22px}
@@ -26,11 +26,13 @@ blockquote{margin:0 0 30px}blockquote p{font:800 clamp(28px,4.2vw,62px)/1.04 "Sc
 svg text{fill:var(--i);font:500 14px Inter,system-ui,sans-serif}
 .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:36px}.pick a{display:flex;flex-direction:column;justify-content:space-between;min-height:190px;padding:20px;border-radius:12px;background:var(--f);color:var(--i);text-decoration:none}.pick a b{font:800 34px/1 "Schibsted Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.03em}.pick a:hover{background:var(--g)}
 canvas{outline:2px solid var(--i);width:min(100%,400px,calc((100vh - 170px)*.8));border-radius:12px;display:block;margin:0 auto}
-@media(max-width:820px){.s{grid-template-columns:minmax(0,1fr);gap:26px}main{align-content:start;padding-top:56px}h1{font-size:21vw}.n{font-size:min(160px,calc(130vw/max(var(--l),3)))}}
+@media(max-width:820px){.s{grid-template-columns:minmax(0,1fr);gap:26px}main{align-content:start;padding-top:80px}h1{font-size:21vw}.n{font-size:min(160px,calc(130vw/max(var(--l),3)))}}
 .ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,210px),1fr));gap:30px 34px;margin-top:38px}.lc{border-top:2px solid var(--i);padding:14px 0 0}.lc b{display:block;font:800 clamp(38px,4.6vw,66px)/1 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.035em}.lc span{display:block;margin-top:8px;font-size:17px}
 .lab{margin:0 0 18px}
+#back,#next{display:none!important}#close{position:fixed;top:30px;left:max(10px,1.4vw);z-index:4;width:44px;height:44px;border:0;border-radius:22px;background:none;color:var(--i);font:600 24px/1 Inter,system-ui,sans-serif;cursor:pointer;opacity:.85}#close:hover{opacity:1}
+.hint{margin-top:26px;font-size:13px;opacity:.7}
 /* phones: every slide fits one screen without scrolling */
-@media(max-width:600px){main{padding:40px 26px 66px;align-content:safe center}h2{font-size:clamp(26px,7.4vw,34px)}p{font-size:15px;line-height:1.4;margin-top:10px}.src{font-size:11px;margin-top:8px}
+@media(max-width:600px){main{padding:74px 26px 30px;align-content:safe center}h2{font-size:clamp(26px,7.4vw,34px)}p{font-size:15px;line-height:1.4;margin-top:10px}.src{font-size:11px;margin-top:8px}
 .n{font-size:min(92px,calc(78vw/max(var(--l),3)))}.s{gap:14px}
 .r{font-size:14px;margin:0 0 6px;gap:0 10px}.r i{height:6px}
 .m{padding:7px 0;border-top-width:1.5px}.m strong{font-size:18px}.m span{font-size:13.5px;line-height:1.35;margin-top:2px}.said{font-size:13.5px;margin-top:2px}
@@ -39,12 +41,12 @@ canvas{width:min(100%,calc((100svh - 250px)*.8))}
 .pick{grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.pick a{min-height:72px;padding:12px;border-radius:10px}.pick a b{font-size:21px}.pick a span{font-size:13px}
 blockquote{margin:0 0 14px}blockquote p{font-size:24px}.log{gap:8px 14px}.log dd{font-size:19px}.log.long dd{font-size:16px}.log dt{font-size:13px}
 .ledger{grid-template-columns:1fr 1fr 1fr;gap:12px 12px;margin-top:14px}.lc{padding-top:6px;border-top-width:1.5px}.lc b{font-size:26px}.lc span{font-size:12px;line-height:1.3;margin-top:3px}.lab{margin:0 0 8px;font-size:14px}p.lab[style]{margin-top:14px!important}}
-@media(min-width:601px) and (max-height:820px){main{padding:50px max(5vw,20px) 76px}.ledger{gap:16px 28px;margin-top:20px}.lc b{font-size:clamp(30px,3.4vw,48px)}.lc span{font-size:15px;margin-top:4px}.lab{margin-bottom:10px}p.lab[style]{margin-top:18px!important}.r{margin-bottom:8px;font-size:17px}.r i{height:10px}.m{padding:10px 0}.m strong{font-size:clamp(22px,2.3vw,32px)}.m span{font-size:16px}h2{font-size:clamp(30px,4.2vw,60px)}.pick a{min-height:110px}.pick{margin-top:24px}}
-@media(max-width:600px) and (max-height:700px){main{padding:34px 24px 60px}h2{font-size:24px}p{font-size:14px;margin-top:8px}.n{font-size:min(76px,calc(70vw/max(var(--l),3)))}.m{padding:5px 0}.m strong{font-size:16.5px}.m span{font-size:12.5px}.r{font-size:13px;margin-bottom:4px}.r i{height:5px}.s{gap:10px}.lc b{font-size:22px}}
+@media(min-width:601px) and (max-height:820px){main{padding:76px max(5vw,20px) 40px}.ledger{gap:16px 28px;margin-top:20px}.lc b{font-size:clamp(30px,3.4vw,48px)}.lc span{font-size:15px;margin-top:4px}.lab{margin-bottom:10px}p.lab[style]{margin-top:18px!important}.r{margin-bottom:8px;font-size:17px}.r i{height:10px}.m{padding:10px 0}.m strong{font-size:clamp(22px,2.3vw,32px)}.m span{font-size:16px}h2{font-size:clamp(30px,4.2vw,60px)}.pick a{min-height:110px}.pick{margin-top:24px}}
+@media(max-width:600px) and (max-height:700px){main{padding:70px 24px 26px}h2{font-size:24px}p{font-size:14px;margin-top:8px}.n{font-size:min(76px,calc(70vw/max(var(--l),3)))}.m{padding:5px 0}.m strong{font-size:16.5px}.m span{font-size:12.5px}.r{font-size:13px;margin-bottom:4px}.r i{height:5px}.s{gap:10px}.lc b{font-size:22px}}
 /*PLUS_STYLE*/
 </style></head><body class="sable">
 <svg id="field" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path/></svg><div id="bars"></div><main id="main" tabindex="-1" aria-live="polite"></main>
-<div id="nav"><button class="b" id="back">Back</button><button class="b" id="home">Everyone</button><button class="b p" id="next">Next</button></div>
+<button id="close" aria-label="Back to everyone">&#x2715;</button><div id="nav"><button class="b" id="back">Back</button><button class="b" id="home">Everyone</button><button class="b p" id="next">Next</button></div>
 <script>
 const D=/*DATA*/null,C=D.copy,P=D.people,$=s=>document.querySelector(s),Y=D.year;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),N=n=>Math.round(n).toLocaleString('en-US'),pc=([g,w])=>Math.round(100*w/g)+'%',clk=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -64,7 +66,7 @@ const big=x=>`<div class="n" style="--l:${String(x).length}">${x}</div>`;const D
 
 /*PLUS_SCRIPT*/
 function slides(p){const c=C[p.name],r=p.replay,d=p.detail,[g,w]=p.games,o=[];if(p.guest)return guest(p,c);
- o.push(S(`${D.matches?`<div class="kicker">${esc(civ(p.civ[0][0]))}</div>`:''}<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}`));
+ o.push(S(`${D.matches?`<div class="kicker">${esc(civ(p.civ[0][0]))}</div>`:''}<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}<p class="hint">Tap the right side to go on, the left to go back.</p>`));
  o.push(...aka(p,c));
  const day=p.dow.slice().sort((a,b)=>b[1]-a[1])[0];
  o.push(S(`${big(Math.round(p.hours))}<h2>hours at war</h2><p>Spread over ${p.days} days. Your longest sitting was ${p.session.date}: ${p.session.n} games in ${p.session.hours} hours, and you won ${p.session.wins}.</p>`,`<p class="lab">${DAY[day[0]]} was your day, with ${day[1]} of your ${g} games.</p>`+bars(p.dow.map(x=>[DAY[x[0]],x[1],x[1],x!==day&&x[0]!==day[0]]))));
@@ -104,7 +106,7 @@ function quests(p){const r=D.fun?.[p.name];if(!r||!r.games)return'';const a=[],m
 // a guest's few games with the squad: the day, the army, the kills and the card
 function guest(p,c){const r=p.replay,d=p.detail,[g,w]=p.games,day=p.day||[],o=[],u=r.units,ds=[...new Set(day.map(x=>x.ts.slice(0,10)))],
  when=t=>new Date(t.slice(0,10)+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),mates=[...new Set(day.flatMap(x=>x.mates))];
- o.push(S(`<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}`));
+ o.push(S(`<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}<p class="hint">Tap the right side to go on, the left to go back.</p>`));
  o.push(...aka(p,c));
  if(day.length){const e2=day.at(-1).end;
   o.push(S(`<h2>${ds.length===1?'One afternoon':'Your games'}</h2><p>${day.length} games with ${esc(join(mates))}, ${day[0].t} to ${e2}, as ${esc(join([...new Set(day.map(x=>civ(x.civ)))]))}${new Set(day.map(x=>x.civ)).size===1&&day.length>1?' every time':''}.</p>${gift(p)}`,day.map(x=>M(p,'',`${x.t} · ${esc(x.map)}`,`${x.win?'Won':'Lost'} in ${clk(x.dur)} against ${esc(join([...new Set(x.foes)].map(civ)))}.`)).join('')))}
@@ -157,7 +159,7 @@ function home(){const q=D.squad,nm=q.foeciv.filter(x=>x[1]>=10).sort((a,b)=>a[2]
 let cur=null,n=0,list=[];
 function show(){const [a,b]=decodeURIComponent(location.hash.slice(1)).split('/'),p=P.concat(D.guests||[]).find(x=>x.name===a);cur=p||null;list=p?slides(p):[a==='chat'&&!D.public?everything():D.matches?lobby():home()];n=Math.min(list.length-1,Math.max(0,Math.floor(+b||1)-1));
  document.body.className=p?C[p.name].colors:D.matches&&a!=='chat'?'sable lobby':'sable';$('#field path').setAttribute('d',F[(p?n:2)%F.length]);$('#main').innerHTML=list[n];$('#main').scrollTop=0;fit();document.title=p?`${p.name}, ${Y} Wrapped`:`AoE4 Wrapped ${Y}`;
- $('#bars').innerHTML=p?list.map((_,i)=>`<button class="${i<=n?'on':''}" aria-label="Slide ${i+1} of ${list.length}" data-i="${i}"></button>`).join(''):'';$('#nav').style.display=p||a==='chat'?'':'none';$('#next').style.display=p?'':'none';$('#back').style.display=p?'':'none';$('#back').disabled=!n;$('#next').textContent=n===list.length-1?'Done':'Next';
+ $('#bars').innerHTML=p?list.map((_,i)=>`<button class="${i<=n?'on':''}" aria-label="Slide ${i+1} of ${list.length}" data-i="${i}"></button>`).join(''):'';$('#nav').style.display=(D.matches&&p)||a==='chat'?'':'none';$('#close').style.display=p?'':'none';$('#next').style.display=p?'':'none';$('#back').style.display=p?'':'none';$('#back').disabled=!n;$('#next').textContent=n===list.length-1?'Done':'Next';
  if(D.matches){
    if($('#months'))season();
    if($('#rating'))enableRating(p);
@@ -181,8 +183,10 @@ function show(){const [a,b]=decodeURIComponent(location.hash.slice(1)).split('/'
  }
  if($('#card')){const d=()=>card(p);d();document.fonts?.ready.then(()=>$('#card')&&d());$('#save').onclick=()=>$('#card').toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`${p.name}-aoe4-${Y}.png`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1e3)})}}
 const go=i=>{if(cur)location.hash=i>=list.length?'':encodeURIComponent(cur.name)+'/'+(Math.max(0,i)+1)};
-$('#next').onclick=()=>go(n+1);$('#back').onclick=()=>go(n-1);$('#home').onclick=()=>location.hash='';$('#bars').onclick=e=>e.target.dataset.i&&go(+e.target.dataset.i);
+$('#next').onclick=()=>go(n+1);$('#back').onclick=()=>go(n-1);$('#home').onclick=()=>location.hash='';$('#close').onclick=()=>location.hash='';$('#bars').onclick=e=>e.target.dataset.i&&go(+e.target.dataset.i);
 addEventListener('keydown',e=>{if(e.target.closest('video,input,select'))return;if(e.key==='ArrowRight')go(n+1);if(e.key==='ArrowLeft'&&n)go(n-1);if(e.key==='Escape')location.hash=''});
+// tap or click the left third to go back, anywhere else to go on
+addEventListener('click',e=>{if(!cur||e.target.closest('a,button,video,canvas,select,input,label,#nav,#bars'))return;e.clientX<innerWidth/3?n&&go(n-1):go(n+1)});
 let tx,ty;addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(!e.target.closest('video')&&Math.abs(d)>60&&Math.abs(d)>Math.abs(e.changedTouches[0].clientY-ty))d<0?go(n+1):n&&go(n-1)},{passive:true});
 // on phones, grow each slide until it fills the screen without scrolling
 function fit(){const m=$('#main'),s=m.querySelector('.s');if(!s)return;s.style.zoom='';if(innerWidth>600)return;
