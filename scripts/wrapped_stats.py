@@ -348,8 +348,14 @@ def main():
                 for x in t:
                     mates[x["player"]["profile_id"]] += 1
                     names[x["player"]["profile_id"]] = x["player"]["name"]
+    # anyone given a title in wrapped/<year>_copy.json gets a year too, however few games they played
+    copy = ROOT / f"wrapped/{year}_copy.json"
+    invited = set(json.loads(copy.read_text())) if copy.exists() else set()
+    regular = {pid for pid, n in mates.items() if pid in squad or n >= REGULAR}
     people = [
-        (pid, squad.get(pid, names[pid])) for pid, n in mates.most_common() if pid in squad or n >= REGULAR
+        (pid, squad.get(pid, names[pid]))
+        for pid, n in mates.most_common()
+        if pid in regular or names[pid] in invited
     ]
     out = {
         "year": year,
@@ -357,7 +363,9 @@ def main():
         "people": [person(pid, n, games, metrics, reps, chat) for pid, n in people],
     }
 
-    ids = {pid for pid, _ in people}
+    for p in out["people"]:
+        p["guest"] = p["id"] not in regular
+    ids = regular
     rows = []
     for g in games:
         for t in g["teams"]:

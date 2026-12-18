@@ -70,6 +70,7 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 <a href="#before" data-g="before">Before Game</a>
 <a href="#summary" data-g="summary">Last Ten</a>
 <a href="#players" data-g="players">Players</a>
+<a href="wrapped.html">2026 Wrapped</a>
 </nav>
 <div id="winBar" hidden></div>
 </div>
@@ -1164,7 +1165,7 @@ function route(){
  ['insights','overview','player','recent','trend','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
  $('v-armies').hidden=v!=='overview';$('v-armies').style.paddingTop=v==='overview'?'0':'';
  $('v-last').hidden=g!=='summary'||v==='trend';           // player cards and last session stay off the Summary sub tab
- document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||def(gg));gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.querySelectorAll('#tabs a[data-g]').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||def(gg));gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
  if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='trend')recentTrend();if(v==='deep')deep();if(v==='insights')insights();
 }
