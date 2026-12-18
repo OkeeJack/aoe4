@@ -27,7 +27,7 @@ svg text{fill:var(--i);font:500 14px Inter,system-ui,sans-serif}
 .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:36px}.pick a{display:flex;flex-direction:column;justify-content:space-between;min-height:190px;padding:20px;border-radius:12px;background:var(--f);color:var(--i);text-decoration:none}.pick a b{font:800 34px/1 "Schibsted Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.03em}.pick a:hover{background:var(--g)}
 canvas{outline:2px solid var(--i);width:min(100%,400px,calc((100vh - 170px)*.8));border-radius:12px;display:block;margin:0 auto}
 @media(max-width:820px){.s{grid-template-columns:minmax(0,1fr);gap:26px}main{align-content:start;padding-top:80px}h1{font-size:21vw}.n{font-size:min(160px,calc(130vw/max(var(--l),3)))}}
-.ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,210px),1fr));gap:30px 34px;margin-top:38px}.lc{border-top:2px solid var(--i);padding:14px 0 0}.lc b{display:block;font:800 clamp(38px,4.6vw,66px)/1 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.035em}.lc span{display:block;margin-top:8px;font-size:17px}
+.ledger.idle{grid-template-columns:1fr 1fr}.ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,210px),1fr));gap:30px 34px;margin-top:38px}.lc{border-top:2px solid var(--i);padding:14px 0 0}.lc b{display:block;font:800 clamp(38px,4.6vw,66px)/1 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.035em}.lc span{display:block;margin-top:8px;font-size:17px}
 .lab{margin:0 0 18px}
 #back,#next{display:none!important}#close{position:fixed;top:30px;left:max(10px,1.4vw);z-index:4;width:44px;height:44px;border:0;border-radius:22px;background:none;color:var(--i);font:600 24px/1 Inter,system-ui,sans-serif;cursor:pointer;opacity:.85}#close:hover{opacity:1}
 .hint{margin-top:26px;font-size:13px;opacity:.7}
@@ -83,8 +83,8 @@ function slides(p){const c=C[p.name],r=p.replay,d=p.detail,[g,w]=p.games,o=[];if
  if(hi) o.push(S(`<h2>${esc(hi[0])} was your best map</h2><p>You won ${hi[2]} of ${hi[1]} on ${esc(hi[0])} and ${lo[2]?lo[2]:'none'} of ${lo[1]} on ${esc(lo[0])}.</p>${src('Maps you played at least four times.')}`,bars([...new Set([...mp.slice(0,4),...mp.slice(-4)])].map(x=>[x[0],`${x[2]} of ${x[1]}`,100*x[2]/x[1],x!==hi]),100)));
  const fc=p.foeciv.filter(x=>x[1]>=7).sort((a,b)=>a[2]/a[1]-b[2]/b[1]),ne=fc[0],pr=fc.at(-1);
  if(ne) o.push(S(`<h2>Your nemesis: ${esc(civ(ne[0]))}</h2><p>You won ${ne[2]||'none'} of the ${ne[1]} games with ${esc(civ(ne[0]))} on the other side. You had far more fun against ${esc(civ(pr[0]))}, winning ${pr[2]} of ${pr[1]}.</p>${src('Civs you faced in at least seven games.')}`,bars([...fc.slice(0,4),...fc.slice(-3)].map(x=>[civ(x[0]),`${x[2]} of ${x[1]}`,100*x[2]/x[1],x!==ne]),100)));
- const od=odd(p,c);if(od)o.push(ledger(p),od);
- const qs=quests(p);if(qs)o.push(qs);
+ const od=odd(p,c);if(od.length)o.push(...ledger(p),...od);
+ o.push(...quests(p));
  o.push(...talk(p,c));
  const k=d.bestKd,bk=d.bestKills,cb=p.comeback;
  if(bk&&k&&p.upset) o.push(S(`<h2>When you were unstoppable</h2><p>Best run: ${p.streak.win.n} wins in a row, ${p.streak.win.from} to ${p.streak.win.to}.</p>`,M(p,'kills',`${N(bk.n)} kills in one game`,`${at(bk)}${withs(bk)}. ${bk.win?'You won.':'You still lost.'}`,bk)+M(p,'kd',`${k.n.toFixed(1)} kills per unit lost`,`${at(k)}${withs(k)}.`,k)+(cb&&cb.them/cb.us>1.3?M(p,'comeback','Biggest comeback',`${at(cb)}. At ${cb.minute}:00 their military score was ${N(cb.them)} to your team's ${N(cb.us)}. You won.`,cb):M(p,'upset','Biggest upset',`${at(p.upset)}${withs(p.upset)}, against a team rated ${p.upset.gap} higher.`))));
@@ -94,15 +94,18 @@ function slides(p){const c=C[p.name],r=p.replay,d=p.detail,[g,w]=p.games,o=[];if
  if(u.length&&d.bestKills) o.push(cardS());
  return o}
 // side quests from full recordings: best single unit, town center arrows, traders, first blood, houses
-function quests(p){const r=D.fun?.[p.name];if(!r||!r.games)return'';const a=[],m=r.mvp,t=(r.tc.army||0)+(r.tc.villager||0),tb=Object.entries(r.traderBy).sort((x,y)=>y[1]-x[1])[0];
+function quests(p){const r=D.fun?.[p.name];if(!r||!r.games)return[];const a=[],m=r.mvp,t=(r.tc.army||0)+(r.tc.villager||0),tb=Object.entries(r.traderBy).sort((x,y)=>y[1]-x[1])[0];
  if(m&&m.n>=5)a.push(M(p,'',`One ${esc(m.unit)}, ${m.n} kills`,`${esc(m.map)}, ${m.date}. ${m.died?`It lasted ${clk(m.died-m.born)} before it went down.`:'It was still standing at the end.'}`));
  if(t>=5)a.push(M(p,'',`${N(t)} shot by your town centers`,r.tc.villager?`${N(r.tc.army||0)} soldiers and ${N(r.tc.villager)} villager${r.tc.villager===1?'':'s'}.`:'All of them soldiers.'));
  if(r.traders>=5)a.push(M(p,'',`${N(r.traders)} traders lost on the road`,`${esc(tb[0])} alone got ${tb[1]}.`));
- if(r.firstBlood)a.push(M(p,'',`First blood in ${r.firstBlood} of ${r.games} games`,`Your quickest was ${clk(r.firstAt[0])} on ${esc(r.firstAt[1])}, ${r.firstAt[2]}.`));
- if(r.houses&&a.length<4)a.push(M(p,'',`${r.houses[0]} houses in one game`,`${esc(r.houses[1])}, ${r.houses[2]}.`));
- if(a.length<2)return'';
+ const fbItem=r.firstBlood?M(p,'',`First blood in ${r.firstBlood} of ${r.games} games`,`Your quickest was ${clk(r.firstAt[0])} on ${esc(r.firstAt[1])}, ${r.firstAt[2]}.`):'';
+ if(fbItem&&p.guest)a.push(fbItem);
+ if(r.houses&&a.length<3)a.push(M(p,'',`${r.houses[0]} houses in one game`,`${esc(r.houses[1])}, ${r.houses[2]}.`));
+ if(a.length<2)return[];
  const fb=P.concat(D.guests||[]).filter(q=>D.fun[q.name]?.games>=20).map(q=>[q.name,(10*D.fun[q.name].firstBlood/D.fun[q.name].games).toFixed(1),D.fun[q.name].firstBlood/D.fun[q.name].games,q!==p]).sort((x,y)=>y[2]-x[2]);
- return S(`<h2>Side quests</h2><p>The small fights inside the big ones.</p>${fb.length>1&&!p.guest?`<p class="lab" style="margin-top:34px">First kill of the game, per 10 games</p>${bars(fb)}`:''}${src(`From the ${r.games} ranked games we have recorded in full. Kills count enemy soldiers and villagers.`)}`,a.slice(0,4).join(''))}
+ const note=src(`From the ${r.games} ranked games we have recorded in full. Kills count enemy soldiers and villagers.`);
+ return [S(`<h2>Side quests</h2><p>The small fights inside the big ones.</p>${note}`,a.slice(0,3).join('')),
+  fbItem&&!p.guest&&fb.length>1?S(`<h2>First blood</h2><p>The first kill of the game was yours in ${r.firstBlood} of ${r.games} games. Your quickest was ${clk(r.firstAt[0])} on ${esc(r.firstAt[1])}, ${r.firstAt[2]}.</p>`,`<p class="lab">First kill of the game, per 10 games</p>${bars(fb)}`):''].filter(Boolean)}
 // a guest's few games with the squad: the day, the army, the kills and the card
 function guest(p,c){const r=p.replay,d=p.detail,[g,w]=p.games,day=p.day||[],o=[],u=r.units,ds=[...new Set(day.map(x=>x.ts.slice(0,10)))],
  when=t=>new Date(t.slice(0,10)+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),mates=[...new Set(day.flatMap(x=>x.mates))];
@@ -112,27 +115,28 @@ function guest(p,c){const r=p.replay,d=p.detail,[g,w]=p.games,day=p.day||[],o=[]
   o.push(S(`<h2>${ds.length===1?'One afternoon':'Your games'}</h2><p>${day.length} games with ${esc(join(mates))}, ${day[0].t} to ${e2}, as ${esc(join([...new Set(day.map(x=>civ(x.civ)))]))}${new Set(day.map(x=>x.civ)).size===1&&day.length>1?' every time':''}.</p>${gift(p)}`,day.map(x=>M(p,'',`${x.t} · ${esc(x.map)}`,`${x.win?'Won':'Lost'} in ${clk(x.dur)} against ${esc(join([...new Set(x.foes)].map(civ)))}.`)).join('')))}
  if(u.length) o.push(S(`${big(N(r.army))}<h2>soldiers ordered</h2><p>The ${esc(u[0][0])} was your favorite: ${N(u[0][1])} of them, about ${Math.round(u[0][1]/r.games)} a game.</p>${src(`From ${r.games} saved replays. Counts orders, so a few were cancelled.`)}`,bars(u.slice(0,7).map((x,i)=>[plural(x[0]),N(x[1]),x[1],i>0]))));
  const bk=d.bestKills;if(bk&&d.kills) o.push(S(`${big(N(d.kills))}<h2>kills</h2><p>In the ${d.games} games with full stats. ${bk.n} of them came on ${esc(bk.map)}${bk.id===day.at(-1)?.id?', the last game of the day':''}. ${bk.win?'You won it.':'You lost that one anyway.'}</p>`));
- const qs=quests(p);if(qs)o.push(qs);
+ o.push(...quests(p));
  if(u.length&&bk) o.push(cardS());
  return o}
 // sheep, scouts, wolves and wololos from full recordings, plus hand-picked counts per player
 const tot=o=>Object.values(o).reduce((a,b)=>a+b,0),each=(o,w)=>join(Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([n,k])=>w(esc(n),k)));
-function odd(p,c){const r=D.odd?.[p.name],x=c.odd;if(!r||!x)return'';const a=[],i=tot(r.sheepIn),g=tot(r.sheepOut);
+function odd(p,c){const r=D.odd?.[p.name],x=c.odd;if(!r||!x)return[];const a=[],i=tot(r.sheepIn),g=tot(r.sheepOut);
  if(D.wololoOk&&(r.wololo||r.wololoed))a.push(M(p,'',`${r.casts} wololos, ${r.wololo} units gained`,`${r.best?`The best took ${r.best[0]} at once on ${esc(r.best[3])}. `:''}${r.worst?`Then ${esc(r.worst[4])} took ${r.worst[0]} of yours in a single cast on ${esc(r.worst[3])}.`:''}`));
  if(g>9)a.push(M(p,'',`${g} sheep given to teammates`,`${each(r.sheepOut,(n,k)=>`${k} to ${n}`)}.`));
  if(i>9)a.push(M(p,'',`${i} sheep from teammates`,`${each(r.sheepIn,(n,k)=>`${k} from ${n}`)}.`));
- if(r.tc)a.push(M(p,'',`${r.tc} scouts killed by a town center`,`Out of ${r.scouts} scouts lost. The quickest was gone by ${clk(r.first[0])} on ${esc(r.first[2])}.`));
  const w=r.wolves,bo=r.boars,cn=(n,t)=>`${n} ${t}${n===1?'':'s'}`;
  if(w+bo)a.push(M(p,'',`${cn(w+bo,'villager')} lost to wildlife`,w&&bo?`${w} to wolves and ${bo} to ${bo===1?'a boar':'boars'}.`:w?w===1?'It was a wolf.':'All to wolves.':`All to boars.`));
  for(const [h,t] of x.more||[])a.push(M(p,'',esc(h),esc(t)));
  const rate=P.filter(q=>D.odd[q.name]?.games>=20).map(q=>[q.name,D.odd[q.name]]).concat([['Your opponents',D.odd.opponents]]).map(([n,v])=>[n,(10*v.tc/v.games).toFixed(1),v.tc/v.games,n!==p.name]).sort((a,b)=>b[2]-a[2]);
- return S(`<h2>${esc(x.h)}</h2><p>${esc(x.p||'')}</p><p class="lab" style="margin-top:34px">Scouts killed by a town center, per 10 games</p>${bars(rate)}${src(`From the ${r.games} ranked games we have recorded in full.`)}`,a.slice(0,4).join(''))}
+ const scouts=r.tc?S(`<h2>${x.scouts?esc(x.h):'Scouts vs town centers'}</h2><p>${x.scouts?esc(x.p)+' ':''}${r.tc} of your ${r.scouts} lost scouts were shot by a town center. The quickest was gone by ${clk(r.first[0])} on ${esc(r.first[2])}.</p>`,`<p class="lab">Scouts killed by a town center, per 10 games</p>${bars(rate)}${src(`From the ${r.games} ranked games we have recorded in full.`)}`):'';
+ return [a.length?S(`<h2>${x.scouts?'Odds and ends':esc(x.h)}</h2><p>${x.scouts?'The stats nobody asked for.':esc(x.p||'')}</p>`,a.slice(0,3).join('')):'',scouts].filter(Boolean)}
 // counts of things built, taken and neglected; the accent color marks the most in the squad
-function ledger(p){const r=D.odd?.[p.name];if(!r)return'';const t=q=>q.replay.other?.Trader||0,best=f=>P.every(q=>!D.odd[q.name]||q===p||f(D.odd[q.name],q)<f(r,p)),
+function ledger(p){const r=D.odd?.[p.name];if(!r)return[];const t=q=>q.replay.other?.Trader||0,best=f=>P.every(q=>!D.odd[q.name]||q===p||f(D.odd[q.name],q)<f(r,p)),
  L=[['relics','relics picked up'],['sites','sacred sites taken'],['keeps','keeps built'],['wood','meters of wooden wall'],['stone','meters of stone wall'],[(v,q)=>t(q),'traders ordered*'],['wonders','wonders built']];
  const cell=(v,l,on)=>`<div class="lc"><b${on?' style="color:var(--a)"':''}>${v}</b><span>${l}</span></div>`;
- const g=L.map(([k,l])=>{const f=typeof k==='string'?v=>v[k]:k,v=f(r,p);return v||k==='wonders'?cell(N(v),l,v&&best(f)):''}).join('')+(r.tcIdle==null?'':cell(clk(r.tcIdle),'with nothing queued at your town center in the first 15 minutes')+cell(clk(60*r.vilIdle),'villagers standing idle, added up, in the first 15'));
- return S(`<h2>The royal ledger</h2><div class="ledger">${g}</div>${src(`From the ${r.games} ranked games we have recorded in full. Relics and walls are close estimates. Times are your median game. Highlighted: the most in the squad. *From ${p.replay.games} saved replays.`)}`)}
+ const g=L.map(([k,l])=>{const f=typeof k==='string'?v=>v[k]:k,v=f(r,p);return v||k==='wonders'?cell(N(v),l,v&&best(f)):''}).join('');
+ return [S(`<h2>The royal ledger</h2><div class="ledger">${g}</div>${src(`From the ${r.games} ranked games we have recorded in full. Relics and walls are close estimates. Highlighted: the most in the squad. *From ${p.replay.games} saved replays.`)}`),
+ r.tcIdle==null?'':S(`<h2>Idle time</h2><p>The first 15 minutes of your median game.</p><div class="ledger idle">${cell(clk(r.tcIdle),'with nothing queued at your town center')+cell(clk(60*r.vilIdle),'villagers standing idle, added up')}</div>${src(`From the ${r.games} ranked games we have recorded in full.`)}`)].filter(Boolean)}
 // every regular's lines from one game, in order
 const lines=id=>P.flatMap(p=>p.chat.games.filter(g=>String(g.id)===String(id)).flatMap(g=>g.said.map(x=>[x[0],x[1],p.name]))).sort((a,b)=>a[0]-b[0]);
 const sum=a=>a.reduce((x,y)=>x+y[1],0),gift=p=>{const a=sum(p.gifts.sent),b=sum(p.gifts.got);return a||b?`<p>You sent teammates ${a?N(a):'no'} resources and received ${b?N(b):'none'}.</p>`:''};

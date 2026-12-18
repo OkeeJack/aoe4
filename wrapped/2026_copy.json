@@ -1,183 +1,184 @@
 {
-  "chew": {
-    "title": "The Merchant Prince",
-    "why": "More villagers than anyone else in the lobby at 10 minutes, most of the time. 1,379 traders. Then knights.",
-    "colors": "azure",
-    "chat": {
-      "h": "You said gg and meant it"
-    },
-    "scenes": [
-      {
-        "g": 245439281,
-        "h": "You gave them one chance",
-        "p": "Then you gave them 35 seconds."
-      },
-      {
-        "g": 255475167,
-        "h": "A merciful conqueror",
-        "p": "You called gg nearly four minutes before the end, and then had to keep going."
-      },
-      {
-        "g": 249555672,
-        "h": "The spice noodles incident",
-        "p": "One of the players never moved. You had questions."
-      }
-    ],
-    "odd": {
-      "h": "Lamb, delivered",
-      "p": "jMulla’s scout kept walking sheep to your town center.",
-      "more": []
-    },
-    "aka": [
-      [
-        "The Castellan",
-        "43 keeps, the most in the squad."
-      ],
-      [
-        "Wall Street",
-        "11,942 meters of wooden wall and 1,379 traders."
-      ],
-      [
-        "First Blood",
-        "The first kill of the game in 16 of 52 recorded games, more often than anyone."
-      ]
-    ]
+ "chew": {
+  "title": "The Merchant Prince",
+  "why": "More villagers than anyone else in the lobby at 10 minutes, most of the time. 1,379 traders. Then knights.",
+  "colors": "azure",
+  "chat": {
+   "h": "You said gg and meant it"
   },
-  "jMulla": {
-    "title": "The Longbow Wall",
-    "why": "4,753 Longbowmen, 2,573 Spearmen, 455 Outposts, and more games than anybody else in the squad.",
-    "colors": "gules",
-    "chat": {
-      "h": "Few words, badly timed"
-    },
-    "scenes": [
-      {
-        "g": 247523797,
-        "h": "The rematch",
-        "p": "You and chew beat this team on Flankwoods in 16:45. They wanted another game. You brought up the first one 35 seconds before losing the second."
-      },
-      {
-        "g": 254367903,
-        "h": "Bedside manner",
-        "p": "Rosemite asked for their rank. You went with comfort."
-      }
-    ],
-    "odd": {
-      "h": "The good shepherd",
-      "p": "You sent sheep to your friends and monks to your enemies."
-    },
-    "aka": [
-      [
-        "The Relic Hunter",
-        "86 relics picked up and 37 sacred sites taken."
-      ],
-      [
-        "The Sheepdog",
-        "74 sheep walked over to teammates."
-      ],
-      [
-        "Iron Man",
-        "123 games, the most in the squad."
-      ]
-    ]
+  "scenes": [
+   {
+    "g": 245439281,
+    "h": "You gave them one chance",
+    "p": "Then you gave them 35 seconds."
+   },
+   {
+    "g": 255475167,
+    "h": "A merciful conqueror",
+    "p": "You called gg nearly four minutes before the end, and then had to keep going."
+   },
+   {
+    "g": 249555672,
+    "h": "The spice noodles incident",
+    "p": "One of the players never moved. You had questions."
+   }
+  ],
+  "odd": {
+   "h": "Lamb, delivered",
+   "p": "jMulla’s scout kept walking sheep to your town center.",
+   "more": []
   },
-  "Rosemite": {
-    "title": "The First Strike",
-    "why": "The biggest army in the lobby at 10 minutes in 13 of 34 games, and a 481-kill game that nobody in the squad matched.",
-    "colors": "vert",
-    "chat": {
-      "h": "The squad's chief negotiator"
-    },
-    "scenes": [
-      {
-        "g": 237571670,
-        "h": "Peace talks",
-        "p": "You proposed 30 minutes with no rush, then two hours. The game lasted 30:45."
-      },
-      {
-        "g": 248532294,
-        "h": "Sorry, Hecate",
-        "p": "You apologized twice and won in 12:30."
-      },
-      {
-        "g": 252650881,
-        "h": "Betrayed at sea",
-        "p": "Lakeside, where honor goes to die."
-      }
-    ],
-    "odd": {
-      "h": "Your scouts are very brave",
-      "p": "The town centers noticed.",
-      "more": [
-        [
-          "54 kinds of unit ordered",
-          "More than anyone else. You like to try things."
-        ]
-      ]
-    },
-    "aka": [
-      [
-        "The Volley Gun",
-        "One Ribauldequin, 58 kills on Dry Arabia, Aug 1."
-      ],
-      [
-        "Sheep Magnet",
-        "46 sheep from teammates, 33 of them from jMulla."
-      ],
-      [
-        "Scout Donor",
-        "13 scouts lost to enemy town centers, the most in the squad."
-      ]
-    ]
+  "aka": [
+   [
+    "The Castellan",
+    "43 keeps, the most in the squad."
+   ],
+   [
+    "Wall Street",
+    "11,942 meters of wooden wall and 1,379 traders."
+   ],
+   [
+    "First Blood",
+    "The first kill of the game in 16 of 52 recorded games, more often than anyone."
+   ]
+  ]
+ },
+ "jMulla": {
+  "title": "The Longbow Wall",
+  "why": "4,753 Longbowmen, 2,573 Spearmen, 455 Outposts, and more games than anybody else in the squad.",
+  "colors": "gules",
+  "chat": {
+   "h": "Few words, badly timed"
   },
-  "Treeiosho": {
-    "title": "The Fastest Hands",
-    "why": "The highest actions per minute in the lobby in 18 of 28 games. Nobody else in the squad is close.",
-    "colors": "or",
-    "chat": {
-      "h": "The fastest hands type the least"
-    },
-    "scenes": [
-      {
-        "g": 243869919,
-        "h": "The prediction",
-        "p": "You called it at 0:46. Rosemite reviewed the call at 12:39."
-      }
-    ],
-    "odd": {
-      "h": "The fine print",
-      "p": "The stats nobody asked for.",
-      "more": [
-        [
-          "211 fishing boats ordered",
-          "For when the war can wait."
-        ]
-      ]
-    },
-    "aka": [
-      [
-        "Hundred and Seventy",
-        "A median of 170 actions a minute, the most in the lobby in 18 of 28 games."
-      ],
-      [
-        "The Knight Rider",
-        "1,691 Royal Knights ordered."
-      ]
-    ]
+  "scenes": [
+   {
+    "g": 247523797,
+    "h": "The rematch",
+    "p": "You and chew beat this team on Flankwoods in 16:45. They wanted another game. You brought up the first one 35 seconds before losing the second."
+   },
+   {
+    "g": 254367903,
+    "h": "Bedside manner",
+    "p": "Rosemite asked for their rank. You went with comfort."
+   }
+  ],
+  "odd": {
+   "h": "The good shepherd",
+   "p": "You sent sheep to your friends and monks to your enemies."
   },
-  "Mophat21": {
-    "title": "One Day Only",
-    "why": "Five games, all on April 11.",
-    "colors": "purpure",
-    "aka": [
-      [
-        "The Day-Tripper",
-        "Five games in one afternoon, then gone."
-      ],
-      [
-        "Saturday Special",
-        "Every game on Saturday, April 11."
-      ]
+  "aka": [
+   [
+    "The Relic Hunter",
+    "86 relics picked up and 37 sacred sites taken."
+   ],
+   [
+    "The Sheepdog",
+    "74 sheep walked over to teammates."
+   ],
+   [
+    "Iron Man",
+    "123 games, the most in the squad."
+   ]
+  ]
+ },
+ "Rosemite": {
+  "title": "The First Strike",
+  "why": "The biggest army in the lobby at 10 minutes in 13 of 34 games, and a 481-kill game that nobody in the squad matched.",
+  "colors": "vert",
+  "chat": {
+   "h": "The squad's chief negotiator"
+  },
+  "scenes": [
+   {
+    "g": 237571670,
+    "h": "Peace talks",
+    "p": "You proposed 30 minutes with no rush, then two hours. The game lasted 30:45."
+   },
+   {
+    "g": 248532294,
+    "h": "Sorry, Hecate",
+    "p": "You apologized twice and won in 12:30."
+   },
+   {
+    "g": 252650881,
+    "h": "Betrayed at sea",
+    "p": "Lakeside, where honor goes to die."
+   }
+  ],
+  "odd": {
+   "h": "Your scouts are very brave",
+   "p": "The town centers noticed.",
+   "more": [
+    [
+     "54 kinds of unit ordered",
+     "More than anyone else. You like to try things."
     ]
-  }
+   ],
+   "scouts": true
+  },
+  "aka": [
+   [
+    "The Volley Gun",
+    "One Ribauldequin, 58 kills on Dry Arabia, Aug 1."
+   ],
+   [
+    "Sheep Magnet",
+    "46 sheep from teammates, 33 of them from jMulla."
+   ],
+   [
+    "Scout Donor",
+    "13 scouts lost to enemy town centers, the most in the squad."
+   ]
+  ]
+ },
+ "Treeiosho": {
+  "title": "The Fastest Hands",
+  "why": "The highest actions per minute in the lobby in 18 of 28 games. Nobody else in the squad is close.",
+  "colors": "or",
+  "chat": {
+   "h": "The fastest hands type the least"
+  },
+  "scenes": [
+   {
+    "g": 243869919,
+    "h": "The prediction",
+    "p": "You called it at 0:46. Rosemite reviewed the call at 12:39."
+   }
+  ],
+  "odd": {
+   "h": "The fine print",
+   "p": "The stats nobody asked for.",
+   "more": [
+    [
+     "211 fishing boats ordered",
+     "For when the war can wait."
+    ]
+   ]
+  },
+  "aka": [
+   [
+    "Hundred and Seventy",
+    "A median of 170 actions a minute, the most in the lobby in 18 of 28 games."
+   ],
+   [
+    "The Knight Rider",
+    "1,691 Royal Knights ordered."
+   ]
+  ]
+ },
+ "Mophat21": {
+  "title": "One Day Only",
+  "why": "Five games, all on April 11.",
+  "colors": "purpure",
+  "aka": [
+   [
+    "The Day-Tripper",
+    "Five games in one afternoon, then gone."
+   ],
+   [
+    "Saturday Special",
+    "Every game on Saturday, April 11."
+   ]
+  ]
+ }
 }
