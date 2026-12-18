@@ -136,7 +136,13 @@ function ledger(p){const r=D.odd?.[p.name];if(!r)return[];const t=q=>q.replay.ot
  const cell=(v,l,on)=>`<div class="lc"><b${on?' style="color:var(--a)"':''}>${v}</b><span>${l}</span></div>`;
  const g=L.map(([k,l])=>{const f=typeof k==='string'?v=>v[k]:k,v=f(r,p);return v||k==='wonders'?cell(N(v),l,v&&best(f)):''}).join('');
  return [S(`<h2>The royal ledger</h2><div class="ledger">${g}</div>${src(`From the ${r.games} ranked games we have recorded in full. Relics and walls are close estimates. Highlighted: the most in the squad. *From ${p.replay.games} saved replays.`)}`),
- r.tcIdle==null?'':S(`<h2>Idle time</h2><p>The first 15 minutes of your median game.</p><div class="ledger idle">${cell(clk(r.tcIdle),'with nothing queued at your town center')+cell(clk(60*r.vilIdle),'villagers standing idle, added up')}</div>${src(`From the ${r.games} ranked games we have recorded in full.`)}`)].filter(Boolean)}
+ ...idle(p,r)].filter(Boolean)}
+// time with nothing queued at the town center, and villagers standing idle, beside the rest of the squad
+function idle(p,r){if(r.tcIdle==null)return[];const who=P.filter(q=>D.odd[q.name]?.games>=20&&D.odd[q.name].tcIdle!=null).map(q=>[q.name,D.odd[q.name]]).concat(D.odd.opponents?.tcIdle!=null?[['Your opponents',D.odd.opponents]]:[]),
+ chart=(f,sec)=>bars(who.map(([n,v])=>[n,clk(sec*f(v)),f(v),n!==p.name]).sort((x,y)=>x[2]-y[2])),note=src(`The first 15 minutes of the median game, from the ${r.games} ranked games we have recorded in full. Fewest at the top.`),
+ rank=f=>1+who.filter(([n,v])=>n!=='Your opponents'&&f(v)<f(r)).length,sq=who.filter(([n])=>n!=='Your opponents').length,pl=k=>k===1?'the least in the squad':k===sq?'the most in the squad':`number ${k} of ${sq} in the squad`;
+ return[S(`<h2>Idle town center</h2><p>${clk(r.tcIdle)} with nothing queued at your town center in the first 15 minutes, ${pl(rank(v=>v.tcIdle))}.</p>`,`<p class="lab">Town center idle, first 15 minutes</p>${chart(v=>v.tcIdle,1)}${note}`),
+  S(`<h2>Idle villagers</h2><p>${clk(60*r.vilIdle)} of villagers standing around, added up, in the first 15 minutes, ${pl(rank(v=>v.vilIdle))}.</p>`,`<p class="lab">Villager idle time, first 15 minutes</p>${chart(v=>v.vilIdle,60)}${note}`)]}
 // every regular's lines from one game, in order
 const lines=id=>P.flatMap(p=>p.chat.games.filter(g=>String(g.id)===String(id)).flatMap(g=>g.said.map(x=>[x[0],x[1],p.name]))).sort((a,b)=>a[0]-b[0]);
 const sum=a=>a.reduce((x,y)=>x+y[1],0),gift=p=>{const a=sum(p.gifts.sent),b=sum(p.gifts.got);return a||b?`<p>You sent teammates ${a?N(a):'no'} resources and received ${b?N(b):'none'}.</p>`:''};
