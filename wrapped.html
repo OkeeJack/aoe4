@@ -27,6 +27,20 @@ svg text{fill:var(--i);font:500 14px Inter,system-ui,sans-serif}
 .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:36px}.pick a{display:flex;flex-direction:column;justify-content:space-between;min-height:190px;padding:20px;border-radius:12px;background:var(--f);color:var(--i);text-decoration:none}.pick a b{font:800 34px/1 "Schibsted Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.03em}.pick a:hover{background:var(--g)}
 canvas{outline:2px solid var(--i);width:min(100%,400px,calc((100vh - 170px)*.8));border-radius:12px;display:block;margin:0 auto}
 @media(max-width:820px){.s{grid-template-columns:minmax(0,1fr);gap:26px}main{align-content:start;padding-top:56px}h1{font-size:21vw}.n{font-size:min(160px,calc(130vw/max(var(--l),3)))}}
+.ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,210px),1fr));gap:30px 34px;margin-top:38px}.lc{border-top:2px solid var(--i);padding:14px 0 0}.lc b{display:block;font:800 clamp(38px,4.6vw,66px)/1 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.035em}.lc span{display:block;margin-top:8px;font-size:17px}
+.lab{margin:0 0 18px}
+/* phones: every slide fits one screen without scrolling */
+@media(max-width:600px){main{padding:34px 18px 62px}h2{font-size:clamp(26px,7.4vw,34px)}p{font-size:15px;line-height:1.4;margin-top:10px}.src{font-size:11px;margin-top:8px}
+.n{font-size:min(92px,calc(78vw/max(var(--l),3)))}.s{gap:14px}
+.r{font-size:14px;margin:0 0 6px;gap:0 10px}.r i{height:6px}
+.m{padding:7px 0;border-top-width:1.5px}.m strong{font-size:18px}.m span{font-size:13.5px;line-height:1.35;margin-top:2px}.said{font-size:13.5px;margin-top:2px}
+#nav{padding:8px 14px}.b{min-height:38px;padding:0 16px;font-size:15px}#bars{padding:8px 14px}
+canvas{width:min(100%,calc((100svh - 250px)*.8))}
+.pick{grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.pick a{min-height:72px;padding:12px;border-radius:10px}.pick a b{font-size:21px}.pick a span{font-size:13px}
+blockquote{margin:0 0 14px}blockquote p{font-size:24px}.log{gap:8px 14px}.log dd{font-size:19px}.log.long dd{font-size:16px}.log dt{font-size:13px}
+.ledger{grid-template-columns:1fr 1fr 1fr;gap:12px 12px;margin-top:14px}.lc{padding-top:6px;border-top-width:1.5px}.lc b{font-size:26px}.lc span{font-size:12px;line-height:1.3;margin-top:3px}.lab{margin:0 0 8px;font-size:14px}p.lab[style]{margin-top:14px!important}}
+@media(min-width:601px) and (max-height:820px){main{padding:50px max(5vw,20px) 76px}.ledger{gap:16px 28px;margin-top:20px}.lc b{font-size:clamp(30px,3.4vw,48px)}.lc span{font-size:15px;margin-top:4px}.lab{margin-bottom:10px}p.lab[style]{margin-top:18px!important}.r{margin-bottom:8px;font-size:17px}.r i{height:10px}.m{padding:10px 0}.m strong{font-size:clamp(22px,2.3vw,32px)}.m span{font-size:16px}h2{font-size:clamp(30px,4.2vw,60px)}.pick a{min-height:110px}.pick{margin-top:24px}}
+@media(max-width:600px) and (max-height:700px){main{padding:30px 16px 58px}h2{font-size:24px}p{font-size:14px;margin-top:8px}.n{font-size:min(76px,calc(70vw/max(var(--l),3)))}.m{padding:5px 0}.m strong{font-size:16.5px}.m span{font-size:12.5px}.r{font-size:13px;margin-bottom:4px}.r i{height:5px}.s{gap:10px}.lc b{font-size:22px}}
 /*PLUS_STYLE*/
 </style></head><body class="sable">
 <svg id="field" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path/></svg><div id="bars"></div><main id="main" tabindex="-1" aria-live="polite"></main>
@@ -53,16 +67,16 @@ function slides(p){const c=C[p.name],r=p.replay,d=p.detail,[g,w]=p.games,o=[];if
  o.push(S(`${D.matches?`<div class="kicker">${esc(civ(p.civ[0][0]))}</div>`:''}<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}`));
  o.push(...aka(p,c));
  const day=p.dow.slice().sort((a,b)=>b[1]-a[1])[0];
- o.push(S(`${big(Math.round(p.hours))}<h2>hours at war</h2><p>Spread over ${p.days} days. Your longest sitting was ${p.session.date}: ${p.session.n} games in ${p.session.hours} hours, and you won ${p.session.wins}.</p>`,`<p style="margin:0 0 18px">${DAY[day[0]]} was your day, with ${day[1]} of your ${g} games.</p>`+bars(p.dow.map(x=>[DAY[x[0]],x[1],x[1],x!==day&&x[0]!==day[0]]))));
+ o.push(S(`${big(Math.round(p.hours))}<h2>hours at war</h2><p>Spread over ${p.days} days. Your longest sitting was ${p.session.date}: ${p.session.n} games in ${p.session.hours} hours, and you won ${p.session.wins}.</p>`,`<p class="lab">${DAY[day[0]]} was your day, with ${day[1]} of your ${g} games.</p>`+bars(p.dow.map(x=>[DAY[x[0]],x[1],x[1],x!==day&&x[0]!==day[0]]))));
  const cv=p.civ,top=cv[0];
  o.push(S(`<h2>${esc(civ(top[0]))}${top[1]/g>.9?', almost every time':top[1]/g>.6?', mostly':', first among many'}</h2><p>You played ${top[1]} of ${g} games as ${esc(civ(top[0]))} and won ${pc([top[1],top[2]])} of them.${cv.length>2?` You tried ${cv.length} civs in all.`:''}</p>`,bars(cv.slice(0,6).map((x,i)=>[civ(x[0]),`${x[1]} played, ${x[2]} won`,x[1],i>0]))));
  const u=r.units;
  if(u.length) o.push(S(`${big(N(r.army))}<h2>soldiers ordered</h2><p>The ${esc(u[0][0])} was your favorite: ${N(u[0][1])} of them, about ${Math.round(u[0][1]/r.games)} a game.</p>${src(`From ${r.games} saved replays. Counts orders, so a few were cancelled.`)}`,bars(u.slice(0,7).map((x,i)=>[plural(x[0]),N(x[1]),x[1],i>0]))));
  const lv=d.lead?.v10,v=d.med.v10;
- if(r.games&&lv) o.push(S(`${big(N(r.villagers))}<h2>villagers ordered</h2><p>Across ${r.games} replays. You had a median of ${v[0]} at 10 minutes, and the most of anyone in the lobby in ${lv[1]} of ${lv[0]} games. You lost ${N(d.vlost)} of them in the ${d.games} games with full stats.</p>`,`<p style="margin:0 0 18px">Median villagers at 10 minutes</p>`+vs(p,q=>q.detail.med.v10[0],N)));
- if(r.busy) o.push(S(`${big(N(r.orders))}<h2>orders given</h2><p>That is ${Math.round(r.perMin)} a minute, every minute. Your busiest was ${at(r.busy)}: ${r.busy.n} orders in 60 seconds.</p>${src(`From ${r.games} saved replays. An order is a command a unit or building received, so this is lower than APM.`)}`,`<p style="margin:0 0 18px">Median actions per minute</p>`+vs(p,q=>q.detail.med.apm[0],N)));
+ if(r.games&&lv) o.push(S(`${big(N(r.villagers))}<h2>villagers ordered</h2><p>Across ${r.games} replays. You had a median of ${v[0]} at 10 minutes, and the most of anyone in the lobby in ${lv[1]} of ${lv[0]} games. You lost ${N(d.vlost)} of them in the ${d.games} games with full stats.</p>`,`<p class="lab">Median villagers at 10 minutes</p>`+vs(p,q=>q.detail.med.v10[0],N)));
+ if(r.busy) o.push(S(`${big(N(r.orders))}<h2>orders given</h2><p>That is ${Math.round(r.perMin)} a minute, every minute. Your busiest was ${at(r.busy)}: ${r.busy.n} orders in 60 seconds.</p>${src(`From ${r.games} saved replays. An order is a command a unit or building received, so this is lower than APM.`)}`,`<p class="lab">Median actions per minute</p>`+vs(p,q=>q.detail.med.apm[0],N)));
  const ms=p.mates.filter(x=>x[1]>=10),bm=ms.slice().sort((a,b)=>b[2]/b[1]-a[2]/a[1])[0];
- if(bm) o.push(S(`<h2>${esc(ms[0][0])} was next to you ${ms[0][1]} times</h2><p>${bm===ms[0]?'You also won the most together':bm[2]/bm[1]-ms[0][2]/ms[0][1]<.02?`Your win rate was about the same with ${esc(bm[0])}`:`You won more often with ${esc(bm[0])}`}: ${pc([bm[1],bm[2]])} of ${bm[1]} games.</p>${gift(p)}`,`<p style="margin:0 0 18px">Win rate with each teammate</p>`+bars(ms.map(x=>[`${x[0]}, ${x[1]} games`,pc([x[1],x[2]]),100*x[2]/x[1],x!==bm]),100)));
+ if(bm) o.push(S(`<h2>${esc(ms[0][0])} was next to you ${ms[0][1]} times</h2><p>${bm===ms[0]?'You also won the most together':bm[2]/bm[1]-ms[0][2]/ms[0][1]<.02?`Your win rate was about the same with ${esc(bm[0])}`:`You won more often with ${esc(bm[0])}`}: ${pc([bm[1],bm[2]])} of ${bm[1]} games.</p>${gift(p)}`,`<p class="lab">Win rate with each teammate</p>`+bars(ms.map(x=>[`${x[0]}, ${x[1]} games`,pc([x[1],x[2]]),100*x[2]/x[1],x!==bm]),100)));
  const mp=p.map.filter(x=>x[1]>=4).sort((a,b)=>b[2]/b[1]-a[2]/a[1]),hi=mp[0],lo=mp.at(-1);
  if(hi) o.push(S(`<h2>${esc(hi[0])} was your best map</h2><p>You won ${hi[2]} of ${hi[1]} on ${esc(hi[0])} and ${lo[2]?lo[2]:'none'} of ${lo[1]} on ${esc(lo[0])}.</p>${src('Maps you played at least four times.')}`,bars([...new Set([...mp.slice(0,4),...mp.slice(-4)])].map(x=>[x[0],`${x[2]} of ${x[1]}`,100*x[2]/x[1],x!==hi]),100)));
  const fc=p.foeciv.filter(x=>x[1]>=7).sort((a,b)=>a[2]/a[1]-b[2]/b[1]),ne=fc[0],pr=fc.at(-1);
@@ -86,7 +100,7 @@ function quests(p){const r=D.fun?.[p.name];if(!r||!r.games)return'';const a=[],m
  if(r.houses&&a.length<4)a.push(M(p,'',`${r.houses[0]} houses in one game`,`${esc(r.houses[1])}, ${r.houses[2]}.`));
  if(a.length<2)return'';
  const fb=P.concat(D.guests||[]).filter(q=>D.fun[q.name]?.games>=20).map(q=>[q.name,(10*D.fun[q.name].firstBlood/D.fun[q.name].games).toFixed(1),D.fun[q.name].firstBlood/D.fun[q.name].games,q!==p]).sort((x,y)=>y[2]-x[2]);
- return S(`<h2>Side quests</h2><p>The small fights inside the big ones.</p>${fb.length>1&&!p.guest?`<p style="margin:34px 0 18px">First kill of the game, per 10 games</p>${bars(fb)}`:''}${src(`From the ${r.games} ranked games we have recorded in full. Kills count enemy soldiers and villagers.`)}`,a.slice(0,4).join(''))}
+ return S(`<h2>Side quests</h2><p>The small fights inside the big ones.</p>${fb.length>1&&!p.guest?`<p class="lab" style="margin-top:34px">First kill of the game, per 10 games</p>${bars(fb)}`:''}${src(`From the ${r.games} ranked games we have recorded in full. Kills count enemy soldiers and villagers.`)}`,a.slice(0,4).join(''))}
 // a guest's few games with the squad: the day, the army, the kills and the card
 function guest(p,c){const r=p.replay,d=p.detail,[g,w]=p.games,day=p.day||[],o=[],u=r.units,ds=[...new Set(day.map(x=>x.ts.slice(0,10)))],
  when=t=>new Date(t.slice(0,10)+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),mates=[...new Set(day.flatMap(x=>x.mates))];
@@ -110,13 +124,13 @@ function odd(p,c){const r=D.odd?.[p.name],x=c.odd;if(!r||!x)return'';const a=[],
  if(w+bo)a.push(M(p,'',`${cn(w+bo,'villager')} lost to wildlife`,w&&bo?`${w} to wolves and ${bo} to ${bo===1?'a boar':'boars'}.`:w?w===1?'It was a wolf.':'All to wolves.':`All to boars.`));
  for(const [h,t] of x.more||[])a.push(M(p,'',esc(h),esc(t)));
  const rate=P.filter(q=>D.odd[q.name]?.games>=20).map(q=>[q.name,D.odd[q.name]]).concat([['Your opponents',D.odd.opponents]]).map(([n,v])=>[n,(10*v.tc/v.games).toFixed(1),v.tc/v.games,n!==p.name]).sort((a,b)=>b[2]-a[2]);
- return S(`<h2>${esc(x.h)}</h2><p>${esc(x.p||'')}</p><p style="margin:34px 0 18px">Scouts killed by a town center, per 10 games</p>${bars(rate)}${src(`From the ${r.games} ranked games we have recorded in full.`)}`,a.slice(0,4).join(''))}
+ return S(`<h2>${esc(x.h)}</h2><p>${esc(x.p||'')}</p><p class="lab" style="margin-top:34px">Scouts killed by a town center, per 10 games</p>${bars(rate)}${src(`From the ${r.games} ranked games we have recorded in full.`)}`,a.slice(0,4).join(''))}
 // counts of things built, taken and neglected; the accent color marks the most in the squad
 function ledger(p){const r=D.odd?.[p.name];if(!r)return'';const t=q=>q.replay.other?.Trader||0,best=f=>P.every(q=>!D.odd[q.name]||q===p||f(D.odd[q.name],q)<f(r,p)),
  L=[['relics','relics picked up'],['sites','sacred sites taken'],['keeps','keeps built'],['wood','meters of wooden wall'],['stone','meters of stone wall'],[(v,q)=>t(q),'traders ordered*'],['wonders','wonders built']];
- const cell=(v,l,on)=>`<div style="border-top:2px solid var(--i);padding:14px 0 0"><b style="display:block;font:800 clamp(38px,4.6vw,66px)/1 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.035em;${on?'color:var(--a)':''}">${v}</b><span style="display:block;margin-top:8px;font-size:17px">${l}</span></div>`;
+ const cell=(v,l,on)=>`<div class="lc"><b${on?' style="color:var(--a)"':''}>${v}</b><span>${l}</span></div>`;
  const g=L.map(([k,l])=>{const f=typeof k==='string'?v=>v[k]:k,v=f(r,p);return v||k==='wonders'?cell(N(v),l,v&&best(f)):''}).join('')+(r.tcIdle==null?'':cell(clk(r.tcIdle),'with nothing queued at your town center in the first 15 minutes')+cell(clk(60*r.vilIdle),'villagers standing idle, added up, in the first 15'));
- return S(`<h2>The royal ledger</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,210px),1fr));gap:30px 34px;margin-top:38px">${g}</div>${src(`From the ${r.games} ranked games we have recorded in full. Relics and walls are close estimates. Times are your median game. Highlighted: the most in the squad. *From ${p.replay.games} saved replays.`)}`)}
+ return S(`<h2>The royal ledger</h2><div class="ledger">${g}</div>${src(`From the ${r.games} ranked games we have recorded in full. Relics and walls are close estimates. Times are your median game. Highlighted: the most in the squad. *From ${p.replay.games} saved replays.`)}`)}
 // every regular's lines from one game, in order
 const lines=id=>P.flatMap(p=>p.chat.games.filter(g=>String(g.id)===String(id)).flatMap(g=>g.said.map(x=>[x[0],x[1],p.name]))).sort((a,b)=>a[0]-b[0]);
 const sum=a=>a.reduce((x,y)=>x+y[1],0),gift=p=>{const a=sum(p.gifts.sent),b=sum(p.gifts.got);return a||b?`<p>You sent teammates ${a?N(a):'no'} resources and received ${b?N(b):'none'}.</p>`:''};
