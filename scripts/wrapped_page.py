@@ -5,6 +5,8 @@ Add --public for <year>-public.html, safe for the open web: only the chat quoted
 For 2026 --public also writes wrapped.html at the repo root, which the squad site serves.
 The written part is wrapped/<year>_copy.json in the repo; chat quotes stay private in ~/aoe4-wrapped/data/<year>_quotes.json.
 Needs data/<year>_wrapped.json (wrapped_stats.py) and optionally data/<year>_copy.json (each person's title, quotes and colors).
+Without ~/aoe4-wrapped/data (a fresh clone), it rebuilds the public page from wrapped/data/<year>_public.json, which every
+--public build saves: edit wrapped-template.html or wrapped/<year>_copy.json, then run wrapped_page.py <year>.
 A clip named clips/<year>_<player>_<slot>.mp4 shows up on its slide by itself. Slots: kills, kd, comeback, upset,
 villagers, quick, long.
 """
@@ -59,7 +61,10 @@ def guest_games(year, pid):
 
 def main():
     year = sys.argv[1] if len(sys.argv) > 1 else "2026"
-    d = json.loads((OUT / f"data/{year}_wrapped.json").read_text())
+    full = OUT / f"data/{year}_wrapped.json"
+    if not full.exists():  # a fresh clone: rebuild the public page from the data the last public build saved in the repo
+        return from_repo(year)
+    d = json.loads(full.read_text())
     d["guests"] = [p for p in d["people"] if p.get("guest")]  # a few games with the squad: a short page
     d["people"] = [p for p in d["people"] if not p.get("guest")]
     for g in d["guests"]:
@@ -113,6 +118,26 @@ def main():
             for g in p["chat"]["games"]:
                 if str(g["id"]) not in shown:
                     g["said"] = []
+    if d.get("public"):  # what the public page shows, so anyone with the repo can rebuild and edit it
+        saved = ROOT / f"wrapped/data/{year}_public.json"
+        saved.parent.mkdir(exist_ok=True)
+        saved.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
+    write(d, year, edition)
+
+
+def from_repo(year):
+    """Build the public page from wrapped/data/<year>_public.json, taking titles and words fresh from the copy file."""
+    d = json.loads((ROOT / f"wrapped/data/{year}_public.json").read_text())
+    custom = load_copy(year)
+    for name, c in d["copy"].items():
+        scenes = c.get("scenes")
+        c.update({k: v for k, v in custom.get(name, {}).items() if k not in ("quotes", "scenes")})
+        if scenes is not None:
+            c["scenes"] = scenes
+    write(d, year, f"{year}-public")
+
+
+def write(d, year, edition):
     fonts = "".join(
         f"@font-face{{font-family:'{name}';font-weight:{w};src:url(data:font/woff2;base64,{base64.b64encode(f.read_bytes()).decode()}) format('woff2')}}"
         for name, w, f in (
@@ -130,6 +155,7 @@ def main():
     if "matches" in d:
         page = page.replace("/*PLUS_STYLE*/", (ROOT / "wrapped-plus.css").read_text())
         page = page.replace("/*PLUS_SCRIPT*/", (ROOT / "wrapped-plus.js").read_text())
+    OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{edition}.html").write_text(page)
     if d.get("public") and year == "2026":
         (ROOT / "wrapped.html").write_text(page)  # the copy the squad site serves

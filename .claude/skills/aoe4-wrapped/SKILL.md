@@ -24,6 +24,14 @@ Changing only words or looks needs just `wrapped_page.py`. To publish, rebuild w
 
 `wrapped_page.py 2026 --plus` builds `2026-plus.html`, an interactive edition from the same template and data plus `scripts/wrapped_plus.py`, `wrapped-plus.css` and `wrapped-plus.js`. After changing `wrapped-template.html`, build and check both.
 
+## From a fresh clone (no ~/aoe4-wrapped)
+
+`python3 scripts/wrapped_page.py 2026` rebuilds `wrapped.html` from `wrapped/data/2026_public.json`, which every `--public`
+build saves. Edit `wrapped-template.html` (slides, looks) or `wrapped/2026_copy.json` (titles, AKA names, words), run it,
+then commit `wrapped.html`. New numbers need the full pipeline above, which needs the replays (`fetch_replays.py` gets them)
+and, for the odd and fun stats, the full recordings in `~/aoe4-replay-viewer/recordings`, which only exist on the machine
+that recorded them.
+
 ## Where things live
 
 - `wrapped-template.html`: all slides, in `slides(p)` and `talk(p,c)`.
