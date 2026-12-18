@@ -169,7 +169,7 @@ function home(){const q=D.squad,nm=q.foeciv.filter(x=>x[1]>=10).sort((a,b)=>a[2]
 let cur=null,n=0,list=[];
 function show(){const [a,b]=decodeURIComponent(location.hash.slice(1)).split('/'),p=P.concat(D.guests||[]).find(x=>x.name===a);cur=p||null;list=p?slides(p):[a==='chat'&&!D.public?everything():D.matches?lobby():home()];n=Math.min(list.length-1,Math.max(0,Math.floor(+b||1)-1));
  document.body.className=p?C[p.name].colors:D.matches&&a!=='chat'?'sable lobby':'sable';$('#field path').setAttribute('d',F[(p?n:2)%F.length]);$('#main').innerHTML=list[n];$('#main').scrollTop=0;fit();document.title=p?`${p.name}, ${Y} Wrapped`:`AoE4 Wrapped ${Y}`;
- $('#bars').innerHTML=p?list.map((_,i)=>`<button class="${i<=n?'on':''}" aria-label="Slide ${i+1} of ${list.length}" data-i="${i}"></button>`).join(''):'';$('#nav').style.display=(D.matches&&p)||a==='chat'?'':'none';$('#close').style.display=p?'':'none';$('#next').style.display=p?'':'none';$('#back').style.display=p?'':'none';$('#back').disabled=!n;$('#next').textContent=n===list.length-1?'Done':'Next';
+ $('#bars').innerHTML=p?list.map((_,i)=>`<button class="${i<=n?'on':''}" aria-label="Slide ${i+1} of ${list.length}" data-i="${i}"></button>`).join(''):'';$('#nav').style.display=(D.matches&&p)||a==='chat'?'':'none';$('#close').setAttribute('aria-label',location.hash.length>1?'Back to everyone':'Back to the dashboard');$('#close').title=$('#close').getAttribute('aria-label');$('#next').style.display=p?'':'none';$('#back').style.display=p?'':'none';$('#back').disabled=!n;$('#next').textContent=n===list.length-1?'Done':'Next';
  if(D.matches){
    if($('#months'))season();
    if($('#rating'))enableRating(p);
@@ -193,8 +193,8 @@ function show(){const [a,b]=decodeURIComponent(location.hash.slice(1)).split('/'
  }
  if($('#card')){const d=()=>card(p);d();document.fonts?.ready.then(()=>$('#card')&&d());$('#save').onclick=()=>$('#card').toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`${p.name}-aoe4-${Y}.png`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1e3)})}}
 const go=i=>{if(cur)location.hash=i>=list.length?'':encodeURIComponent(cur.name)+'/'+(Math.max(0,i)+1)};
-$('#next').onclick=()=>go(n+1);$('#back').onclick=()=>go(n-1);$('#home').onclick=()=>location.hash='';$('#close').onclick=()=>location.hash='';$('#bars').onclick=e=>e.target.dataset.i&&go(+e.target.dataset.i);
-addEventListener('keydown',e=>{if(e.target.closest('video,input,select'))return;if(e.key==='ArrowRight')go(n+1);if(e.key==='ArrowLeft'&&n)go(n-1);if(e.key==='Escape')location.hash=''});
+$('#next').onclick=()=>go(n+1);$('#back').onclick=()=>go(n-1);$('#home').onclick=()=>location.hash='';const dash=()=>location.href=location.protocol==='file:'?'https://okeejack.github.io/aoe4/':'./';$('#close').onclick=()=>location.hash.length>1?location.hash='':dash();$('#bars').onclick=e=>e.target.dataset.i&&go(+e.target.dataset.i);
+addEventListener('keydown',e=>{if(e.target.closest('video,input,select'))return;if(e.key==='ArrowRight')go(n+1);if(e.key==='ArrowLeft'&&n)go(n-1);if(e.key==='Escape')location.hash.length>1?location.hash='':dash()});
 // tap or click the left third to go back, anywhere else to go on
 addEventListener('click',e=>{if(!cur||e.target.closest('a,button,video,canvas,select,input,label,#nav,#bars'))return;e.clientX<innerWidth/3?n&&go(n-1):go(n+1)});
 let tx,ty;addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(!e.target.closest('video')&&Math.abs(d)>60&&Math.abs(d)>Math.abs(e.changedTouches[0].clientY-ty))d<0?go(n+1):n&&go(n-1)},{passive:true});
