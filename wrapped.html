@@ -66,7 +66,7 @@ const big=x=>`<div class="n" style="--l:${String(x).length}">${x}</div>`;const D
 
 /*PLUS_SCRIPT*/
 function slides(p){const c=C[p.name],r=p.replay,d=p.detail,[g,w]=p.games,o=[];if(p.guest)return guest(p,c);
- o.push(S(`${D.matches?`<div class="kicker">${esc(civ(p.civ[0][0]))}</div>`:''}<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}<p class="hint">Tap the right side to go on, the left to go back.</p>`));
+ o.push(S(`${D.matches?`<div class="kicker">${esc(civ(p.civ[0][0]))}</div>`:''}<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}`));
  o.push(...aka(p,c));
  const day=p.dow.slice().sort((a,b)=>b[1]-a[1])[0];
  o.push(S(`${big(Math.round(p.hours))}<h2>hours at war</h2><p>Spread over ${p.days} days. Your longest sitting was ${p.session.date}: ${p.session.n} games in ${p.session.hours} hours, and you won ${p.session.wins}.</p>`,`<p class="lab">${DAY[day[0]]} was your day, with ${day[1]} of your ${g} games.</p>`+bars(p.dow.map(x=>[DAY[x[0]],x[1],x[1],x!==day&&x[0]!==day[0]]))));
@@ -106,7 +106,7 @@ function quests(p){const r=D.fun?.[p.name];if(!r||!r.games)return'';const a=[],m
 // a guest's few games with the squad: the day, the army, the kills and the card
 function guest(p,c){const r=p.replay,d=p.detail,[g,w]=p.games,day=p.day||[],o=[],u=r.units,ds=[...new Set(day.map(x=>x.ts.slice(0,10)))],
  when=t=>new Date(t.slice(0,10)+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),mates=[...new Set(day.flatMap(x=>x.mates))];
- o.push(S(`<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}<p class="hint">Tap the right side to go on, the left to go back.</p>`));
+ o.push(S(`<h1 style="font-size:min(18vw,${Math.floor(140/p.name.length)}vw,${Math.floor(1660/p.name.length)}px)">${esc(p.name)}</h1>${named(c)}`));
  o.push(...aka(p,c));
  if(day.length){const e2=day.at(-1).end;
   o.push(S(`<h2>${ds.length===1?'One afternoon':'Your games'}</h2><p>${day.length} games with ${esc(join(mates))}, ${day[0].t} to ${e2}, as ${esc(join([...new Set(day.map(x=>civ(x.civ)))]))}${new Set(day.map(x=>x.civ)).size===1&&day.length>1?' every time':''}.</p>${gift(p)}`,day.map(x=>M(p,'',`${x.t} · ${esc(x.map)}`,`${x.win?'Won':'Lost'} in ${clk(x.dur)} against ${esc(join([...new Set(x.foes)].map(civ)))}.`)).join('')))}
