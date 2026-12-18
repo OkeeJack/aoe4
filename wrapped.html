@@ -30,7 +30,7 @@ canvas{outline:2px solid var(--i);width:min(100%,400px,calc((100vh - 170px)*.8))
 .ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42%,210px),1fr));gap:30px 34px;margin-top:38px}.lc{border-top:2px solid var(--i);padding:14px 0 0}.lc b{display:block;font:800 clamp(38px,4.6vw,66px)/1 'Schibsted Grotesk',Inter,sans-serif;letter-spacing:-.035em}.lc span{display:block;margin-top:8px;font-size:17px}
 .lab{margin:0 0 18px}
 /* phones: every slide fits one screen without scrolling */
-@media(max-width:600px){main{padding:34px 18px 62px}h2{font-size:clamp(26px,7.4vw,34px)}p{font-size:15px;line-height:1.4;margin-top:10px}.src{font-size:11px;margin-top:8px}
+@media(max-width:600px){main{padding:34px 18px 62px;align-content:safe center}h2{font-size:clamp(26px,7.4vw,34px)}p{font-size:15px;line-height:1.4;margin-top:10px}.src{font-size:11px;margin-top:8px}
 .n{font-size:min(92px,calc(78vw/max(var(--l),3)))}.s{gap:14px}
 .r{font-size:14px;margin:0 0 6px;gap:0 10px}.r i{height:6px}
 .m{padding:7px 0;border-top-width:1.5px}.m strong{font-size:18px}.m span{font-size:13.5px;line-height:1.35;margin-top:2px}.said{font-size:13.5px;margin-top:2px}
@@ -156,7 +156,7 @@ function home(){const q=D.squad,nm=q.foeciv.filter(x=>x[1]>=10).sort((a,b)=>a[2]
  return S(`<h2 style="font-size:clamp(44px,8vw,120px)">The squad's ${Y}</h2><p style="max-width:62ch">${q.games[0]} ranked games, ${q.games[1]} wins, ${Math.round(q.hours)} hours.${bl&&nm?` Your best lineup was ${esc(bl[0].replaceAll(' + ',', '))}, winning ${pc([bl[1],bl[2]])} of ${bl[1]}. Nobody solved ${esc(civ(nm[0]))}: ${nm[2]} wins in ${nm[1]} games.`:''}</p><div class="pick">${P.concat(D.guests||[]).map(p=>`<a class="${C[p.name].colors}" href="#${encodeURIComponent(p.name)}/1"><b>${esc(p.name)}</b><span>${p.games[0]} games, ${pc(p.games)} won</span></a>`).join('')}</div>${D.public?'':`<p><button class="b" onclick="location.hash='chat'">Read everything you said</button></p>`}${src(`Games through ${new Date(D.through+'T12:00').toLocaleDateString('en-US',{month:'long',day:'numeric'})}.`)}`)}
 let cur=null,n=0,list=[];
 function show(){const [a,b]=decodeURIComponent(location.hash.slice(1)).split('/'),p=P.concat(D.guests||[]).find(x=>x.name===a);cur=p||null;list=p?slides(p):[a==='chat'&&!D.public?everything():D.matches?lobby():home()];n=Math.min(list.length-1,Math.max(0,Math.floor(+b||1)-1));
- document.body.className=p?C[p.name].colors:D.matches&&a!=='chat'?'sable lobby':'sable';$('#field path').setAttribute('d',F[(p?n:2)%F.length]);$('#main').innerHTML=list[n];$('#main').scrollTop=0;document.title=p?`${p.name}, ${Y} Wrapped`:`AoE4 Wrapped ${Y}`;
+ document.body.className=p?C[p.name].colors:D.matches&&a!=='chat'?'sable lobby':'sable';$('#field path').setAttribute('d',F[(p?n:2)%F.length]);$('#main').innerHTML=list[n];$('#main').scrollTop=0;fit();document.title=p?`${p.name}, ${Y} Wrapped`:`AoE4 Wrapped ${Y}`;
  $('#bars').innerHTML=p?list.map((_,i)=>`<button class="${i<=n?'on':''}" aria-label="Slide ${i+1} of ${list.length}" data-i="${i}"></button>`).join(''):'';$('#nav').style.display=p||a==='chat'?'':'none';$('#next').style.display=p?'':'none';$('#back').style.display=p?'':'none';$('#back').disabled=!n;$('#next').textContent=n===list.length-1?'Done':'Next';
  if(D.matches){
    if($('#months'))season();
@@ -184,5 +184,9 @@ const go=i=>{if(cur)location.hash=i>=list.length?'':encodeURIComponent(cur.name)
 $('#next').onclick=()=>go(n+1);$('#back').onclick=()=>go(n-1);$('#home').onclick=()=>location.hash='';$('#bars').onclick=e=>e.target.dataset.i&&go(+e.target.dataset.i);
 addEventListener('keydown',e=>{if(e.target.closest('video,input,select'))return;if(e.key==='ArrowRight')go(n+1);if(e.key==='ArrowLeft'&&n)go(n-1);if(e.key==='Escape')location.hash=''});
 let tx,ty;addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(!e.target.closest('video')&&Math.abs(d)>60&&Math.abs(d)>Math.abs(e.changedTouches[0].clientY-ty))d<0?go(n+1):n&&go(n-1)},{passive:true});
+// on phones, grow each slide until it fills the screen without scrolling
+function fit(){const m=$('#main'),s=m.querySelector('.s');if(!s)return;s.style.zoom='';if(innerWidth>600)return;
+ let lo=1,hi=1.6;for(let i=0;i<7;i++){const z=(lo+hi)/2;s.style.zoom=z;m.scrollHeight<=m.clientHeight+1?lo=z:hi=z}s.style.zoom=lo}
+addEventListener('resize',fit);document.fonts?.ready.then(fit);
 addEventListener('hashchange',show);show();
 </script></body></html>
