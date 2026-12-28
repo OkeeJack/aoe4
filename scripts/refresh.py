@@ -13,7 +13,6 @@ import json, os, sys
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from refreshlib.cheaters import build_cheaters
 from refreshlib.fetch import fetch_games
 from refreshlib.http import make_getter
 from refreshlib.metrics import build_details, build_pre_summary
@@ -70,7 +69,6 @@ def main(argv=None, now=None):
         details["trends"] = {"minSide": trend_page["minSide"], "players": trend_page["players"]}
     if features.get("windows"):
         details["windows"] = build_windows(games, cache, names, {name: pid for pid, name in by_id.items()}, now, tz)
-    details["cheaters"] = build_cheaters(games, cache, by_id)
     summary["summaryCoverage"] = details["summaryCoverage"] = coverage_report(games, cache)
     details["coverage"] = [summary["summaryCoverage"]["withSummary"], summary["summaryCoverage"]["total"]]
     write_outputs(data_dir, cache_path, targets_path, cache, targets, summary, analysis, details)

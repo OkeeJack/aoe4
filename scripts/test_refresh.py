@@ -19,7 +19,6 @@ from refresh import main  # noqa: E402
 from refreshlib.statsutil import (  # noqa: E402
     FDR_Q, MIN_GAMES, benjamini_hochberg, intervals_differ, med, too_few_games, two_sided_p, wilson_interval)
 from refreshlib.summaries import M_KEYS  # noqa: E402
-from refreshlib.cheaters import build_cheaters  # noqa: E402
 from refreshlib.targets import apply_targets, measure_target  # noqa: E402
 
 
@@ -50,61 +49,6 @@ class RefreshFixtureTests(unittest.TestCase):
             self.assertEqual(details["summaryCoverage"], cov)
             self.assertEqual(details["coverage"], [cov["withSummary"], cov["total"]])
             self.assertTrue(cov["periods"])
-            self.assertIn("cheaters", details)
-            self.assertEqual(details["cheaters"]["checked"], cov["withSummary"])
-
-
-class CheaterCheckTests(unittest.TestCase):
-    """Normal players at a rating are never flagged; a resource hack or a huge villager lead is."""
-
-    def _games(self, cheat=None):
-        rng = random.Random(5)
-        squad = {1: "chew", 2: "Rosemite", 3: "jMulla"}
-        base = {"feudal": 290, "castle": 850, "imperial": None, "v5": 20, "v10": 33, "v15": 45, "v20": 57,
-                "r10": 1100, "r15": 1500, "g10": 5800, "g15": 11800, "m10": 250, "m15": 550, "apm": 85, "kd": 1.0, "vlost": 7, "kills": 55}
-        sd = {"feudal": 30, "castle": 90, "v5": 1, "v10": 3, "v15": 6, "v20": 9, "r10": 150, "r15": 250, "g10": 600,
-              "g15": 1300, "m10": 80, "m15": 150, "apm": 25, "kd": 0.3, "vlost": 5, "kills": 30}
-        games, cache = [], {}
-        t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        for i in range(120):
-            gid, t = 1000 + i, t0 + timedelta(days=i)
-            p, side, opp = {}, [], []
-            for j in range(6):
-                pid = (1, 2, 3)[j] if j < 3 else 500 + i * 3 + j
-                m = [None if base[k] is None else max(0.1, rng.gauss(base[k], sd[k])) for k in M_KEYS]
-                if cheat and i == 7 and j == 3:
-                    for k, v in cheat.items():
-                        m[M_KEYS.index(k)] = v
-                p[str(pid)] = {"m": m, "civ": "english", "team": 0 if j < 3 else 1, "res": "win" if j < 3 else "loss"}
-                who = {"id": pid, "name": f"p{pid}", "civ": "english", "mmr": 1050 + rng.randint(-30, 30), "rating": None}
-                (side if j < 3 else opp).append(who)
-            cache[str(gid)] = {"v": 11, "p": p}
-            games.append({"id": gid, "t": t, "local": t, "win": 1, "tm": 1050, "om": 1050, "map": "Dry Arabia", "size": 3,
-                          "dur": 1500, "mem": {}, "pid": 1, "opp": opp, "side": side, "rd": {"chew": 8}})
-        return games, cache, squad
-
-    def test_normal_players_are_not_flagged(self):
-        games, cache, squad = self._games()
-        out = build_cheaters(games, cache, squad)
-        self.assertEqual(out["checked"], 120)
-        self.assertEqual(out["oppChecked"], 360)
-        self.assertEqual(out["games"], [])
-        self.assertEqual(out["clean"]["n"], 120)
-
-    def test_resource_hack_is_flagged(self):
-        games, cache, squad = self._games({"r10": 3000, "r15": 4200, "v10": 47})
-        out = build_cheaters(games, cache, squad)
-        self.assertEqual([g["id"] for g in out["games"]], [1007])
-        sus = out["games"][0]["sus"]
-        self.assertEqual([s["id"] for s in sus], [503 + 7 * 3])
-        self.assertEqual(sus[0]["name"], f"p{503 + 7 * 3}")
-        self.assertIn("r10", [e["k"] for e in sus[0]["stats"]])
-        self.assertEqual(out["flagged"]["n"], 1)
-        self.assertEqual(out["flagged"]["rd"], 8)
-
-    def test_apm_alone_is_not_flagged(self):
-        games, cache, squad = self._games({"apm": 400, "kd": 20})
-        self.assertEqual(build_cheaters(games, cache, squad)["games"], [])
 
 
 class TargetMeasureTests(unittest.TestCase):
