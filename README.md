@@ -6,12 +6,13 @@ Scouting and coaching app for our Age of Empires IV ranked team squad: chew, Ros
 
 ## What's in it
 
-Four tabs:
+Five tabs (plus a link to the 2026 Wrapped):
 
 - **Summary:** opens on Overview (team MMR and game length by month, win rate by map, then openings and armies: landmark picks, unit mix, and what enemy armies look like when you lose). Deep Dive is the team economy, head to head over time, and enemy-civ matchups.
 - **Before Game:** Matchup Insights. Pick the map you're about to play, which players to show, and the civ each is playing. You get the squad and player win rates on that map, the civs and openings that win there, and the three team targets (your team's median in wins, per player, against the enemy team). Hit the marks is the win rate by how many of those three you hit. More benchmarks are the age-up times, the villager-trade and army-lead totals, and each player's villagers, gather rate, military score and villagers lost; hovering a number shows how often you win when you hit it and when you miss it. Maps with too few games fall back to all maps and say so.
 - **Last Ten:** player cards (last 10, all-time win rate, favorite civs), a *Since your last session* card, a review of the last 10 games (the three team marks per game and what went right and wrong for each player against their own wins), and how those games compare with usual.
 - **Players:** a self-scouting page per player. A two-line verdict (biggest strength, and either what costs the most games or, when the gap is a recent dip in a strength, a "Recent dip" rather than a cost); strengths and weaknesses from how often the player beats the enemy team's median in the same game (same lobby, so similar rating), called only when that's too far from 50% to be chance; dot charts for the stats that predict that player's wins most (you against your wins, your losses, the enemy team and the squad). Then tracked targets (with why each was picked), civs, matchups that still stand out after a false-discovery correction across the maps, civs and enemy civs tested, and game length.
+- **Cheaters:** opponents whose stats sit far outside what players at their rating do, from every game with an AoE4World summary. Each opponent's age-up times, villagers, gather rate, APM and K/D are compared with every player in our games within 75 MMR of theirs (adjusted for civ). Two stat groups 3.5+ robust z-scores off (one of them economy, villagers or ages), or one economy, villager or age group 6+ off, flags them. APM or K/D alone never does. The tab shows our record and expected wins in flagged games versus the rest, the share by quarter, and each flagged player with name, AoE4World link and the stats that were off. A flag is a lead, not proof: smurfs trip it too. Built by `scripts/refreshlib/cheaters.py`.
 
 Old links like `#leaks` or `#chew` still work. Summary opens on Overview.
 

@@ -6,6 +6,10 @@ from datetime import datetime
 from refreshlib.statsutil import avg_mmr
 
 
+def _who(x):
+    return {"id": x.get("profile_id"), "name": x.get("name"), "civ": x.get("civilization"), "mmr": x.get("mmr"), "rating": x.get("rating")}
+
+
 def fetch_games(get, players, by_id, tz, fixture):
     """Return (profiles, games, per_player). Games are unique and sorted by start time."""
     PLAYERS = players
@@ -54,7 +58,10 @@ def fetch_games(get, players, by_id, tz, fixture):
         row = {"id": g["game_id"], "pid": next(x["profile_id"] for x in mine if x["profile_id"] in BY_ID), "t": t, "local": local, "dur": g.get("duration"), "map": g.get("map"),
                "size": len(mine), "kind": (g.get("kind") or "").replace("rm_", ""), "season": g.get("season"),
                "win": 1 if res == "win" else 0, "mem": mem, "tm": avg_mmr(mine), "om": avg_mmr(opp),
-               "oc": [x["civilization"] for x in opp]}
+               "oc": [x["civilization"] for x in opp],
+               # every player's id, name and rating, for the cheater check (opponents) and its rating peers (everyone)
+               "opp": [_who(x) for x in opp], "side": [_who(x) for x in mine],
+               "rd": {BY_ID[x["profile_id"]]: x.get("rating_diff") for x in mine if x["profile_id"] in BY_ID}}
         games.append(row)
         for x in mine:
             if x["profile_id"] in BY_ID:

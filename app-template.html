@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AoE Moneyball</title>
-<meta name="claude:search" content="Coaching stats for chew, Rosemite and jMulla's Age of Empires IV ranked team games: a win predictor, tracked targets and a review of recent games. Tabs are Summary, Before Game, Last Ten and Players. Ranked 2v2, 3v3 and 4v4 from the AoE4World public API.">
+<meta name="claude:search" content="Coaching stats for chew, Rosemite and jMulla's Age of Empires IV ranked team games: a win predictor, tracked targets and a review of recent games. Tabs are Summary, Before Game, Last Ten, Players and Cheaters (opponents whose stats sit far outside their rating). Ranked 2v2, 3v3 and 4v4 from the AoE4World public API.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -70,6 +70,8 @@ h1,h2,h3{font-family:"Schibsted Grotesk",Inter,sans-serif;letter-spacing:-.02em;
 <a href="#before" data-g="before">Before Game</a>
 <a href="#summary" data-g="summary">Last Ten</a>
 <a href="#players" data-g="players">Players</a>
+<a href="#cheaters" data-g="cheaters">Cheaters</a>
+<a href="wrapped.html">2026 Wrapped</a>
 </nav>
 <div id="winBar" hidden></div>
 </div>
@@ -514,6 +516,39 @@ table.g3{max-width:640px}
 </div>
 </section>
 
+
+<style>
+.ch-rec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:16px 0}
+.ch-rec .panel h3{font-size:16px;margin:0 0 6px}
+.ch-rec .big{font-size:clamp(40px,5vw,56px)}
+.ch-rec p{margin:6px 0 0;font-size:14px;color:var(--mute)}.ch-rec p b{color:var(--ink);font-weight:600}
+.ch-warn{border-left:4px solid var(--acc);padding:10px 14px;background:var(--panel);border-radius:0 8px 8px 0;margin:14px 0;font-size:14px;max-width:80ch}
+.ch-tr{display:grid;grid-template-columns:minmax(0,5.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.ch-tr .bar i{background:var(--bad)}
+.ch-g{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0;background:var(--bg)}
+.ch-hd{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.ch-hd h3{font-size:18px;margin:0}
+.ch-res{font-weight:700}.ch-res.w{color:var(--ok)}.ch-res.l{color:var(--bad)}
+.ch-g .meta{font-size:14px;color:var(--mute)}
+.ch-s{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.ch-s h4{margin:0 0 2px;font-size:16px}.ch-s h4 a{color:inherit}
+.ch-t{width:100%;max-width:760px;border-collapse:collapse;font-size:14px;margin-top:8px}
+.ch-t th,.ch-t td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ch-t th:first-child,.ch-t td:first-child{text-align:left;white-space:normal}
+.ch-t th{font-weight:600;color:var(--mute);font-size:13px}
+.ch-t td.far{font-weight:700;color:var(--bad)}
+.ch-empty{color:var(--mute);margin:12px 0}
+@media(max-width:560px){.ch-t th,.ch-t td{padding:5px 4px}.ch-t th{font-size:12px}}
+</style>
+<section class="view wrap" id="v-cheaters" hidden>
+<h2 style="font-size:clamp(26px,3.4vw,36px)">Cheaters</h2>
+<p class="lead" id="chLead"></p>
+<div class="ch-warn" id="chWarn"></div>
+<div class="ch-rec" id="chRec"></div>
+<div class="panel sec" id="chTrendP"><h3 class="h3">Share of games with a flagged opponent</h3><div id="chTrend"></div><p class="note" id="chTrendNote"></p></div>
+<div class="sec"><h3 class="h3" style="font-size:22px;margin-top:8px">Flagged games</h3><div id="chGames"></div></div>
+<details class="panel more sec"><summary><h3>How the check works</h3><span class="mute">What gets an opponent flagged, and what doesn't</span></summary><div id="chHow"></div></details>
+</section>
 
 </main>
 
@@ -1145,9 +1180,48 @@ function fill(D,A){
 
 }
 
+
+// ---------- Cheaters: opponents whose stats sit far outside their rating (refreshlib/cheaters.py)
+function cheaters(){
+ const C=DT&&DT.cheaters;
+ if(!C){$('chLead').textContent='This fills in after the nightly refresh has run with the cheater check.';['chWarn','chRec','chTrend','chGames','chHow'].forEach(k=>$(k).innerHTML='');$('chTrendP').hidden=true;return}
+ const tm=s=>{if(s==null)return '—';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+ const LAB={feudal:['Feudal Age','time'],castle:['Castle Age','time'],v10:['Villagers at 10 min'],v15:['Villagers at 15 min'],r10:['Gather rate at 10 min','/min'],r15:['Gather rate at 15 min','/min'],apm:['Actions per minute'],kd:['Army kill/death ratio','kd']};
+ const fmt=(k,v)=>{const u=(LAB[k]||[])[1];return u==='time'?tm(v):u==='kd'?(+v).toFixed(1):Math.round(v).toLocaleString()};
+ const nf=C.flagged.n,nSus=C.games.reduce((a,g)=>a+g.sus.length,0);
+ $('chLead').textContent=`We checked ${C.oppChecked.toLocaleString()} opponents across the ${C.checked} games that have a full AoE4World summary (of ${C.total} ranked team games). `+
+  (nf?`${nSus} opponent${nSus>1?'s':''} in ${nf} game${nf>1?'s':''} had stats far outside what players at their rating do.`:'None had stats far outside what players at their rating do.');
+ $('chWarn').innerHTML=`<b>A flag is a lead, not proof.</b> There's no public ban list for AoE4, so this only compares numbers. A smurf (a strong player on a new or low-rated account) trips it the same way a cheat does, and some cheats, like map hacks, don't show up in these stats at all. Look at the replay before reporting anyone.`;
+ const card=(t,r,sub)=>{
+  if(!r.n)return `<div class="panel"><h3>${t}</h3><div class="big">—</div><p>No games yet.</p></div>`;
+  const l=r.n-r.w,rb=rateBits(r.w,r.n);
+  const exp=r.nGap?`<p>From the rating gap you'd expect <b>${r.exp.toFixed(1)}</b> wins in ${r.nGap===r.n?'these':`the ${r.nGap} with ratings`}; you got <b>${r.wGap}</b>.</p>`:'';
+  const rd=r.rd!=null&&r.nRd?`<p>Squad rating change in these games: <b>${r.rd>0?'+':''}${r.rd}</b> points, added over ${r.nRd} player-game${r.nRd>1?'s':''}.</p>`:'';
+  return `<div class="panel"><h3>${t}</h3><div class="big">${r.w}–${l}</div><p><b>${rb.point}</b> won · ${esc(rb.span)}</p>${exp}${rd}${sub?`<p>${sub}</p>`:''}</div>`};
+ $('chRec').innerHTML=card('Games with a flagged opponent',C.flagged)+card('All other checked games',C.clean);
+ const tr=C.trend.filter(r=>r[1]);$('chTrendP').hidden=!tr.length;
+ const mx=Math.max(...tr.map(r=>r[1]?r[2]/r[1]:0),0.05);
+ $('chTrend').innerHTML=tr.map(([q,n,f])=>`<div class="ch-tr"><span>${esc(q)}</span><div class="bar" title="${f} of ${n} games"><i style="width:${(n?f/n:0)/mx*100}%"></i></div><span class="v">${f?f1(pct(f,n)):'0%'} <small>${f} of ${n}</small></span></div>`).join('');
+ $('chTrendNote').textContent='By quarter, out of games with a full summary. Quarters with only a handful of games swing a lot.';
+ const pl=id=>`https://aoe4world.com/players/${encodeURIComponent(id)}`;
+ $('chGames').innerHTML=C.games.length?C.games.map(g=>{
+  const who=Object.keys(g.mem||{}).join(', ');
+  const gap=g.gap==null?'':` · rating gap ${g.gap>0?'+':''}${g.gap} (expected ${g.exp}% win)`;
+  const sus=g.sus.map(s=>{
+   const nm=s.name?esc(s.name):'Unknown player';
+   const rows=s.stats.map(e=>`<tr><td>${esc((LAB[e.k]||[e.k])[0])}</td><td class="${e.z>=C.rule.zTwo?'far':''}">${fmt(e.k,e.v)}</td><td>${fmt(e.k,e.typ)}</td><td>${fmt(e.k,e.top)}</td><td>${e.z.toFixed(1)}</td></tr>`).join('');
+   return `<div class="ch-s"><h4><a href="${pl(s.id)}" target="_blank" rel="noopener">${nm}</a></h4><div class="meta">${esc(civ(s.civ||'unknown'))}${s.mmr!=null?` · MMR ${s.mmr}`:''} · compared with ${s.peers.toLocaleString()} player-games${s.band?` within ${s.band} MMR`:''} on any civ, adjusted for civ</div>
+<div class="scroll"><table class="ch-t"><thead><tr><th>Stat</th><th>Theirs</th><th>Usual at their rating</th><th>Top 1%</th><th title="Robust z-score: how many spreads past the usual">How far off</th></tr></thead><tbody>${rows}</tbody></table></div></div>`}).join('');
+  return `<article class="ch-g"><div class="ch-hd"><h3>${esc(fmtDY(g.date))} · ${esc(g.map||'Unknown map')}</h3><span class="ch-res ${g.win?'w':'l'}">${g.win?'Win':'Loss'}</span><span class="meta">${g.size}v${g.size}${who?' · '+esc(who):''}${g.dur?' · '+tm(g.dur):''}${gap}</span><a class="meta" href="https://aoe4world.com/players/${encodeURIComponent(g.pid)}/games/${encodeURIComponent(g.id)}" target="_blank" rel="noopener">Game on AoE4World</a></div>${sus}</article>`}).join(''):'<p class="ch-empty">No flagged games. Every opponent we could check looked like a normal player at their rating.</p>';
+ const R=C.rule;
+ $('chHow').innerHTML=`<p>For each opponent, eight stats from the AoE4World game summary are compared with <b>players at their rating</b>: every player in our summarized games, on both teams, whose MMR is within ${R.band} of theirs (widened until there are at least ${R.minPeers}). Civs differ a lot (an Abbasid or Chinese boom has far more villagers at 10 minutes than an English one), so each value is first adjusted by its civ's usual offset.</p>
+<p>The stats sit in five groups: age-up times (Feudal, Castle), villagers (10 and 15 min), gather rate (10 and 15 min), APM, and army kill/death ratio. "How far off" is a robust z-score: how many typical spreads the value sits past the usual one, counting only the direction that helps them.</p>
+<p>An opponent is flagged when <b>two groups</b> are ${R.zTwo}+ off, at least one of them age-ups, villagers or gather rate, or when <b>one</b> of those three is ${R.zOne}+ off. High APM or a lopsided K/D alone never flags anyone: spam-clicking and stomps are normal.</p>
+<p>Only games with a full summary (${C.checked} of ${C.total}) can be checked. Stats ${R.show}+ off are listed for each flagged player.</p>`;
+}
 // ---------- routing: four tabs by when you use them, each with sections
 const GROUPS={summary:[['recent','Last 10 Games'],['trend','Summary']],before:[['insights','Matchup Insights']],
- squad:[['deep','Deep Dive'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p])};
+ squad:[['deep','Deep Dive'],['overview','Overview']],players:P.map(p=>[p.toLowerCase(),p]),cheaters:[['all','Cheaters']]};
 const OLDH={insights:'before',planner:'before',predictor:'before',recent:'summary',detail:'summary',leaks:'summary',tilt:'summary',review:'summary',deep:'squad',armies:'squad',overview:'squad',chew:'players',rosemite:'players',jmulla:'players'};
 const lastSub={},DEF={squad:'overview'};                                          // Summary opens on Overview (home); other tabs on their first section
 const def=g=>DEF[g]||GROUPS[g][0][0];
@@ -1161,12 +1235,12 @@ function route(){
  document.querySelector('.subbar').hidden=GROUPS[g].length<2;
  lastSub[g]=sub;
  const isP=g==='players',v=isP?'player':sub;
- ['insights','overview','player','recent','trend','deep'].forEach(k=>$('v-'+k).hidden=k!==v);
+ const v2=g==='cheaters'?'cheaters':v;['insights','overview','player','recent','trend','deep','cheaters'].forEach(k=>$('v-'+k).hidden=k!==v2);
  $('v-armies').hidden=v!=='overview';$('v-armies').style.paddingTop=v==='overview'?'0':'';
  $('v-last').hidden=g!=='summary'||v==='trend';           // player cards and last session stay off the Summary sub tab
- document.querySelectorAll('#tabs a').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||def(gg));gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.querySelectorAll('#tabs a[data-g]').forEach(a=>{const gg=a.dataset.g;a.href='#'+gg+'/'+(lastSub[gg]||def(gg));gg===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  $('sub').innerHTML=GROUPS[g].map(([k,l])=>`<a href="#${g}/${k}"${k===sub?' aria-current="page"':''}>${isP?`<span class="dot" style="background:${COL[l]}"></span>`:''}${esc(l)}</a>`).join('');
- if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='trend')recentTrend();if(v==='deep')deep();if(v==='insights')insights();
+ if(isP)player(SLUG[sub]);if(v==='overview'){drawTl();drawLen();armies()}if(v==='recent')recent();if(v==='trend')recentTrend();if(v==='deep')deep();if(v==='insights')insights();if(g==='cheaters')cheaters();
 }
 function setupWindows(){
  const bar=$('winBar');if(!bar)return;
